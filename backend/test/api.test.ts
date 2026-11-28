@@ -214,19 +214,44 @@ describe('Nom Nom Tails API', () => {
     assert.equal(mine.body.data.length, 1)
   })
 
-  test('kindness campaign contributions add up', async () => {
+  test('kindness contributions count only once the order is paid', async () => {
     const list = await request(app).get('/api/customer/campaigns').set(auth(customer))
     const id = list.body.data[0].id
     const res = await request(app).post(`/api/customer/campaigns/${id}/contributions`).set(auth(customer)).send({})
     assert.equal(res.status, 201)
-    const again = await request(app).get('/api/customer/campaigns').set(auth(customer))
+    assert.equal(res.body.data.status, 'PENDING')
+    // A second call for the same order does not add another contribution
+    await request(app).post(`/api/customer/campaigns/${id}/contributions`).set(auth(customer)).send({})
+    let again = await request(app).get('/api/customer/campaigns').set(auth(customer))
+    assert.deepEqual(again.body.data[0].summary, { totalRaised: 0, successfulContributionCount: 0 })
+
+    // A customer without a recent order cannot contribute
+    const other = await request(app).post('/api/auth/register').send({ name: 'No Order', email: 'noorder@example.com', password: 'kindness123' })
+    const denied = await request(app).post(`/api/customer/campaigns/${id}/contributions`).set(auth(other.body.data.token)).send({})
+    assert.equal(denied.status, 400)
+
+    // Recording full payment on the order makes it count
+    const orderId = res.body.data.orderId
+    const paid = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 7000, paymentMethod: 'UPI' })
+    assert.equal(paid.body.data.settlement.status, 'SETTLED')
+    assert.equal(paid.body.data.contributions[0].status, 'SUCCESS')
+    again = await request(app).get('/api/customer/campaigns').set(auth(customer))
     assert.deepEqual(again.body.data[0].summary, { totalRaised: 25000, successfulContributionCount: 1 })
+  })
+
+  test('products in a meal plan are hidden, not deleted', async () => {
+    const del = await request(app).delete(`/api/admin/products/${productId}`).set(auth(admin))
+    assert.equal(del.status, 204)
+    const plans = await request(app).get('/api/admin/meal-plans').set(auth(admin))
+    assert.equal(plans.body.data[0].dishes.length, 1)
+    const p = await request(app).get('/api/admin/products').set(auth(admin))
+    assert.equal(p.body.data.find((x: any) => x.id === productId).isActive, false)
   })
 
   test('admin stats and image upload', async () => {
     const stats = await request(app).get('/api/admin/stats').set(auth(admin))
     assert.equal(stats.body.data.orders, 1)
-    assert.equal(stats.body.data.customers, 1)
+    assert.equal(stats.body.data.customers, 2)
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
     const up = await request(app).post('/api/admin/uploads').set(auth(admin)).attach('file', png, { filename: 'x.png', contentType: 'image/png' })
     assert.equal(up.status, 201)

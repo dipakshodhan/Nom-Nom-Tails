@@ -86,7 +86,14 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
     db,
   )
   if (rows.length === 0) return []
-  const lines = await query('SELECT * FROM order_items WHERE order_id = ANY($1) ORDER BY id', [rows.map((r) => r.id)], db)
+  const ids = rows.map((r) => r.id)
+  const lines = await query('SELECT * FROM order_items WHERE order_id = ANY($1) ORDER BY id', [ids], db)
+  const gifts = await query(
+    `SELECT cc.order_id, cc.amount, cc.status, c.name FROM campaign_contributions cc JOIN campaigns c ON c.id = cc.campaign_id
+      WHERE cc.order_id = ANY($1)`,
+    [ids],
+    db,
+  )
   return rows.map((o) => ({
     id: o.id,
     status: o.status,
@@ -111,6 +118,9 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
         }
         return l.kind === 'product' ? { product: subject, quantity: l.quantity } : { dish: subject, quantity: l.quantity }
       }),
+    contributions: gifts
+      .filter((g) => g.order_id === o.id)
+      .map((g) => ({ campaign: g.name, amount: g.amount, status: g.status })),
     settlement: { totalAmount: o.total_amount, paidAmount: o.paid_amount, status: o.payment_status, method: o.payment_method },
   }))
 }

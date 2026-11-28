@@ -147,7 +147,7 @@ const views = {
         <td><b>${fmtDate(o.deliveryDate)}</b><div class="muted">${esc(o.slot || '')}</div><div class="muted">#${esc(o.id.slice(-8))}</div></td>
         <td>${esc(o.customer.name)}<div class="muted">${esc(o.customer.phone || '')}<br>${esc(o.customer.email)}</div></td>
         <td>${o.items.map((i) => `${i.quantity} × ${esc((i.dish || i.product).name)}`).join('<br>')}</td>
-        <td>${rupees(o.settlement.totalAmount)}</td>
+        <td>${rupees(o.settlement.totalAmount)}${(o.contributions || []).map((c) => `<div class="muted">+ ${rupees(c.amount)} for ${esc(c.campaign)}</div>`).join('')}</td>
         <td><span class="pill ${o.settlement.status === 'SETTLED' ? 'on' : ''}">${esc(o.settlement.status || 'UNSETTLED')}</span>
           <div class="muted">${rupees(o.settlement.paidAmount)} paid${o.settlement.method ? ' · ' + esc(o.settlement.method) : ''}</div>
           <button class="small ghost" data-pay="${o.id}">Record payment</button></td>

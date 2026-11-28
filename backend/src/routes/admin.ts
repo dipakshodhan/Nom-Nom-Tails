@@ -110,9 +110,12 @@ adminRouter.patch('/products/:id', async (req, res) => {
   ok(res, product(row))
 })
 
-/** Products that were ever ordered are hidden instead of deleted, so order history stays intact. */
+/** Products that were ordered or are part of a meal plan are hidden instead of deleted, so history and plans stay intact. */
 adminRouter.delete('/products/:id', async (req, res) => {
-  const used = await one('SELECT 1 FROM order_items WHERE product_id = $1 LIMIT 1', [req.params.id])
+  const used = await one(
+    'SELECT 1 FROM order_items WHERE product_id = $1 UNION ALL SELECT 1 FROM meal_plan_items WHERE product_id = $1 LIMIT 1',
+    [req.params.id],
+  )
   if (used) {
     await query('UPDATE products SET is_active = FALSE, updated_at = now() WHERE id = $1', [req.params.id])
   } else {
@@ -320,6 +323,10 @@ adminRouter.patch('/orders/:id', async (req, res) => {
       const [title, text] = statusMessages[body.status]
       await notify(current.user_id, `ORDER_${body.status}`, title, text, db)
     }
+    // Kindness contributions added to this order count once it is paid, and fail if it is cancelled.
+    const nextStatus = body.status ?? current.status
+    const contribution = nextStatus === 'CANCELLED' ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'
+    await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [current.id, contribution], db)
   })
   ok(res, (await orders('WHERE o.id = $1', [current.id]))[0])
 })

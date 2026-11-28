@@ -148,12 +148,25 @@ customerRouter.get('/campaigns', async (_req, res) => {
   ok(res, await campaigns('WHERE c.is_active'))
 })
 
+/**
+ * Adds the campaign's amount to the customer's order that was just placed. It is collected with that
+ * order, so it counts towards the campaign only once the order is paid (see admin order updates).
+ */
 customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
   const campaign = await one('SELECT * FROM campaigns WHERE id = $1 AND is_active', [req.params.id])
   if (!campaign) throw notFound('Campaign not found')
-  const row = await one(
-    `INSERT INTO campaign_contributions (campaign_id, user_id, amount) VALUES ($1, $2, $3) RETURNING id, amount, status, created_at`,
-    [campaign.id, req.user!.id, campaign.cost_amount],
+  const order = await one(
+    `SELECT id FROM orders WHERE user_id = $1 AND status <> 'CANCELLED' AND created_at > now() - interval '30 minutes'
+      ORDER BY created_at DESC LIMIT 1`,
+    [req.user!.id],
   )
-  ok(res, { id: row.id, campaignId: campaign.id, amount: row.amount, status: row.status, createdAt: row.created_at }, 201)
+  if (!order) throw badRequest('Add a contribution while placing an order.')
+  const row =
+    (await one(
+      `INSERT INTO campaign_contributions (campaign_id, user_id, order_id, amount, status) VALUES ($1, $2, $3, $4, 'PENDING')
+       ON CONFLICT (order_id, campaign_id) WHERE order_id IS NOT NULL DO NOTHING
+       RETURNING id, amount, status, created_at`,
+      [campaign.id, req.user!.id, order.id, campaign.cost_amount],
+    )) ?? (await one('SELECT id, amount, status, created_at FROM campaign_contributions WHERE order_id = $1 AND campaign_id = $2', [order.id, campaign.id]))
+  ok(res, { id: row.id, campaignId: campaign.id, orderId: order.id, amount: row.amount, status: row.status, createdAt: row.created_at }, 201)
 })
