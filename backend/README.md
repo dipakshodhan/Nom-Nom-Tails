@@ -1,0 +1,109 @@
+# Nom Nom Tails API (nomnomtails.in)
+
+Your own backend for the nomnomtails.in app: products, meal plans, sign-in, cart, addresses,
+orders, subscriptions, kindness campaigns, notifications, plus an admin page at `/admin`.
+
+It answers the same requests, in the same shape, as the old API at api.nomnomtails.com, so the
+app only needs its `VITE_API_URL` changed to point here.
+
+- Node 22, Express 5, TypeScript, PostgreSQL 16
+- Money is stored in paise (₹1 = 100). Dates are calendar days in India time.
+- Database changes live in `migrations/*.sql` and run automatically when the API starts.
+
+## Run it on your computer
+
+```sh
+cd backend
+npm install
+# needs a local PostgreSQL with a database called nomnom
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/nomnom npm run dev
+```
+
+Then open http://localhost:4000/admin. Create your admin login first:
+
+```sh
+DATABASE_URL=... npx tsx scripts/create-admin.ts you@example.com "Your Name"
+```
+
+Tests (wipe and use a database called `nomnom_test`):
+
+```sh
+npm test
+```
+
+## API
+
+All responses are `{ "data": ... }`, errors are `{ "error": { "message", "fields"? } }`.
+Signed-in requests send `Authorization: Bearer <token>`.
+
+| Area | Endpoints |
+| --- | --- |
+| Sign in | `POST /api/auth/register`, `POST /api/auth/login` |
+| Profile | `GET/PATCH /api/me` |
+| Catalogue (public) | `GET /api/products`, `GET /api/products/:id`, `GET /api/meal-plans` |
+| Cart | `GET/DELETE /api/me/cart`, `POST /api/me/cart/items`, `DELETE /api/me/cart/items/:id`, `PUT /api/me/cart/sync` |
+| Addresses | `GET/POST /api/me/addresses`, `PATCH/DELETE /api/me/addresses/:id`, `GET/PUT /api/me/addresses/current-location` |
+| Ordering | `GET /api/customer/timeslots`, `GET/POST /api/customer/orders`, `GET/POST /api/customer/subscriptions` |
+| Kindness | `GET /api/customer/campaigns`, `POST /api/customer/campaigns/:id/contributions` |
+| Notifications | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/mark-read` |
+| Admin | `/api/admin/stats`, `products`, `meal-plans`, `timeslots`, `orders`, `subscriptions`, `campaigns`, `users`, `notifications`, `uploads` |
+| Health | `GET /health` |
+
+## Deploy on the VPS (next to the old backend)
+
+The new backend runs as its own Docker Compose project (`nomnomtails-in`) with its own database.
+It does not touch `/root/nom-nom-tails`. It listens only on `127.0.0.1:4100`; nginx forwards
+`api.nomnomtails.in` to it.
+
+1. DNS: add an `A` record `api.nomnomtails.in → 187.127.163.144`.
+2. On the VPS:
+   ```sh
+   git clone https://github.com/dipakshodhan/Nom-Nom-Tails.git /root/nomnomtails-in
+   cd /root/nomnomtails-in/backend
+   cp .env.example .env    # fill in POSTGRES_PASSWORD and JWT_SECRET (openssl rand -hex 32)
+   docker compose up -d --build
+   docker compose exec api node dist/scripts/create-admin.js you@example.com "Your Name"
+   ```
+3. nginx + HTTPS:
+   ```sh
+   cp deploy/nginx-api.nomnomtails.in.conf /etc/nginx/sites-available/api.nomnomtails.in
+   ln -s /etc/nginx/sites-available/api.nomnomtails.in /etc/nginx/sites-enabled/
+   nginx -t && systemctl reload nginx
+   certbot --nginx -d api.nomnomtails.in
+   ```
+4. Daily backups: `crontab -e` and add `30 2 * * * /root/nomnomtails-in/backend/deploy/backup.sh`.
+
+### Copy the data from the old backend
+
+The import only reads the old database. Run it once, before customers start using the new API:
+
+```sh
+cd /root/nomnomtails-in/backend
+# let the new API container reach the old database for a moment
+docker network connect nom-nom-tails_internal nomnomtails-in-api-1
+docker compose exec -e DRY_RUN=1 -e LEGACY_DATABASE_URL='postgresql://dogdash:<password>@postgres:5432/dogdash' \
+  api node dist/scripts/import-legacy.js      # shows the counts, saves nothing
+docker compose exec -e LEGACY_DATABASE_URL='postgresql://dogdash:<password>@postgres:5432/dogdash' \
+  api node dist/scripts/import-legacy.js      # the real copy
+docker network disconnect nom-nom-tails_internal nomnomtails-in-api-1
+```
+
+Then copy the images
+from the old MinIO bucket into the new uploads volume so links like `/storage/dog-dash/...` work:
+
+```sh
+docker run --rm -v nom-nom-tails_minio_data:/old:ro -v nomnomtails-in_uploads:/new alpine \
+  sh -c 'cp -r /old/dog-dash /new/ && chown -R 1000:1000 /new'
+```
+
+Customers keep their passwords: the old system used bcrypt, which this API reads.
+
+### Update to a new version
+
+```sh
+cd /root/nomnomtails-in && git pull && cd backend && docker compose up -d --build api
+```
+
+## Point the app at it
+
+Build the frontend with `VITE_API_URL=https://api.nomnomtails.in` and redeploy nomnomtails.in.

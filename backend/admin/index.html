@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nom Nom Tails Admin</title>
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <section id="login" class="login" hidden>
+    <form id="login-form" class="card narrow">
+      <h1>🐾 Nom Nom Tails Admin</h1>
+      <label>Email <input name="email" type="email" required autocomplete="username" /></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
+      <button type="submit">Sign in</button>
+      <p class="error" id="login-error"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <strong>🐾 Nom Nom Tails Admin</strong>
+      <nav id="tabs">
+        <button data-tab="dashboard">Dashboard</button>
+        <button data-tab="orders">Orders</button>
+        <button data-tab="products">Products</button>
+        <button data-tab="plans">Meal plans</button>
+        <button data-tab="slots">Delivery slots</button>
+        <button data-tab="subs">Subscriptions</button>
+        <button data-tab="campaigns">Kindness</button>
+        <button data-tab="users">Customers</button>
+        <button data-tab="notify">Announce</button>
+      </nav>
+      <button id="logout" class="ghost">Sign out</button>
+    </header>
+    <main id="view"></main>
+  </div>
+
+  <dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
+  <div id="toast" role="status"></div>
+  <script src="admin.js" type="module"></script>
+</body>
+</html>

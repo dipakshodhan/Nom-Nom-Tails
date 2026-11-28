@@ -1,0 +1,242 @@
+// End-to-end tests against a real PostgreSQL database.
+// Run with TEST_DATABASE_URL=postgres://... npm test (the database is wiped first).
+process.env.NODE_ENV = 'test'
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/nomnom_test'
+process.env.UPLOAD_DIR = '/tmp/nomnom-test-uploads'
+process.env.PUBLIC_URL = 'https://api.example.test'
+process.env.CORS_ORIGINS = 'https://nomnomtails.in'
+
+import assert from 'node:assert/strict'
+import { after, before, describe, test } from 'node:test'
+import request from 'supertest'
+
+const { pool } = await import('../src/db.js')
+const { migrate } = await import('../src/migrate.js')
+const { createApp } = await import('../src/app.js')
+const { hashPassword } = await import('../src/auth.js')
+
+const app = createApp()
+let customer = ''
+let admin = ''
+let productId = ''
+let slotId = ''
+let addressId = ''
+
+function nextDateFor(day: string) {
+  const days = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+  const d = new Date(Date.now() + 330 * 60 * 1000)
+  d.setUTCDate(d.getUTCDate() + 1)
+  while (days[d.getUTCDay()] !== day) d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+before(async () => {
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+  await migrate(() => {})
+  await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Owner', 'owner@example.com', $1, 'ADMIN')`, [
+    await hashPassword('owner-password'),
+  ])
+  const res = await request(app).post('/api/auth/login').send({ email: 'Owner@Example.com', password: 'owner-password' })
+  assert.equal(res.status, 200)
+  admin = res.body.data.token
+})
+
+after(() => pool.end())
+
+const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
+
+describe('Nom Nom Tails API', () => {
+  test('health check', async () => {
+    const res = await request(app).get('/health')
+    assert.equal(res.status, 200)
+  })
+
+  test('CORS allows nomnomtails.in and not other sites', async () => {
+    const okRes = await request(app).get('/api/products').set('Origin', 'https://nomnomtails.in')
+    assert.equal(okRes.headers['access-control-allow-origin'], 'https://nomnomtails.in')
+    const bad = await request(app).get('/api/products').set('Origin', 'https://evil.example')
+    assert.equal(bad.headers['access-control-allow-origin'], undefined)
+    assert.equal(okRes.headers['cross-origin-resource-policy'], 'cross-origin')
+  })
+
+  test('register, duplicate email, wrong password', async () => {
+    const res = await request(app).post('/api/auth/register').send({ name: 'Asha', email: 'asha@example.com', password: 'kindness123' })
+    assert.equal(res.status, 201)
+    assert.equal(res.body.data.user.email, 'asha@example.com')
+    assert.equal(res.body.data.user.password_hash, undefined)
+    customer = res.body.data.token
+
+    const dup = await request(app).post('/api/auth/register').send({ name: 'A', email: 'ASHA@example.com', password: 'kindness123' })
+    assert.equal(dup.status, 409)
+    assert.equal(dup.body.error.fields[0].path, 'email')
+
+    const wrong = await request(app).post('/api/auth/login').send({ email: 'asha@example.com', password: 'nope-nope' })
+    assert.equal(wrong.status, 401)
+    assert.equal(wrong.body.error.message, 'Invalid email or password.')
+
+    const short = await request(app).post('/api/auth/register').send({ name: 'B', email: 'b@example.com', password: 'short' })
+    assert.equal(short.status, 400)
+  })
+
+  test('customers cannot use admin endpoints', async () => {
+    const res = await request(app).get('/api/admin/products').set(auth(customer))
+    assert.equal(res.status, 403)
+    const anon = await request(app).get('/api/me')
+    assert.equal(anon.status, 401)
+  })
+
+  test('admin manages catalogue, slots and campaigns', async () => {
+    const p = await request(app)
+      .post('/api/admin/products')
+      .set(auth(admin))
+      .send({ name: 'Classic Chicken Bowl', description: 'Fresh daily', price: 3500, imageUrl: '/storage/uploads/bowl.jpg' })
+    assert.equal(p.status, 201)
+    productId = p.body.data.id
+    assert.equal(p.body.data.imageUrl, 'https://api.example.test/storage/uploads/bowl.jpg')
+
+    const hidden = await request(app).post('/api/admin/products').set(auth(admin)).send({ name: 'Hidden', price: 100, isActive: false })
+    assert.equal(hidden.status, 201)
+
+    const plan = await request(app)
+      .post('/api/admin/meal-plans')
+      .set(auth(admin))
+      .send({ name: 'Monthly Bowl', price: 105000, dishIds: [productId] })
+    assert.equal(plan.status, 201)
+    assert.equal(plan.body.data.dishes[0].dishId, productId)
+
+    const slot = await request(app).post('/api/admin/timeslots').set(auth(admin)).send({ day: 'MONDAY', startTime: '07:00', endTime: '09:00' })
+    assert.equal(slot.status, 201)
+    slotId = slot.body.data.id
+
+    const badSlot = await request(app).post('/api/admin/timeslots').set(auth(admin)).send({ day: 'MONDAY', startTime: '09:00', endTime: '07:00' })
+    assert.equal(badSlot.status, 400)
+
+    const c = await request(app).post('/api/admin/campaigns').set(auth(admin)).send({ name: 'Vaccinate a Streetie', costAmount: 25000 })
+    assert.equal(c.status, 201)
+  })
+
+  test('public catalogue shows only active items', async () => {
+    const products = await request(app).get('/api/products')
+    assert.equal(products.status, 200)
+    assert.deepEqual(products.body.data.map((p: any) => p.name), ['Classic Chicken Bowl'])
+    const plans = await request(app).get('/api/meal-plans')
+    assert.equal(plans.body.data.length, 1)
+    assert.equal(plans.body.data[0].dishes.length, 1)
+  })
+
+  test('profile update and password change', async () => {
+    const res = await request(app).patch('/api/me').set(auth(customer)).send({ phone: '+919876543210' })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.phone, '+919876543210')
+    const bad = await request(app).patch('/api/me').set(auth(customer)).send({ currentPassword: 'wrong', newPassword: 'newpassword1' })
+    assert.equal(bad.status, 400)
+    const good = await request(app).patch('/api/me').set(auth(customer)).send({ currentPassword: 'kindness123', newPassword: 'newpassword1' })
+    assert.equal(good.status, 200)
+    const login = await request(app).post('/api/auth/login').send({ email: 'asha@example.com', password: 'newpassword1' })
+    assert.equal(login.status, 200)
+  })
+
+  test('cart: add, update, sync, remove', async () => {
+    let res = await request(app).post('/api/me/cart/items').set(auth(customer)).send({ dishId: productId, quantity: 2 })
+    assert.equal(res.status, 200)
+    res = await request(app).put('/api/me/cart/sync').set(auth(customer)).send({ items: [{ dishId: productId, quantity: 1 }, { dishId: 'missing', quantity: 1 }] })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.length, 1)
+    assert.equal(res.body.data[0].quantity, 3)
+    assert.equal(res.body.data[0].dish.id, productId)
+    res = await request(app).delete(`/api/me/cart/items/${productId}`).set(auth(customer))
+    assert.equal(res.status, 204)
+    res = await request(app).get('/api/me/cart').set(auth(customer))
+    assert.deepEqual(res.body.data, [])
+  })
+
+  test('addresses and current location', async () => {
+    const res = await request(app).post('/api/me/addresses').set(auth(customer)).send({
+      type: 'HOME', fullName: 'Asha', phone: '+919876543210', line1: '12 MG Road', line2: '', city: 'Bengaluru', state: 'Karnataka', pin: '560092', lat: 13.06, lng: 77.58,
+    })
+    assert.equal(res.status, 201)
+    addressId = res.body.data.id
+    const upd = await request(app).patch(`/api/me/addresses/${addressId}`).set(auth(customer)).send({ line2: 'Near park' })
+    assert.equal(upd.body.data.line2, 'Near park')
+    const loc = await request(app).put('/api/me/addresses/current-location').set(auth(customer)).send({ lat: 13, lng: 77, displayName: 'Sahakar Nagar' })
+    assert.equal(loc.status, 200)
+    const got = await request(app).get('/api/me/addresses/current-location').set(auth(customer))
+    assert.equal(got.body.data.displayName, 'Sahakar Nagar')
+  })
+
+  test('place an order, see it, admin updates status, customer is notified', async () => {
+    const slots = await request(app).get('/api/customer/timeslots').set(auth(customer))
+    assert.equal(slots.body.data.length, 1)
+
+    const wrongDay = await request(app).post('/api/customer/orders').set(auth(customer)).send({
+      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: slotId,
+    })
+    assert.equal(wrongDay.status, 400)
+
+    const res = await request(app).post('/api/customer/orders').set(auth(customer)).send({
+      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('MONDAY'), addressId, timeSlotId: slotId,
+    })
+    assert.equal(res.status, 201, JSON.stringify(res.body))
+    const order = res.body.data
+    assert.equal(order.status, 'PENDING')
+    assert.equal(order.settlement.totalAmount, 7000)
+    assert.equal(order.items[0].dish.name, 'Classic Chicken Bowl')
+
+    // Price changes later do not alter past orders
+    await request(app).patch(`/api/admin/products/${productId}`).set(auth(admin)).send({ price: 4000 })
+    const mine = await request(app).get('/api/customer/orders').set(auth(customer))
+    assert.equal(mine.body.data[0].items[0].dish.price, 3500)
+
+    const upd = await request(app).patch(`/api/admin/orders/${order.id}`).set(auth(admin)).send({ status: 'CONFIRMED' })
+    assert.equal(upd.status, 200)
+    assert.equal(upd.body.data.status, 'CONFIRMED')
+
+    const count = await request(app).get('/api/notifications/unread-count').set(auth(customer))
+    assert.equal(count.body.data.count, 2) // placed + confirmed
+    await request(app).patch('/api/notifications/mark-read').set(auth(customer))
+    const after = await request(app).get('/api/notifications/unread-count').set(auth(customer))
+    assert.equal(after.body.data.count, 0)
+
+    const list = await request(app).get('/api/admin/orders?status=CONFIRMED').set(auth(admin))
+    assert.equal(list.body.data.length, 1)
+    assert.equal(list.body.data[0].customer.email, 'asha@example.com')
+  })
+
+  test('subscriptions', async () => {
+    const plans = await request(app).get('/api/meal-plans')
+    const start = nextDateFor('MONDAY')
+    const res = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
+      mealPlanId: plans.body.data[0].id, timeSlotId: slotId, startDate: start, endDate: start, isAutoRenew: true,
+    })
+    assert.equal(res.status, 201)
+    assert.equal(res.body.data.status, 'ACTIVE')
+    const mine = await request(app).get('/api/customer/subscriptions').set(auth(customer))
+    assert.equal(mine.body.data.length, 1)
+  })
+
+  test('kindness campaign contributions add up', async () => {
+    const list = await request(app).get('/api/customer/campaigns').set(auth(customer))
+    const id = list.body.data[0].id
+    const res = await request(app).post(`/api/customer/campaigns/${id}/contributions`).set(auth(customer)).send({})
+    assert.equal(res.status, 201)
+    const again = await request(app).get('/api/customer/campaigns').set(auth(customer))
+    assert.deepEqual(again.body.data[0].summary, { totalRaised: 25000, successfulContributionCount: 1 })
+  })
+
+  test('admin stats and image upload', async () => {
+    const stats = await request(app).get('/api/admin/stats').set(auth(admin))
+    assert.equal(stats.body.data.orders, 1)
+    assert.equal(stats.body.data.customers, 1)
+    const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
+    const up = await request(app).post('/api/admin/uploads').set(auth(admin)).attach('file', png, { filename: 'x.png', contentType: 'image/png' })
+    assert.equal(up.status, 201)
+    const img = await request(app).get(up.body.data.path)
+    assert.equal(img.status, 200)
+  })
+
+  test('unknown endpoints return JSON errors', async () => {
+    const res = await request(app).get('/api/nope')
+    assert.equal(res.status, 404)
+    assert.ok(res.body.error.message)
+  })
+})

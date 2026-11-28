@@ -1,0 +1,40 @@
+# Nom Nom Tails API for nomnomtails.in. Runs next to the old backend without touching it:
+# its own containers, its own database volume, and it only listens on 127.0.0.1:4100
+# (nginx on the server forwards api.nomnomtails.in to it).
+name: nomnomtails-in
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://nomnom:${POSTGRES_PASSWORD}@db:5432/nomnom
+      UPLOAD_DIR: /data/uploads
+      PORT: 4000
+    ports:
+      - "127.0.0.1:4100:4000"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nomnom
+      POSTGRES_DB: nomnom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nomnom -d nomnom"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  uploads:
