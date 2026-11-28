@@ -19,7 +19,7 @@ npm install
 npm run dev          # http://localhost:5173, against the live API
 ```
 
-The brand images live in `public/`. If they are missing, `npm run fetch-assets` downloads them from nomnomtails.com.
+The brand images (banners, logo) and app icons live in `public/`, copied from nomnomtails.com. `npm run fetch-assets` downloads the banners and logo again; `apple-touch-icon.png`, `maskable-512.png` and `favicon-48.png` are made from the 512 px logo. Demo-mode product photos are bundled from `src/demo/img/`.
 
 ### Environment
 

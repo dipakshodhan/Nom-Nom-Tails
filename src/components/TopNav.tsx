@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import BrandLogo from './BrandLogo'
 import { CartBadge, NAV_ITEMS } from './navItems'
 
 /** Tablet and desktop header. */
@@ -12,14 +13,7 @@ export default function TopNav() {
     >
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center gap-6">
         <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-          <img
-            src={`${import.meta.env.BASE_URL}nomnomlogo_192.png`}
-            alt=""
-            className="w-9 h-9 rounded-xl shadow-sm group-hover:animate-wiggle"
-          />
-          <span className="text-lg font-extrabold text-gray-900 tracking-tight">
-            Nom Nom <span className="text-orange-500">Tails</span>
-          </span>
+          <BrandLogo className="w-12 h-12 group-hover:animate-wiggle" />
         </Link>
         <nav className="ml-auto flex items-center gap-1">
           {NAV_ITEMS.map((item) => (

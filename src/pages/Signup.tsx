@@ -1,3 +1,4 @@
+import BrandLogo from '../components/BrandLogo'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiLock, FiMail, FiUser } from 'react-icons/fi'
@@ -37,7 +38,7 @@ export default function Signup() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
       <div className="flex flex-col items-center pt-12 pb-6 px-6">
-        <div className="text-6xl mb-3">🐶</div>
+        <BrandLogo className="w-24 h-24 mb-3 animate-pop" />
         <h1 className="text-2xl font-bold text-gray-900">Create account</h1>
         <p className="text-gray-400 text-sm mt-1 text-center">Join Nom Nom Tails and treat your pet!</p>
       </div>

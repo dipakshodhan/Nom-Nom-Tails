@@ -1,3 +1,5 @@
+import { GiPawPrint } from 'react-icons/gi'
+import BrandLogo from '../components/BrandLogo'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -58,17 +60,27 @@ export default function Home() {
     <>
       <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6">
         <div className="pt-6 pb-4 md:pt-10 md:pb-6">
-          <button onClick={() => setSheetOpen(true)} className="flex items-center gap-1 text-left group mb-1">
+          <div className="flex items-start justify-between gap-3">
+          <button onClick={() => setSheetOpen(true)} className="flex items-center gap-1 text-left group mb-1 min-w-0">
             <FiMapPin size={13} className="text-orange-500 shrink-0" />
             <span className="text-sm font-semibold text-gray-800 truncate max-w-[200px] leading-tight">{locationLabel}</span>
             <FiChevronDown size={13} className="text-gray-400 shrink-0" />
           </button>
+          <BrandLogo className="md:hidden w-11 h-11 -mt-2 shrink-0" />
+          </div>
           {status === 'granted' && location && (
             <p className="text-xs text-gray-400 mb-0.5 truncate max-w-[240px]">Delivering to this location</p>
           )}
           <div className="flex items-center justify-between mt-1">
             <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">
-              {user ? `Hey ${user.name.split(' ')[0]} 👋` : 'Fresh meals for your pet 🐾'}
+              {user ? (
+                `Hey ${user.name.split(' ')[0]} 👋`
+              ) : (
+                <>
+                  Fresh meals for your pet{' '}
+                  <GiPawPrint className="inline-block align-[-0.1em] text-orange-500 animate-wiggle" aria-hidden />
+                </>
+              )}
             </h1>
             {user && (
               <button
@@ -98,8 +110,10 @@ export default function Home() {
             <FadeImage
               loading="eager"
               src={`${import.meta.env.BASE_URL}heroaa.jpg`}
+              width={1505}
+              height={549}
               alt="Order on WhatsApp"
-              className="w-full h-full object-cover group-hover:scale-[1.03]"
+              className="w-full h-auto aspect-[2.6/1] object-cover bg-orange-50 group-hover:scale-[1.03]"
             />
           </a>
           <button
@@ -110,8 +124,10 @@ export default function Home() {
             <FadeImage
               loading="eager"
               src={`${import.meta.env.BASE_URL}herob.jpg`}
-              alt="My Pet"
-              className="w-full h-full object-cover group-hover:scale-[1.03]"
+              width={1436}
+              height={567}
+              alt="Order meal plans"
+              className="w-full h-auto aspect-[2.6/1] object-cover bg-orange-50 group-hover:scale-[1.03]"
             />
           </button>
         </div>

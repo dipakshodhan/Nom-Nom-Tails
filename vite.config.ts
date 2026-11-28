@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
-      includeAssets: ['heroaa.jpg', 'herob.jpg'],
+      includeAssets: ['heroaa.jpg', 'herob.jpg', 'apple-touch-icon.png', 'favicon-48.png'],
       manifest: {
         id: '/',
         name: 'Nom Nom Tails',
@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
         icons: [
           { src: '/nomnomlogo_192.png', sizes: '192x192', type: 'image/png' },
           { src: '/nomnomlogo_512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/nomnomlogo_512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
           { name: 'Meal plans', short_name: 'Meal plans', url: '/premium', icons: [{ src: '/nomnomlogo_192.png', sizes: '192x192' }] },
