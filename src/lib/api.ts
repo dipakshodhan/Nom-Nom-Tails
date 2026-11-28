@@ -1,0 +1,239 @@
+import type {
+  Address,
+  AddressInput,
+  AppNotification,
+  Campaign,
+  MealPlan,
+  Order,
+  Product,
+  Subscription,
+  TimeSlot,
+  User,
+} from '../types'
+
+export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'https://api.nomnomtails.com'
+
+export class ApiError extends Error {
+  fields?: { path: string; message: string }[]
+  constructor(message: string, fields?: { path: string; message: string }[]) {
+    super(message)
+    this.name = 'ApiError'
+    this.fields = fields
+  }
+}
+
+async function handle<T>(res: Response): Promise<T> {
+  if (res.status === 204) return undefined as T
+  const text = await res.text()
+  let body: any
+  try {
+    body = JSON.parse(text)
+  } catch {
+    throw new ApiError(`Server error (${res.status})`)
+  }
+  if (!res.ok) {
+    const err = body.error
+    throw new ApiError(err?.message ?? 'Something went wrong', err?.fields)
+  }
+  return body.data as T
+}
+
+function authHeaders(token: string) {
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+}
+
+function jsonHeaders() {
+  return { 'Content-Type': 'application/json' }
+}
+
+export interface AuthResponse {
+  token: string
+  user: User
+}
+
+export class AuthApi {
+  constructor(private baseUrl = API_BASE) {}
+  async login(body: { email: string; password: string }) {
+    return handle<AuthResponse>(
+      await fetch(`${this.baseUrl}/api/auth/login`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
+    )
+  }
+  async register(body: { name: string; email: string; password: string }) {
+    return handle<AuthResponse>(
+      await fetch(`${this.baseUrl}/api/auth/register`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
+    )
+  }
+}
+
+export class MeApi {
+  constructor(private baseUrl = API_BASE) {}
+  async getMe(token: string) {
+    return handle<User>(await fetch(`${this.baseUrl}/api/me`, { headers: authHeaders(token) }))
+  }
+  async updateMe(token: string, body: Record<string, unknown>) {
+    return handle<User>(
+      await fetch(`${this.baseUrl}/api/me`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+}
+
+export interface ServerCartItem {
+  dish?: (Omit<import('../types').Dish, 'imageUrl'> & { imageUrl?: string | null }) | null
+  product?: Product | null
+  quantity: number
+}
+
+export class CartApi {
+  constructor(private base = API_BASE) {}
+  async getCart(token: string) {
+    return handle<ServerCartItem[]>(await fetch(`${this.base}/api/me/cart`, { headers: authHeaders(token) }))
+  }
+  async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish') {
+    const body = kind === 'dish' ? { dishId: id, quantity } : { productId: id, quantity }
+    return handle(
+      await fetch(`${this.base}/api/me/cart/items`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async removeItem(token: string, id: string) {
+    return handle(await fetch(`${this.base}/api/me/cart/items/${id}`, { method: 'DELETE', headers: authHeaders(token) }))
+  }
+  async clearCart(token: string) {
+    return handle(await fetch(`${this.base}/api/me/cart`, { method: 'DELETE', headers: authHeaders(token) }))
+  }
+  async syncCart(token: string, items: { dishId?: string; productId?: string; quantity: number }[]) {
+    return handle<ServerCartItem[]>(
+      await fetch(`${this.base}/api/me/cart/sync`, { method: 'PUT', headers: authHeaders(token), body: JSON.stringify({ items }) }),
+    )
+  }
+  static toCartItems(items: ServerCartItem[]): import('../types').CartItem[] {
+    return items.map((i) =>
+      i.dish
+        ? { dish: { ...i.dish, imageUrl: i.dish.imageUrl ?? '' }, quantity: i.quantity }
+        : { product: i.product as Product, quantity: i.quantity },
+    )
+  }
+}
+
+export class ProductsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async list() {
+    return handle<Product[]>(await fetch(`${this.baseUrl}/api/products`, { headers: jsonHeaders() }))
+  }
+}
+
+export class NotificationsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async list(token: string) {
+    return handle<AppNotification[]>(await fetch(`${this.baseUrl}/api/notifications`, { headers: authHeaders(token) }))
+  }
+  async getUnreadCount(token: string) {
+    const res = await handle<{ count: number }>(
+      await fetch(`${this.baseUrl}/api/notifications/unread-count`, { headers: authHeaders(token) }),
+    )
+    return res.count
+  }
+  async markAllRead(token: string) {
+    return handle(await fetch(`${this.baseUrl}/api/notifications/mark-read`, { method: 'PATCH', headers: authHeaders(token) }))
+  }
+}
+
+export interface CurrentLocation {
+  lat: number
+  lng: number
+  displayName: string
+}
+
+export class AddressesApi {
+  constructor(private baseUrl = API_BASE) {}
+  async getCurrentLocation(token: string) {
+    return handle<CurrentLocation | null>(
+      await fetch(`${this.baseUrl}/api/me/addresses/current-location`, { headers: authHeaders(token) }),
+    )
+  }
+  async upsertCurrentLocation(token: string, lat: number, lng: number, displayName: string) {
+    return handle(
+      await fetch(`${this.baseUrl}/api/me/addresses/current-location`, {
+        method: 'PUT',
+        headers: authHeaders(token),
+        body: JSON.stringify({ lat, lng, displayName }),
+      }),
+    )
+  }
+  async list(token: string) {
+    return handle<Address[]>(await fetch(`${this.baseUrl}/api/me/addresses`, { headers: authHeaders(token) }))
+  }
+  async create(token: string, body: AddressInput) {
+    return handle<Address>(
+      await fetch(`${this.baseUrl}/api/me/addresses`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async update(token: string, id: string, body: Partial<AddressInput>) {
+    return handle<Address>(
+      await fetch(`${this.baseUrl}/api/me/addresses/${id}`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async remove(token: string, id: string) {
+    return handle(await fetch(`${this.baseUrl}/api/me/addresses/${id}`, { method: 'DELETE', headers: authHeaders(token) }))
+  }
+}
+
+export class MealPlansApi {
+  constructor(private baseUrl = API_BASE) {}
+  async list() {
+    return handle<MealPlan[]>(await fetch(`${this.baseUrl}/api/meal-plans`, { headers: jsonHeaders() }))
+  }
+}
+
+export class SubscriptionsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async create(
+    token: string,
+    body: { mealPlanId: string; timeSlotId: string; startDate: string; endDate: string; isAutoRenew: boolean },
+  ) {
+    return handle<Subscription>(
+      await fetch(`${this.baseUrl}/api/customer/subscriptions`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async listMine(token: string) {
+    return handle<Subscription[]>(await fetch(`${this.baseUrl}/api/customer/subscriptions`, { headers: authHeaders(token) }))
+  }
+}
+
+export class OrdersApi {
+  constructor(private baseUrl = API_BASE) {}
+  async create(
+    token: string,
+    body: {
+      items: { dishId?: string; productId?: string; quantity: number }[]
+      deliveryDate: string
+      addressId: string
+      timeSlotId: string
+    },
+  ) {
+    return handle<Order>(
+      await fetch(`${this.baseUrl}/api/customer/orders`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async listMine(token: string) {
+    return handle<Order[]>(await fetch(`${this.baseUrl}/api/customer/orders`, { headers: authHeaders(token) }))
+  }
+}
+
+export class TimeSlotsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async listActive(token: string) {
+    return handle<TimeSlot[]>(await fetch(`${this.baseUrl}/api/customer/timeslots`, { headers: authHeaders(token) }))
+  }
+}
+
+export class CampaignsApi {
+  private base = `${API_BASE}/api/customer/campaigns`
+  async list(token: string) {
+    return handle<Campaign[]>(await fetch(this.base, { headers: authHeaders(token) }))
+  }
+  async contribute(token: string, campaignId: string) {
+    return handle(
+      await fetch(`${this.base}/${campaignId}/contributions`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({}) }),
+    )
+  }
+}

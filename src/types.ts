@@ -1,0 +1,128 @@
+export interface User {
+  id: string
+  name: string
+  email: string
+  phone?: string | null
+  isLoyalty?: boolean
+}
+
+export interface Product {
+  id: string
+  name: string
+  description: string
+  price: number // paise
+  imageUrl: string | null
+  isActive: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface Dish {
+  id: string
+  name: string
+  description: string
+  price: number // paise
+  imageUrl: string
+  isActive: boolean
+}
+
+export interface MealPlanDish {
+  id: string
+  dishId: string
+  name: string
+  description?: string
+  price: number
+  imageUrl?: string
+  isActive: boolean
+}
+
+export interface MealPlan {
+  id: string
+  name: string
+  description: string
+  price: number // paise per month
+  imageUrl: string
+  isActive: boolean
+  dishes: MealPlanDish[]
+}
+
+export type CartItem =
+  | { dish: Dish; product?: undefined; quantity: number }
+  | { product: Product; dish?: undefined; quantity: number }
+
+export type AddressType = 'HOME' | 'WORK' | 'OTHER'
+
+export interface AddressInput {
+  type: AddressType
+  fullName: string
+  phone: string
+  line1: string
+  line2: string
+  city: string
+  state: string
+  pin: string
+  lat: number | null
+  lng: number | null
+}
+
+export interface Address extends Omit<AddressInput, 'line2'> {
+  id: string
+  line2?: string | null
+}
+
+export type Day = 'SUNDAY' | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY'
+
+export interface TimeSlot {
+  id: string
+  day: Day
+  startTime: string
+  endTime: string
+  isActive: boolean
+}
+
+export type OrderStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'READY_FOR_DELIVERY'
+  | 'IN_DELIVERY'
+  | 'DELIVERED'
+  | 'CANCELLED'
+
+export interface Order {
+  id: string
+  status: OrderStatus
+  createdAt: string
+  deliveryDate: string
+  items: { dish: Dish; quantity: number }[]
+  settlement?: { totalAmount: number | null } | null
+}
+
+export interface Campaign {
+  id: string
+  name: string
+  description?: string
+  imageUrl?: string | null
+  costAmount: number
+  summary: { totalRaised: number; successfulContributionCount: number }
+}
+
+export interface Subscription {
+  id: string
+  mealPlanId: string
+  status: string
+}
+
+export interface AppNotification {
+  id: string
+  type: string
+  title: string
+  body: string
+  isRead: boolean
+  createdAt: string
+}
+
+export interface SavedLocation {
+  lat: number
+  lng: number
+  address: string
+}
