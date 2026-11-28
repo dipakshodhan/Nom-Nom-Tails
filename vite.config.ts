@@ -8,9 +8,21 @@ export default defineConfig(({ mode }) => {
   // urlPattern into sw.js as source, so it must be a RegExp, not a closure.
   const apiOrigin = new URL(loadEnv(mode, '.', 'VITE_').VITE_API_URL || 'https://api.nomnomtails.com').origin
   const menuPattern = new RegExp(`^${apiOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/(products|meal-plans)(\\?.*)?$`)
+  const demo = loadEnv(mode, '.', 'VITE_').VITE_DEMO === 'true'
   return {
   plugins: [
     react(),
+    // Vite emits the demo photos even when the demo module is dropped; keep them out of real builds.
+    {
+      name: 'drop-demo-photos',
+      apply: 'build',
+      generateBundle(_, bundle) {
+        if (demo) return
+        for (const file of Object.keys(bundle)) {
+          if (/^assets\/(products|meal-plans)-.*\.avif$/.test(file)) delete bundle[file]
+        }
+      },
+    },
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
