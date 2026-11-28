@@ -1,9 +1,14 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Cache menu requests from whichever API this build talks to. Workbox copies
+  // urlPattern into sw.js as source, so it must be a RegExp, not a closure.
+  const apiOrigin = new URL(loadEnv(mode, '.', 'VITE_').VITE_API_URL || 'https://api.nomnomtails.com').origin
+  const menuPattern = new RegExp(`^${apiOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/(products|meal-plans)(\\?.*)?$`)
+  return {
   plugins: [
     react(),
     tailwindcss(),
@@ -46,7 +51,7 @@ export default defineConfig({
           },
           {
             // Public menu data: show the last copy instantly, refresh in the background
-            urlPattern: ({ url }) => url.origin === 'https://api.nomnomtails.com' && /^\/api\/(products|meal-plans)$/.test(url.pathname),
+            urlPattern: menuPattern,
             handler: 'StaleWhileRevalidate',
             options: { cacheName: 'menu' },
           },
@@ -59,4 +64,5 @@ export default defineConfig({
       },
     }),
   ],
+}
 })
