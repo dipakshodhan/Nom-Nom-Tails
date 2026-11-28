@@ -3,17 +3,147 @@
   themes: light --default;
 }
 
+@theme {
+  --font-sans: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-page-in: page-in 0.45s var(--ease-out-soft) backwards;
+  --animate-fade-up: fade-up 0.5s var(--ease-out-soft) backwards;
+  --animate-fade-in: fade-in 0.3s ease-out backwards;
+  --animate-sheet-up: sheet-up 0.38s var(--ease-out-soft) backwards;
+  --animate-pop: pop 0.35s var(--ease-spring) backwards;
+  --animate-float: float 4s ease-in-out infinite;
+  --animate-wiggle: wiggle 0.6s ease-in-out;
+
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(18px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sheet-up {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.6); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-12deg); }
+    75% { transform: rotate(12deg); }
+  }
+}
+
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: #f5f5f5;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
 }
 
 #root {
   width: 100%;
   min-height: 100svh;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* Tactile press feedback on every button. Tailwind 4 positions with the
+   `translate` property, so this `transform` doesn't fight centring utilities. */
+button,
+a {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ease-out-soft);
+}
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-orange-400);
+  outline-offset: 2px;
+}
+
+/* Staggered entrance: set --i on each item. */
+.stagger {
+  animation: var(--animate-fade-up);
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* Cards lift slightly under a mouse. */
+@media (hover: hover) {
+  .lift {
+    transition: transform 0.3s var(--ease-out-soft), box-shadow 0.3s var(--ease-out-soft);
+  }
+  .lift:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 30px -12px rgb(249 115 22 / 0.28);
+  }
+}
+
+/* Images fade in as they load. */
+img.fade-img {
+  opacity: 0;
+  transition: opacity 0.5s ease, transform 0.6s var(--ease-out-soft);
+}
+img.fade-img.is-loaded {
+  opacity: 1;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #f1f1f1 25%, #fafafa 37%, #f1f1f1 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+@keyframes shimmer {
+  from { background-position: 100% 50%; }
+  to { background-position: 0 50%; }
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

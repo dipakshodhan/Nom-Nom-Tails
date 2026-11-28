@@ -60,9 +60,9 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/40 z-40 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
       <div
-        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-w-lg mx-auto flex flex-col"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-w-lg mx-auto flex flex-col animate-sheet-up md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:rounded-3xl md:animate-pop"
         style={{ maxHeight: '92dvh' }}
       >
         <div className="flex justify-center pt-3 pb-1">
@@ -123,7 +123,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
               {results.map((r) => {
                 const { title, subtitle } = formatSearchResult(r)
                 return (
-                  <li key={r.place_id}>
+                  <li key={r.place_id} className="stagger">
                     <button
                       onClick={() => select(r)}
                       className="w-full flex items-start gap-3 px-3 py-3.5 rounded-2xl text-left hover:bg-gray-50 active:bg-gray-100 transition-colors"

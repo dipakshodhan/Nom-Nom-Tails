@@ -55,7 +55,7 @@ export default function Notifications() {
   return (
     <div className="min-h-screen bg-gray-50">
       <PageHeader title="Notifications" right={null} />
-      <div className="max-w-lg mx-auto px-4 py-4">
+      <div className="max-w-lg md:max-w-2xl mx-auto px-4 py-4">
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <div className="w-8 h-8 border-2 border-orange-400 border-t-transparent rounded-full animate-spin" />

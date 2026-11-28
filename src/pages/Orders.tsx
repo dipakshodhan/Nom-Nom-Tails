@@ -112,7 +112,7 @@ export default function Orders() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="bg-white px-4 pt-6 pb-3 border-b border-gray-100 sticky top-0 z-10">
-        <div className="flex items-center justify-between mb-3 max-w-lg mx-auto">
+        <div className="flex items-center justify-between mb-3 max-w-lg md:max-w-2xl mx-auto">
           <button onClick={() => navigate('/profile')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
             <FiArrowLeft size={20} className="text-gray-700" />
           </button>
@@ -122,7 +122,7 @@ export default function Orders() {
           </button>
         </div>
         {showSearch && (
-          <div className="max-w-lg mx-auto mb-2">
+          <div className="max-w-lg md:max-w-2xl mx-auto mb-2">
             <input
               type="text"
               placeholder="Search by order ID or dish name..."
@@ -133,7 +133,7 @@ export default function Orders() {
             />
           </div>
         )}
-        <div className="flex gap-2 overflow-x-auto pb-1 max-w-lg mx-auto scrollbar-hide">
+        <div className="flex gap-2 overflow-x-auto pb-1 max-w-lg md:max-w-2xl mx-auto scrollbar-hide">
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -147,7 +147,7 @@ export default function Orders() {
           ))}
         </div>
       </div>
-      <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-3">
+      <div className="max-w-lg md:max-w-2xl mx-auto px-4 py-4 flex flex-col gap-3">
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />

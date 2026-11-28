@@ -308,7 +308,7 @@ export default function Checkout() {
   const visibleAddresses = showAllAddresses || addresses.length <= 2 ? addresses : addresses.slice(0, 2)
 
   return (
-    <div className="max-w-lg mx-auto px-4 pb-8">
+    <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-8">
       <div className="pt-6 pb-4 flex items-center gap-3">
         <button onClick={() => navigate('/cart')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
           <FiArrowLeft size={20} className="text-gray-700" />
@@ -640,9 +640,9 @@ export default function Checkout() {
       </button>
 
       {slotSheetOpen && sheetDay && sheetDate && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center" onClick={() => setSlotSheetOpen(false)}>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center animate-fade-in" onClick={() => setSlotSheetOpen(false)}>
           <div
-            className="bg-white w-full max-w-lg rounded-t-3xl px-5 pt-4"
+            className="bg-white w-full max-w-lg rounded-t-3xl md:rounded-3xl px-5 pt-4 animate-sheet-up md:animate-pop"
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 80px)' }}
             onClick={(e) => e.stopPropagation()}
           >

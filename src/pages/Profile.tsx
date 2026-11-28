@@ -30,7 +30,7 @@ export default function Profile() {
   if (!user) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-6 text-center">
-        <div className="text-7xl mb-5">🐾</div>
+        <div className="text-7xl mb-5 animate-float">🐾</div>
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to Nom Nom Tails</h2>
         <p className="text-gray-400 text-sm mb-8">Login or create an account to manage your orders and profile</p>
         <button
@@ -73,10 +73,10 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="relative bg-orange-500 pt-10 pb-20 px-4 text-center overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-white/10" />
+      <div className="relative bg-gradient-to-br from-orange-500 to-orange-400 pt-10 md:pt-14 pb-20 px-4 text-center overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-40 h-40 md:w-72 md:h-72 rounded-full bg-white/10 animate-float" />
         <div className="absolute -bottom-6 -left-6 w-28 h-28 rounded-full bg-white/10" />
-        <div className="relative inline-block mb-3">
+        <div className="relative inline-block mb-3 animate-pop">
           <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center shadow-lg border-4 border-white">
             <span className="text-4xl font-bold text-orange-500">{user.name.charAt(0).toUpperCase()}</span>
           </div>
@@ -95,7 +95,7 @@ export default function Profile() {
           <path d="M0,0 C130,40 260,40 390,0 L390,40 L0,40 Z" fill="#f9fafb" />
         </svg>
       </div>
-      <div className="px-4 -mt-2 max-w-lg mx-auto pb-8">
+      <div className="px-4 -mt-2 max-w-lg md:max-w-2xl mx-auto pb-8">
         <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-gray-800 text-base">My Orders</h2>
@@ -103,14 +103,14 @@ export default function Profile() {
               View All <FiChevronRight size={14} />
             </button>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
             {orderShortcuts.map((s) => (
               <button
                 key={s.label}
                 onClick={() => navigate('/orders', { state: { filter: s.filter } })}
-                className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-50 transition-colors"
+                className="group flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-50 transition-colors"
               >
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${s.color}`}>{s.icon}</div>
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3 ${s.color}`}>{s.icon}</div>
                 <span className="text-xs text-gray-600 font-medium text-center leading-tight">{s.label}</span>
               </button>
             ))}
@@ -121,18 +121,18 @@ export default function Profile() {
             <button
               key={m.label}
               onClick={m.action}
-              className={`w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50 transition-colors ${
+              className={`group w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50 transition-colors ${
                 i < menu.length - 1 ? 'border-b border-gray-50' : ''
               }`}
             >
-              <span className="text-gray-400">{m.icon}</span>
+              <span className="text-gray-400 group-hover:text-orange-500 transition-colors">{m.icon}</span>
               <span className="flex-1 text-gray-700 font-medium text-sm">{m.label}</span>
-              <FiChevronRight size={16} className="text-gray-300" />
+              <FiChevronRight size={16} className="text-gray-300 transition-transform group-hover:translate-x-1" />
             </button>
           ))}
         </div>
         {confirmLogout ? (
-          <div className="bg-white rounded-2xl shadow-sm p-4">
+          <div className="bg-white rounded-2xl shadow-sm p-4 animate-fade-up">
             <p className="text-sm font-semibold text-gray-800 mb-1 text-center">Log out of your account?</p>
             <p className="text-xs text-gray-400 text-center mb-4">You'll need to login again to place orders.</p>
             <div className="flex gap-3">

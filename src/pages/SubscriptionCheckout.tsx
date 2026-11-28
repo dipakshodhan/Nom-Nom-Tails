@@ -127,7 +127,7 @@ export default function SubscriptionCheckout() {
 
   if (step === 'success') {
     return (
-      <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[80vh] text-center">
+      <div className="max-w-lg md:max-w-2xl mx-auto px-4 flex flex-col items-center justify-center min-h-[80vh] text-center">
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-4">
           <FiCheck size={36} className="text-green-500" />
         </div>
@@ -148,7 +148,7 @@ export default function SubscriptionCheckout() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 pb-10">
+    <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-10">
       <div className="pt-6 pb-4 flex items-center gap-3">
         <button onClick={() => navigate('/premium')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
           <FiArrowLeft size={20} className="text-gray-700" />
@@ -334,9 +334,9 @@ export default function SubscriptionCheckout() {
       </button>
 
       {sheetOpen && sheetDay && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end justify-center" onClick={() => setSheetOpen(false)}>
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center animate-fade-in" onClick={() => setSheetOpen(false)}>
           <div
-            className="bg-white w-full max-w-lg rounded-t-3xl px-5 pt-4"
+            className="bg-white w-full max-w-lg rounded-t-3xl md:rounded-3xl px-5 pt-4 animate-sheet-up md:animate-pop"
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 80px)' }}
             onClick={(e) => e.stopPropagation()}
           >

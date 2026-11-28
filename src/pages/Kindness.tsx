@@ -274,7 +274,7 @@ function GuestKindness() {
   return (
     <div className="flex flex-col gap-4">
       <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-3xl px-5 pt-5 pb-4 text-center shadow-sm">
-        <p className="text-3xl mb-2">🐾</p>
+        <p className="text-3xl mb-2 animate-float">🐾</p>
         <h2 className="text-lg font-black text-gray-900 mb-1">Community Kindness Meter</h2>
         <p className="text-xs text-gray-500 mb-4">Every order automatically donates 5% to stray dog rescue.</p>
         <Gauge percent={68} id="gaugeGradGuest" />
@@ -386,7 +386,7 @@ export default function Kindness() {
   }, [token])
 
   return (
-    <div className="max-w-lg mx-auto px-4 pb-28">
+    <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-28">
       <div className="pt-6 pb-4 flex items-center gap-3">
         <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
           <FiArrowLeft size={20} className="text-gray-700" />

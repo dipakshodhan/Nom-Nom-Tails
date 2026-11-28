@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import { AuthProvider } from './context/AuthContext'
@@ -23,6 +24,11 @@ import SubscriptionCheckout from './pages/SubscriptionCheckout'
 // Static hosts without SPA rewrites (e.g. a shared preview) can build with VITE_HASH_ROUTER=true.
 const Router = import.meta.env.VITE_HASH_ROUTER === 'true' ? HashRouter : BrowserRouter
 
+/** Entrance animation for screens outside the tabbed layout. */
+function Animated({ children }: { children: ReactNode }) {
+  return <div className="animate-page-in">{children}</div>
+}
+
 export default function App() {
   return (
     <Router>
@@ -30,16 +36,16 @@ export default function App() {
         <CartProvider>
           <ToastProvider>
             <Routes>
-              <Route path="/login" element={<Login />} />
-              <Route path="/signup" element={<Signup />} />
-              <Route path="/orders" element={<Orders />} />
-              <Route path="/profile/edit" element={<EditProfile />} />
-              <Route path="/profile/address" element={<ManageAddresses />} />
-              <Route path="/profile/notifications" element={<NotificationSettings />} />
-              <Route path="/profile/settings" element={<Settings />} />
-              <Route path="/subscription-checkout" element={<SubscriptionCheckout />} />
-              <Route path="/dish/:id" element={<DishDetail />} />
-              <Route path="/notifications" element={<Notifications />} />
+              <Route path="/login" element={<Animated><Login /></Animated>} />
+              <Route path="/signup" element={<Animated><Signup /></Animated>} />
+              <Route path="/orders" element={<Animated><Orders /></Animated>} />
+              <Route path="/profile/edit" element={<Animated><EditProfile /></Animated>} />
+              <Route path="/profile/address" element={<Animated><ManageAddresses /></Animated>} />
+              <Route path="/profile/notifications" element={<Animated><NotificationSettings /></Animated>} />
+              <Route path="/profile/settings" element={<Animated><Settings /></Animated>} />
+              <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
+              <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
+              <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
               <Route element={<AppLayout />}>
                 <Route index element={<Home />} />
                 <Route path="/premium" element={<Premium />} />
