@@ -88,12 +88,24 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED'
 
+export interface OrderItem {
+  dish?: Dish | null
+  product?: Product | null
+  quantity: number
+}
+
+/** The dish or product an order line is for. */
+export function orderItemSubject(item: OrderItem) {
+  return (item.dish ?? item.product) as { name: string; price: number }
+}
+
 export interface Order {
   id: string
   status: OrderStatus
   createdAt: string
   deliveryDate: string
-  items: { dish: Dish; quantity: number }[]
+  /** Lines can reference a dish or a product, mirroring the cart. */
+  items: OrderItem[]
   settlement?: { totalAmount: number | null } | null
 }
 

@@ -4,7 +4,7 @@ import { FiArrowLeft, FiPackage, FiSearch } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { OrdersApi } from '../lib/api'
 import { toRupees } from '../lib/money'
-import type { Order } from '../types'
+import { orderItemSubject, type Order } from '../types'
 
 const ordersApi = new OrdersApi()
 
@@ -50,7 +50,7 @@ function OrderCard({ order }: { order: Order }) {
       <div className="grid grid-cols-2 gap-y-1.5 text-sm mb-3">
         <div>
           <span className="text-xs text-gray-400">Items: </span>
-          <span className="font-medium text-gray-700">{order.items.map((i) => i.dish.name).join(', ')}</span>
+          <span className="font-medium text-gray-700">{order.items.map((i) => orderItemSubject(i).name).join(', ')}</span>
         </div>
         <div className="text-right">
           <span className="text-xs text-gray-400">Qty: </span>
@@ -105,7 +105,7 @@ export default function Orders() {
   const visible = orders.filter((o) => {
     const matchesFilter = filter === 'ALL' || o.status === filter
     const matchesSearch =
-      !search || orderNumber(o.id).toLowerCase().includes(q) || o.items.some((i) => i.dish.name.toLowerCase().includes(q))
+      !search || orderNumber(o.id).toLowerCase().includes(q) || o.items.some((i) => orderItemSubject(i).name.toLowerCase().includes(q))
     return matchesFilter && matchesSearch
   })
 

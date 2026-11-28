@@ -9,7 +9,7 @@ export default function InstallPrompt({ open, onClose }: { open: boolean; onClos
       <div className="fixed bottom-24 right-4 z-50 w-72">
         <div className="bg-white rounded-2xl shadow-xl border border-orange-100 p-4">
           <div className="flex items-center gap-3 mb-3">
-            <img src="/nomnomlogo_192.png" alt="Nom Nom Tails" className="w-12 h-12 rounded-xl flex-shrink-0" />
+            <img src={`${import.meta.env.BASE_URL}nomnomlogo_192.png`} alt="Nom Nom Tails" className="w-12 h-12 rounded-xl flex-shrink-0" />
             <div>
               <p className="font-bold text-gray-800 text-sm">Nom Nom Tails</p>
               <p className="text-gray-400 text-xs">Add to your home screen</p>

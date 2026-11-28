@@ -96,13 +96,13 @@ export default function Home() {
             rel="noopener noreferrer"
             className="block rounded-2xl overflow-hidden active:opacity-80 transition-opacity"
           >
-            <img src="/heroaa.jpg" alt="Order on WhatsApp" className="w-full h-full object-cover" />
+            <img src={`${import.meta.env.BASE_URL}heroaa.jpg`} alt="Order on WhatsApp" className="w-full h-full object-cover" />
           </a>
           <button
             onClick={() => navigate('/premium')}
             className="block rounded-2xl overflow-hidden active:opacity-80 transition-opacity w-full p-0 border-0 bg-transparent cursor-pointer"
           >
-            <img src="/herob.jpg" alt="My Pet" className="w-full h-full object-cover" />
+            <img src={`${import.meta.env.BASE_URL}herob.jpg`} alt="My Pet" className="w-full h-full object-cover" />
           </button>
         </div>
 
