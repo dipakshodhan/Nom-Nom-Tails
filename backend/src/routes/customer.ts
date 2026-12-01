@@ -2,16 +2,22 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx } from '../db.js'
-import { isValidDate, slotLabel, todayIST, weekdayOf } from '../dates.js'
+import { addDays, isValidDate, monthsBetween, todayIST, weekdayDates, weekdayOf } from '../dates.js'
 import { badRequest, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
+import { assertDeliverable } from '../pincodes.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
+import { resumeDuePauses } from '../subscriptions.js'
 
 export const customerRouter = Router()
 customerRouter.use(requireUser)
 
 const date = z.string().refine(isValidDate, 'Use a date like 2026-12-01')
+const weekday = z.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'])
 
+// Delivery time slots are switched off: customers pick only a delivery date (orders) or weekday
+// (subscriptions). The current app no longer calls this. It stays, read-only, only so app builds
+// from before the change can still check out; the timeSlotId they send is accepted and ignored.
 customerRouter.get('/timeslots', async (_req, res) => {
   const rows = await query(
     `SELECT * FROM time_slots WHERE is_active
@@ -41,7 +47,7 @@ customerRouter.post('/orders', async (req, res) => {
         .max(50),
       deliveryDate: date,
       addressId: z.string().min(1, 'Choose a delivery address'),
-      timeSlotId: z.string().min(1, 'Choose a delivery time'),
+      timeSlotId: z.string().optional(), // ignored: slots are switched off
     }),
     req.body,
   )
@@ -51,11 +57,8 @@ customerRouter.post('/orders', async (req, res) => {
   const created = await tx(async (db) => {
     const addr = await one('SELECT * FROM addresses WHERE id = $1 AND user_id = $2', [body.addressId, userId], db)
     if (!addr) throw badRequest('Choose a delivery address.', [{ path: 'addressId', message: 'Address not found' }])
-    const slot = await one('SELECT * FROM time_slots WHERE id = $1 AND is_active', [body.timeSlotId], db)
-    if (!slot) throw badRequest('That delivery time is no longer available.', [{ path: 'timeSlotId', message: 'Slot not available' }])
-    if (slot.day !== weekdayOf(body.deliveryDate)) {
-      throw badRequest('That delivery time is not offered on the chosen day.', [{ path: 'timeSlotId', message: 'Slot does not match the date' }])
-    }
+    // Never accept an order outside our delivery area, even if the app's own check is bypassed.
+    await assertDeliverable(addr.pin, db)
 
     const ids = body.items.map((i) => i.dishId ?? i.productId)
     if (ids.some((id) => !id)) throw badRequest('Each item needs a dishId or productId')
@@ -81,9 +84,9 @@ customerRouter.post('/orders', async (req, res) => {
       lng: addr.lng,
     }
     const order = await one(
-      `INSERT INTO orders (user_id, delivery_date, time_slot_id, slot_label, address_id, address, total_amount)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [userId, body.deliveryDate, slot.id, slotLabel(slot), addr.id, addressCopy, total],
+      `INSERT INTO orders (user_id, delivery_date, address_id, address, total_amount)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [userId, body.deliveryDate, addr.id, addressCopy, total],
       db,
     )
     for (const l of lines) {
@@ -104,6 +107,7 @@ customerRouter.post('/orders', async (req, res) => {
 // ---- Subscriptions ----
 
 customerRouter.get('/subscriptions', async (req, res) => {
+  await resumeDuePauses()
   const rows = await query(
     `SELECT s.*, m.name AS meal_plan_name FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id
       WHERE s.user_id = $1 ORDER BY s.created_at DESC`,
@@ -116,7 +120,8 @@ customerRouter.post('/subscriptions', async (req, res) => {
   const body = parse(
     z.object({
       mealPlanId: z.string().min(1),
-      timeSlotId: z.string().min(1),
+      deliveryDay: weekday.optional(),
+      timeSlotId: z.string().optional(), // older app builds: only used to work out the weekday
       startDate: date,
       endDate: date,
       isAutoRenew: z.boolean().default(false),
@@ -127,19 +132,153 @@ customerRouter.post('/subscriptions', async (req, res) => {
   if (body.startDate < todayIST()) throw badRequest('The start date is in the past.')
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')
-  const slot = await one('SELECT * FROM time_slots WHERE id = $1 AND is_active', [body.timeSlotId])
-  if (!slot) throw badRequest('That delivery time is no longer available.')
+  let deliveryDay = body.deliveryDay ?? null
+  if (!deliveryDay && body.timeSlotId) {
+    deliveryDay = (await one('SELECT day FROM time_slots WHERE id = $1', [body.timeSlotId]))?.day ?? null
+  }
+  if (!deliveryDay) throw badRequest('Choose a delivery day.', [{ path: 'deliveryDay', message: 'Choose a delivery day' }])
   const row = await tx(async (db) => {
     const s = await one(
-      `INSERT INTO subscriptions (user_id, meal_plan_id, time_slot_id, slot_label, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ACTIVE') RETURNING *`,
-      [req.user!.id, plan.id, slot.id, slotLabel(slot), body.startDate, body.endDate, body.isAutoRenew, plan.price],
+      `INSERT INTO subscriptions (user_id, meal_plan_id, delivery_day, start_date, end_date, is_auto_renew, price, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE') RETURNING *`,
+      [req.user!.id, plan.id, deliveryDay, body.startDate, body.endDate, body.isAutoRenew, plan.price * monthsBetween(body.startDate, body.endDate)],
       db,
     )
     await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${plan.name} subscription starts on ${body.startDate}.`, db)
     return s
   })
   ok(res, subscription({ ...row, meal_plan_name: plan.name }), 201)
+})
+
+/**
+ * Self-serve controls: pause (until a date, or until resumed), resume, skip or un-skip one delivery,
+ * change the meal plan or delivery day, and auto-renewal. Changes apply from tomorrow, because
+ * today's meals are already cooked. Each missed delivery moves the end date a week later.
+ */
+customerRouter.patch('/subscriptions/:id', async (req, res) => {
+  const body = parse(
+    z.discriminatedUnion('action', [
+      z.object({ action: z.literal('pause'), resumeOn: date.nullable().optional() }),
+      z.object({ action: z.literal('resume') }),
+      z.object({ action: z.literal('skip'), date }),
+      z.object({ action: z.literal('unskip'), date }),
+      z.object({ action: z.literal('change'), mealPlanId: z.string().min(1).optional(), deliveryDay: weekday.optional() }),
+      z.object({ action: z.literal('autoRenew'), isAutoRenew: z.boolean() }),
+    ]),
+    req.body,
+  )
+  await resumeDuePauses()
+  const result = await tx(async (db) => {
+    const s = await one('SELECT * FROM subscriptions WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, req.user!.id], db)
+    if (!s) throw notFound('Subscription not found')
+    const tomorrow = addDays(todayIST(), 1)
+    // An open-ended pause doesn't move the end date until it's resumed, so a paused subscription
+    // stays changeable (resumable) even after its original end date.
+    if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.status === 'ACTIVE' && s.end_date < tomorrow)) {
+      throw badRequest('This subscription has ended, so it can no longer be changed.')
+    }
+    const skipped: string[] = s.skipped_dates ?? []
+    // Deliveries in [from, to) that a pause misses, not counting ones already skipped.
+    const missed = (from: string, to: string) =>
+      weekdayDates(s.delivery_day, from, to).filter((d) => !skipped.includes(d)).length
+
+    const set: Record<string, unknown> = {}
+    let note = ''
+    switch (body.action) {
+      case 'pause': {
+        if (s.status !== 'ACTIVE') throw badRequest('This subscription is already paused.')
+        const until = body.resumeOn ?? null
+        if (until && (until <= tomorrow || until > addDays(tomorrow, 90))) {
+          throw badRequest('Pick a restart date between 2 days and 3 months from now.', [
+            { path: 'resumeOn', message: 'Pick a later date' },
+          ])
+        }
+        set.status = 'PAUSED'
+        set.paused_from = tomorrow
+        set.paused_until = until
+        if (until) set.end_date = addDays(s.end_date, 7 * missed(tomorrow, until))
+        note = until
+          ? `Paused until ${until}. Your end date moves later to make up for the missed deliveries.`
+          : 'Paused until you resume it.'
+        break
+      }
+      case 'resume': {
+        if (s.status !== 'PAUSED') throw badRequest('This subscription is not paused.')
+        // A dated pause already extended the end date for the whole pause; correct it to the part used.
+        const planned = s.paused_until ? missed(s.paused_from, s.paused_until) : 0
+        const actual = tomorrow > s.paused_from ? missed(s.paused_from, tomorrow) : 0
+        set.status = 'ACTIVE'
+        set.paused_from = null
+        set.paused_until = null
+        set.end_date = addDays(s.end_date, 7 * (actual - planned))
+        note = 'Resumed. Deliveries restart from tomorrow.'
+        break
+      }
+      case 'skip': {
+        if (s.status !== 'ACTIVE') throw badRequest('Resume this subscription before skipping a delivery.')
+        if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery.")
+        if (weekdayOf(body.date) !== s.delivery_day) throw badRequest('That date is not one of your delivery days.')
+        if (body.date < s.start_date || body.date > s.end_date) throw badRequest('That date is outside your subscription.')
+        if (skipped.includes(body.date)) throw badRequest('That delivery is already skipped.')
+        if (skipped.filter((d) => d >= tomorrow).length >= 8) {
+          throw badRequest('You can skip up to 8 upcoming deliveries. Try pausing instead.')
+        }
+        set.skipped_dates = [...skipped, body.date].sort()
+        set.end_date = addDays(s.end_date, 7)
+        note = `Skipped the delivery on ${body.date}. We've added a week at the end.`
+        break
+      }
+      case 'unskip': {
+        if (!skipped.includes(body.date)) throw badRequest('That delivery is not skipped.')
+        if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery.")
+        set.skipped_dates = skipped.filter((d) => d !== body.date)
+        set.end_date = addDays(s.end_date, -7)
+        note = `The delivery on ${body.date} is back on.`
+        break
+      }
+      case 'change': {
+        if (body.mealPlanId && body.mealPlanId !== s.meal_plan_id) {
+          const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId], db)
+          if (!plan) throw notFound('That meal plan is no longer available.')
+          const oldPlan = await one('SELECT price FROM meal_plans WHERE id = $1', [s.meal_plan_id], db)
+          set.meal_plan_id = plan.id
+          // Same term at the new plan's monthly rate; any difference is settled on delivery.
+          set.price =
+            oldPlan && oldPlan.price > 0
+              ? Math.round((s.price * plan.price) / oldPlan.price)
+              : plan.price * monthsBetween(s.start_date, s.end_date)
+          note = `Switched to ${plan.name} from your next delivery.`
+        }
+        if (body.deliveryDay && body.deliveryDay !== s.delivery_day) {
+          if (s.status === 'PAUSED') throw badRequest('Resume this subscription before changing the delivery day.')
+          // Upcoming skips were for the old weekday: drop them and the weeks they added.
+          const upcoming = skipped.filter((d) => d >= tomorrow)
+          set.delivery_day = body.deliveryDay
+          set.skipped_dates = skipped.filter((d) => d < tomorrow)
+          set.end_date = addDays(s.end_date, -7 * upcoming.length)
+          const dayName = body.deliveryDay.charAt(0) + body.deliveryDay.slice(1).toLowerCase()
+          note = `${note ? `${note} ` : ''}Deliveries move to ${dayName}s.`
+        }
+        if (!note) throw badRequest('Choose a different meal plan or delivery day.')
+        break
+      }
+      case 'autoRenew':
+        set.is_auto_renew = body.isAutoRenew
+        note = body.isAutoRenew ? 'Auto-renewal is on.' : 'Auto-renewal is off.'
+        break
+    }
+
+    const keys = Object.keys(set)
+    const row = await one(
+      `UPDATE subscriptions SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1 RETURNING *`,
+      [s.id, ...keys.map((k) => set[k])],
+      db,
+    )
+    const plan = await one('SELECT name FROM meal_plans WHERE id = $1', [row!.meal_plan_id], db)
+    await notify(req.user!.id, 'SUBSCRIPTION_UPDATED', `${plan?.name ?? 'Subscription'} updated`, note, db)
+    return { ...row, meal_plan_name: plan?.name }
+  })
+  ok(res, subscription(result))
 })
 
 // ---- Kindness campaigns ----
@@ -161,12 +300,28 @@ customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
     [req.user!.id],
   )
   if (!order) throw badRequest('Add a contribution while placing an order.')
-  const row =
-    (await one(
+  const row = await tx(async (db) => {
+    await query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order.id], db)
+    const inserted = await one(
       `INSERT INTO campaign_contributions (campaign_id, user_id, order_id, amount, status) VALUES ($1, $2, $3, $4, 'PENDING')
        ON CONFLICT (order_id, campaign_id) WHERE order_id IS NOT NULL DO NOTHING
        RETURNING id, amount, status, created_at`,
       [campaign.id, req.user!.id, order.id, campaign.cost_amount],
-    )) ?? (await one('SELECT id, amount, status, created_at FROM campaign_contributions WHERE order_id = $1 AND campaign_id = $2', [order.id, campaign.id]))
+      db,
+    )
+    if (!inserted) {
+      return one('SELECT id, amount, status, created_at FROM campaign_contributions WHERE order_id = $1 AND campaign_id = $2', [order.id, campaign.id], db)
+    }
+    // The contribution is collected with the order, so it becomes part of what the customer pays for it.
+    await query(
+      `UPDATE orders SET total_amount = total_amount + $2,
+              payment_status = CASE WHEN paid_amount <= 0 THEN 'UNSETTLED' WHEN paid_amount >= total_amount + $2 THEN 'SETTLED' ELSE 'PARTIAL' END,
+              updated_at = now()
+        WHERE id = $1`,
+      [order.id, inserted.amount],
+      db,
+    )
+    return inserted
+  })
   ok(res, { id: row.id, campaignId: campaign.id, orderId: order.id, amount: row.amount, status: row.status, createdAt: row.created_at }, 201)
 })

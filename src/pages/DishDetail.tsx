@@ -1,86 +1,219 @@
-import { useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiMinus, FiPlus } from 'react-icons/fi'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { FiAlertTriangle, FiArrowLeft, FiMinus, FiPlus } from 'react-icons/fi'
+import { GiPawPrint } from 'react-icons/gi'
+import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
+import { PetsApi, ProductsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
-import type { Dish } from '../types'
+import { ALLERGEN_LABELS } from '../lib/petPlan'
+import { WHATSAPP_NUMBER } from '../lib/serviceability'
+import type { Dish, Nutrition, Pet, Product } from '../types'
 
+const productsApi = new ProductsApi()
+const petsApi = new PetsApi()
+const FALLBACK_IMG = 'https://placehold.co/600x300/f97316/white?text=🐾'
+
+const NUTRITION_ROWS: { key: keyof Nutrition; label: string; unit: string }[] = [
+  { key: 'kcalPer100g', label: 'Energy', unit: ' kcal/100 g' },
+  { key: 'proteinPct', label: 'Protein', unit: '%' },
+  { key: 'fatPct', label: 'Fat', unit: '%' },
+  { key: 'fibrePct', label: 'Fibre', unit: '%' },
+  { key: 'moisturePct', label: 'Moisture', unit: '%' },
+]
+
+/**
+ * A dish or product with its ingredients, nutrition and why it's good for dogs. Opened by tapping
+ * a card (with the item in router state) or by link (/dish/:id loads it from the API).
+ */
 export default function DishDetail() {
   const navigate = useNavigate()
-  const dish = (useLocation().state as { dish?: Dish } | null)?.dish ?? null
-  const { items, addItem, updateQuantity, removeItem } = useCart()
+  const { id } = useParams()
+  const state = useLocation().state as { dish?: Dish; product?: Product } | null
+  const [item, setItem] = useState<Dish | Product | null>(state?.dish ?? state?.product ?? null)
+  const kind: 'dish' | 'product' = state?.dish ? 'dish' : 'product'
+  const [notFound, setNotFound] = useState(false)
+  const [pets, setPets] = useState<Pet[]>([])
+  const { token } = useAuth()
+  const { items, addItem, addProductItem, updateQuantity, removeItem } = useCart()
   const { showToast } = useToast()
 
+  // Always refresh from the API so ingredients are current, even when a card passed the item along.
   useEffect(() => {
-    if (!dish) navigate('/', { replace: true })
-  }, [dish, navigate])
-  if (!dish) return null
+    if (!id) return
+    productsApi
+      .get(id)
+      .then((p) => setItem((prev) => (prev && kind === 'dish' ? { ...prev, ...p, imageUrl: p.imageUrl ?? '' } : p)))
+      .catch(() => setNotFound((nf) => nf || !state?.dish))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
 
-  const qty = items.find((i) => i.dish?.id === dish.id)?.quantity ?? 0
-  const add = () => {
-    addItem(dish)
-    showToast(dish.name)
+  useEffect(() => {
+    if (token) petsApi.list(token).then(setPets).catch(() => {})
+  }, [token])
+
+  if (notFound && !item) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
+        <p className="text-5xl mb-3">🐾</p>
+        <p className="font-bold text-gray-800">This dish isn't on the menu right now.</p>
+        <button onClick={() => navigate('/')} className="mt-4 bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">
+          See the menu
+        </button>
+      </div>
+    )
   }
-  const increment = () => updateQuantity(dish.id, qty + 1)
-  const decrement = () => (qty === 1 ? removeItem(dish.id) : updateQuantity(dish.id, qty - 1))
+  if (!item) return <div className="min-h-screen bg-gray-50"><div className="h-72 skeleton-shimmer" /></div>
+
+  const qty = items.find((i) => (kind === 'dish' ? i.dish?.id : i.product?.id) === item.id)?.quantity ?? 0
+  const add = () => {
+    if (kind === 'dish') addItem({ ...item, imageUrl: item.imageUrl ?? '' })
+    else addProductItem(item as Product)
+    showToast(item.name)
+  }
+  const increment = () => updateQuantity(item.id, qty + 1)
+  const decrement = () => (qty === 1 ? removeItem(item.id) : updateQuantity(item.id, qty - 1))
+
+  const ingredients = item.ingredients ?? []
+  const allergens = item.allergens ?? []
+  const nutrition = NUTRITION_ROWS.filter((r) => typeof item.nutrition?.[r.key] === 'number')
+  const hasDetails = ingredients.length > 0 || nutrition.length > 0 || !!item.benefits
+  const petWarnings = pets
+    .map((p) => ({ pet: p, hits: p.allergies.filter((a) => allergens.includes(a)) }))
+    .filter((w) => w.hits.length > 0)
 
   return (
     <div className="min-h-screen bg-gray-100 flex justify-center">
-      <div className="w-full max-w-sm bg-gray-50 relative">
+      <div className="w-full max-w-sm md:max-w-lg bg-gray-50 relative">
         <div className="relative">
           <img
-            src={dish.imageUrl}
-            alt={dish.name}
+            src={item.imageUrl || FALLBACK_IMG}
+            alt={item.name}
             className="w-full h-72 object-cover"
             onError={(e) => {
-              ;(e.target as HTMLImageElement).src = 'https://placehold.co/600x300/f97316/white?text=🐾'
+              ;(e.target as HTMLImageElement).src = FALLBACK_IMG
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
             className="absolute top-4 left-4 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md"
+            aria-label="Back"
           >
             <FiArrowLeft size={18} className="text-gray-800" />
           </button>
         </div>
         <div className="bg-white rounded-t-3xl -mt-5 relative z-10 px-5 pt-6 pb-32">
           <div className="flex items-start justify-between gap-3 mb-3">
-            <h1 className="text-2xl font-black text-gray-900 leading-tight flex-1">{dish.name}</h1>
-            <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(dish.price)}</span>
+            <h1 className="text-2xl font-black text-gray-900 leading-tight flex-1">{item.name}</h1>
+            <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(item.price)}</span>
           </div>
-          <p className="text-gray-500 text-sm leading-relaxed mb-6">{dish.description}</p>
-          <div className="border-t border-gray-100 mb-5" />
-          <div className="flex flex-wrap gap-2 mb-6">
+          <p className="text-gray-500 text-sm leading-relaxed mb-4">{item.description}</p>
+          <div className="flex flex-wrap gap-2 mb-5">
             <span className="text-xs bg-orange-50 text-orange-700 px-3 py-1 rounded-full border border-orange-100 font-medium">
               🐾 Pet-friendly
             </span>
             <span className="text-xs bg-green-50 text-green-600 px-3 py-1 rounded-full border border-green-100 font-medium">
               ✓ Fresh daily
             </span>
-            {!dish.isActive && (
+            {item.isCommunityMeal && (
+              <span className="text-xs bg-amber-50 text-amber-700 px-3 py-1 rounded-full border border-amber-100 font-medium">
+                🐕 Feeds a community dog
+              </span>
+            )}
+            {!item.isActive && (
               <span className="text-xs bg-red-50 text-red-500 px-3 py-1 rounded-full border border-red-100 font-medium">
                 Currently unavailable
               </span>
             )}
           </div>
+
+          {petWarnings.map(({ pet, hits }) => (
+            <div key={pet.id} className="flex items-start gap-2 bg-red-50 border border-red-100 text-red-700 rounded-2xl px-3 py-2.5 mb-4 text-sm">
+              <FiAlertTriangle size={16} className="mt-0.5 shrink-0" />
+              <span>
+                Contains {hits.map((a) => ALLERGEN_LABELS[a].toLowerCase()).join(' and ')}, which you told us {pet.name} is allergic to.
+              </span>
+            </div>
+          ))}
+
+          {item.benefits ? (
+            <section className="relative overflow-hidden bg-orange-500 kibble text-cocoa rounded-2xl p-4 mb-5">
+              <p className="brand-label text-[10px] mb-1 flex items-center gap-1">
+                <GiPawPrint aria-hidden /> Why it's good for dogs
+              </p>
+              <p className="text-sm leading-relaxed whitespace-pre-line">{item.benefits}</p>
+            </section>
+          ) : null}
+
+          {ingredients.length > 0 && (
+            <section className="mb-5">
+              <h2 className="brand-label text-[11px] text-gray-500 mb-2">What's inside</h2>
+              <div className="flex flex-wrap gap-2">
+                {ingredients.map((ing) => (
+                  <span key={ing} className="text-sm bg-white border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full">
+                    {ing}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {nutrition.length > 0 && (
+            <section className="mb-5">
+              <h2 className="brand-label text-[11px] text-gray-500 mb-2">Nutrition</h2>
+              <div className="grid grid-cols-4 gap-2">
+                {nutrition.map((r) => (
+                  <div key={r.key} className={`bg-orange-50 rounded-2xl px-1 py-3 text-center ${r.key === 'kcalPer100g' ? 'col-span-4' : ''}`}>
+                    <p className="font-display text-xl text-gray-900 leading-none">
+                      {item.nutrition![r.key]}
+                      <span className="text-xs font-sans text-gray-500">{r.unit}</span>
+                    </p>
+                    <p className="text-[11px] text-gray-500 mt-1">{r.label}</p>
+                  </div>
+                ))}
+              </div>
+              {nutrition.some((r) => r.key !== 'kcalPer100g') && <p className="text-[11px] text-gray-400 mt-1.5">Percentages as fed.</p>}
+            </section>
+          )}
+
+          {allergens.length > 0 && (
+            <p className="text-xs text-gray-500 mb-5">
+              <span className="font-semibold text-gray-700">Contains:</span> {allergens.map((a) => ALLERGEN_LABELS[a]).join(', ')}
+            </p>
+          )}
+
+          {!hasDetails && (
+            <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 text-sm text-gray-600">
+              We're adding the full ingredient list and nutrition for this dish.{' '}
+              <a
+                className="font-semibold text-orange-700 underline"
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi! What goes into ${item.name}?`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Ask us on WhatsApp
+              </a>{' '}
+              in the meantime.
+            </div>
+          )}
         </div>
         <div
           className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-5 py-4 z-20"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
         >
-          <div className="max-w-sm mx-auto flex items-center justify-between gap-4">
+          <div className="max-w-sm md:max-w-lg mx-auto flex items-center justify-between gap-4">
             <div>
               <p className="text-xs text-gray-400">Total</p>
               <p className="text-lg font-black text-gray-900">
-                ₹{toRupees(dish.price * Math.max(qty, 1))}
+                ₹{toRupees(item.price * Math.max(qty, 1))}
                 {qty > 1 && <span className="text-sm font-normal text-gray-400 ml-1">× {qty}</span>}
               </p>
             </div>
             {qty === 0 ? (
               <button
-                disabled={!dish.isActive}
+                disabled={!item.isActive}
                 onClick={add}
                 className="flex-1 max-w-[200px] bg-cocoa hover:bg-cocoa-soft disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors flex items-center justify-center gap-2"
               >
@@ -91,6 +224,7 @@ export default function DishDetail() {
                 <button
                   onClick={decrement}
                   className="w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition-colors"
+                  aria-label="One less"
                 >
                   <FiMinus size={14} className="text-white" />
                 </button>
@@ -98,6 +232,7 @@ export default function DishDetail() {
                 <button
                   onClick={increment}
                   className="w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition-colors"
+                  aria-label="One more"
                 >
                   <FiPlus size={14} className="text-white" />
                 </button>

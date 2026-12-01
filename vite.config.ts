@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig(({ mode }) => {
   // Cache menu requests from whichever API this build talks to. Workbox copies
   // urlPattern into sw.js as source, so it must be a RegExp, not a closure.
-  const apiOrigin = new URL(loadEnv(mode, '.', 'VITE_').VITE_API_URL || 'https://api.nomnomtails.com').origin
+  const apiOrigin = new URL(loadEnv(mode, '.', 'VITE_').VITE_API_URL || 'https://api.nomnomtails.in').origin
   const menuPattern = new RegExp(`^${apiOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/(products|meal-plans)(\\?.*)?$`)
   const demo = loadEnv(mode, '.', 'VITE_').VITE_DEMO === 'true'
   return {
@@ -66,10 +66,11 @@ export default defineConfig(({ mode }) => {
             options: { cacheName: 'images', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 } },
           },
           {
-            // Public menu data: show the last copy instantly, refresh in the background
+            // Public menu data: always try for the latest dishes and prices, fall back to the
+            // last copy when offline or slow (a stale copy showed old prices and hid new dishes).
             urlPattern: menuPattern,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'menu' },
+            handler: 'NetworkFirst',
+            options: { cacheName: 'menu', networkTimeoutSeconds: 4 },
           },
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',

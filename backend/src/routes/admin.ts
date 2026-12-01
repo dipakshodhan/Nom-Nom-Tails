@@ -10,10 +10,16 @@ import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
-import { campaigns, imageUrl, mealPlans, orders, product, subscription, timeSlot } from '../serializers.js'
+import { adminPincodesRouter } from './adminPincodes.js'
+import { allergenList, nutritionSchema } from '../petFood.js'
+import { resumeDuePauses } from '../subscriptions.js'
+import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 
 export const adminRouter = Router()
 adminRouter.use(requireUser, requireAdmin)
+
+// Delivery areas / serviceable pincodes
+adminRouter.use('/pincodes', adminPincodesRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()
@@ -33,7 +39,8 @@ adminRouter.get('/stats', async (_req, res) => {
       (SELECT COUNT(*) FROM orders)::int AS orders,
       (SELECT COUNT(*) FROM orders WHERE status = 'PENDING')::int AS pending_orders,
       (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND status <> 'CANCELLED')::int AS deliveries_today,
-      (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status <> 'CANCELLED')::bigint AS revenue,
+      ((SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status <> 'CANCELLED')
+        - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE o.status <> 'CANCELLED'))::bigint AS revenue,
       (SELECT COUNT(*) FROM subscriptions WHERE status = 'ACTIVE')::int AS active_subscriptions`)
   ok(res, {
     customers: row.customers,
@@ -75,6 +82,11 @@ const productSchema = z.object({
   imageUrl: imagePath,
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
+  ingredients: z.array(z.string().trim().min(1).max(100)).max(40).default([]),
+  allergens: allergenList.default([]),
+  nutrition: nutritionSchema.default(null),
+  benefits: z.string().max(2000).default(''),
+  isCommunityMeal: z.boolean().default(false),
 })
 
 adminRouter.get('/products', async (_req, res) => {
@@ -84,8 +96,9 @@ adminRouter.get('/products', async (_req, res) => {
 adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
   const row = await one(
-    'INSERT INTO products (name, description, price, image_url, is_active, sort_order) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder],
+    `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens, p.nutrition, p.benefits, p.isCommunityMeal],
   )
   ok(res, product(row), 201)
 })
@@ -93,9 +106,12 @@ adminRouter.post('/products', async (req, res) => {
 adminRouter.patch('/products/:id', async (req, res) => {
   const current = await one('SELECT * FROM products WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Product not found')
-  const p = parse(productSchema.partial(), req.body)
+  // .partial() keeps the defaults, so drop keys the request didn't send before merging.
+  const sent = parse(productSchema.partial(), req.body)
+  const p = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
   const row = await one(
-    `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7, updated_at=now()
+    `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
+            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
@@ -105,6 +121,11 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.imageUrl === undefined ? current.image_url : storedImage(p.imageUrl),
       p.isActive ?? current.is_active,
       p.sortOrder ?? current.sort_order,
+      p.ingredients ?? current.ingredients,
+      p.allergens ?? current.allergens,
+      p.nutrition === undefined ? current.nutrition : p.nutrition,
+      p.benefits ?? current.benefits,
+      p.isCommunityMeal ?? current.is_community_meal,
     ],
   )
   ok(res, product(row))
@@ -199,61 +220,8 @@ adminRouter.delete('/meal-plans/:id', async (req, res) => {
   noContent(res)
 })
 
-// ---- Delivery time slots ----
-
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time like 07:30')
-const slotSchema = z.object({
-  day: z.enum(['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']),
-  startTime: time,
-  endTime: time,
-  isActive: z.boolean().default(true),
-})
-
-adminRouter.get('/timeslots', async (_req, res) => {
-  const rows = await query(
-    `SELECT * FROM time_slots ORDER BY array_position(ARRAY['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'], day), start_time`,
-  )
-  ok(res, rows.map(timeSlot))
-})
-
-adminRouter.post('/timeslots', async (req, res) => {
-  const s = parse(slotSchema, req.body)
-  if (s.endTime <= s.startTime) throw badRequest('The end time must be after the start time.')
-  const row = await one('INSERT INTO time_slots (day, start_time, end_time, is_active) VALUES ($1,$2,$3,$4) RETURNING *', [
-    s.day,
-    s.startTime,
-    s.endTime,
-    s.isActive,
-  ])
-  ok(res, timeSlot(row), 201)
-})
-
-adminRouter.patch('/timeslots/:id', async (req, res) => {
-  const current = await one('SELECT * FROM time_slots WHERE id = $1', [req.params.id])
-  if (!current) throw notFound('Time slot not found')
-  const s = parse(slotSchema.partial(), req.body)
-  const next = {
-    day: s.day ?? current.day,
-    start: s.startTime ?? current.start_time,
-    end: s.endTime ?? current.end_time,
-    active: s.isActive ?? current.is_active,
-  }
-  if (next.end <= next.start) throw badRequest('The end time must be after the start time.')
-  const row = await one('UPDATE time_slots SET day=$2, start_time=$3, end_time=$4, is_active=$5 WHERE id=$1 RETURNING *', [
-    current.id,
-    next.day,
-    next.start,
-    next.end,
-    next.active,
-  ])
-  ok(res, timeSlot(row))
-})
-
-adminRouter.delete('/timeslots/:id', async (req, res) => {
-  const row = await one('DELETE FROM time_slots WHERE id = $1 RETURNING id', [req.params.id])
-  if (!row) throw notFound('Time slot not found')
-  noContent(res)
-})
+// Delivery time slots are switched off, so there are no admin endpoints for them any more.
+// The time_slots rows are kept in the database untouched.
 
 // ---- Orders ----
 
@@ -301,11 +269,12 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     }),
     req.body,
   )
-  const current = await one('SELECT * FROM orders WHERE id = $1', [req.params.id])
-  if (!current) throw notFound('Order not found')
-  const paid = body.paidAmount ?? current.paid_amount
-  const paymentStatus = paid <= 0 ? 'UNSETTLED' : paid >= current.total_amount ? 'SETTLED' : 'PARTIAL'
   await tx(async (db) => {
+    // Lock the order so a kindness contribution added at the same moment can't change its total under us.
+    const current = await one('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [req.params.id], db)
+    if (!current) throw notFound('Order not found')
+    const paid = body.paidAmount ?? current.paid_amount
+    const paymentStatus = paid <= 0 ? 'UNSETTLED' : paid >= current.total_amount ? 'SETTLED' : 'PARTIAL'
     await query(
       `UPDATE orders SET status = $2, admin_note = $3, paid_amount = $4, payment_status = $5, payment_method = $6, updated_at = now()
         WHERE id = $1`,
@@ -328,12 +297,13 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     const contribution = nextStatus === 'CANCELLED' ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'
     await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [current.id, contribution], db)
   })
-  ok(res, (await orders('WHERE o.id = $1', [current.id]))[0])
+  ok(res, (await orders('WHERE o.id = $1', [req.params.id]))[0])
 })
 
 // ---- Subscriptions ----
 
 adminRouter.get('/subscriptions', async (req, res) => {
+  await resumeDuePauses()
   const status = typeof req.query.status === 'string' ? req.query.status : undefined
   const rows = await query(
     `SELECT s.*, m.name AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone

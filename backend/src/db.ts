@@ -3,6 +3,8 @@ import { config } from './config.js'
 
 // Return DATE columns as plain 'YYYY-MM-DD' strings, not JS Dates shifted by time zone.
 pg.types.setTypeParser(1082, (v) => v)
+// DATE[] as an array of the same strings ('{2026-12-07,2026-12-14}'; dates never contain commas or quotes).
+pg.types.setTypeParser(1182 as never, (v: string) => (v === '{}' ? [] : v.slice(1, -1).split(',')))
 // BIGINT counts and sums come back as numbers (amounts are paise, well within range).
 pg.types.setTypeParser(20, (v) => Number(v))
 

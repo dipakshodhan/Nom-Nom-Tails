@@ -1,5 +1,6 @@
 import type React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import PincodeChecker from '../components/PincodeChecker'
 import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
@@ -84,6 +85,11 @@ export default function Cart() {
         })}
       </div>
       <div className="lg:sticky lg:top-24">
+      <PincodeChecker title="Check delivery to your pincode" compact className="mb-4">
+        <Link to="/delivery-areas" className="inline-block mt-2 text-xs font-semibold text-orange-700 hover:underline">
+          See all delivery areas
+        </Link>
+      </PincodeChecker>
       <div className="bg-white rounded-2xl p-4 md:p-5 shadow-sm mb-6">
         <h3 className="font-semibold text-gray-800 mb-3">Bill Summary</h3>
         <div className="flex flex-col gap-2 text-sm">

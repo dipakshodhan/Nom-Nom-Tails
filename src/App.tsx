@@ -6,6 +6,7 @@ import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
+import DeliveryAreas from './pages/DeliveryAreas'
 import DishDetail from './pages/DishDetail'
 import EditProfile from './pages/EditProfile'
 import Home from './pages/Home'
@@ -15,11 +16,14 @@ import ManageAddresses from './pages/ManageAddresses'
 import NotificationSettings from './pages/NotificationSettings'
 import Notifications from './pages/Notifications'
 import Orders from './pages/Orders'
+import PetProfile from './pages/PetProfile'
+import Pets from './pages/Pets'
 import Premium from './pages/Premium'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Signup from './pages/Signup'
 import SubscriptionCheckout from './pages/SubscriptionCheckout'
+import Subscriptions from './pages/Subscriptions'
 
 // Static hosts without SPA rewrites (e.g. a shared preview) can build with VITE_HASH_ROUTER=true.
 const Router = import.meta.env.VITE_HASH_ROUTER === 'true' ? HashRouter : BrowserRouter
@@ -46,6 +50,10 @@ export default function App() {
               <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
               <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
               <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
+              <Route path="/pets" element={<Animated><Pets /></Animated>} />
+              <Route path="/pets/new" element={<Animated><PetProfile /></Animated>} />
+              <Route path="/pets/:id" element={<Animated><PetProfile key="edit" /></Animated>} />
+              <Route path="/subscriptions" element={<Animated><Subscriptions /></Animated>} />
               <Route element={<AppLayout />}>
                 <Route index element={<Home />} />
                 <Route path="/premium" element={<Premium />} />
@@ -53,6 +61,7 @@ export default function App() {
                 <Route path="/kindness" element={<Kindness />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/checkout" element={<Checkout />} />
+                <Route path="/delivery-areas" element={<DeliveryAreas />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

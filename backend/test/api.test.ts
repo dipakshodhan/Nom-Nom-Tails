@@ -19,7 +19,6 @@ const app = createApp()
 let customer = ''
 let admin = ''
 let productId = ''
-let slotId = ''
 let addressId = ''
 
 function nextDateFor(day: string) {
@@ -85,7 +84,7 @@ describe('Nom Nom Tails API', () => {
     assert.equal(anon.status, 401)
   })
 
-  test('admin manages catalogue, slots and campaigns', async () => {
+  test('admin manages catalogue and campaigns', async () => {
     const p = await request(app)
       .post('/api/admin/products')
       .set(auth(admin))
@@ -104,12 +103,9 @@ describe('Nom Nom Tails API', () => {
     assert.equal(plan.status, 201)
     assert.equal(plan.body.data.dishes[0].dishId, productId)
 
+    // Delivery slots are switched off: there is no admin endpoint for them any more.
     const slot = await request(app).post('/api/admin/timeslots').set(auth(admin)).send({ day: 'MONDAY', startTime: '07:00', endTime: '09:00' })
-    assert.equal(slot.status, 201)
-    slotId = slot.body.data.id
-
-    const badSlot = await request(app).post('/api/admin/timeslots').set(auth(admin)).send({ day: 'MONDAY', startTime: '09:00', endTime: '07:00' })
-    assert.equal(badSlot.status, 400)
+    assert.equal(slot.status, 404)
 
     const c = await request(app).post('/api/admin/campaigns').set(auth(admin)).send({ name: 'Vaccinate a Streetie', costAmount: 25000 })
     assert.equal(c.status, 201)
@@ -165,19 +161,13 @@ describe('Nom Nom Tails API', () => {
   })
 
   test('place an order, see it, admin updates status, customer is notified', async () => {
-    const slots = await request(app).get('/api/customer/timeslots').set(auth(customer))
-    assert.equal(slots.body.data.length, 1)
-
-    const wrongDay = await request(app).post('/api/customer/orders').set(auth(customer)).send({
-      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: slotId,
-    })
-    assert.equal(wrongDay.status, 400)
-
+    // No delivery slot needed: any upcoming date works.
     const res = await request(app).post('/api/customer/orders').set(auth(customer)).send({
-      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('MONDAY'), addressId, timeSlotId: slotId,
+      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('MONDAY'), addressId,
     })
     assert.equal(res.status, 201, JSON.stringify(res.body))
     const order = res.body.data
+    assert.equal(order.timeSlotId, null)
     assert.equal(order.status, 'PENDING')
     assert.equal(order.settlement.totalAmount, 7000)
     assert.equal(order.items[0].dish.name, 'Classic Chicken Bowl')
@@ -200,18 +190,41 @@ describe('Nom Nom Tails API', () => {
     const list = await request(app).get('/api/admin/orders?status=CONFIRMED').set(auth(admin))
     assert.equal(list.body.data.length, 1)
     assert.equal(list.body.data[0].customer.email, 'asha@example.com')
+
+    // A timeSlotId from an older app build is ignored, even one that doesn't exist.
+    const legacy = await request(app).post('/api/customer/orders').set(auth(customer)).send({
+      items: [{ dishId: productId, quantity: 1 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: 'no-such-slot',
+    })
+    assert.equal(legacy.status, 201, JSON.stringify(legacy.body))
+    // Remove it again so later counts are unaffected.
+    await pool.query('DELETE FROM orders WHERE id = $1', [legacy.body.data.id])
+    await request(app).patch('/api/notifications/mark-read').set(auth(customer))
   })
 
   test('subscriptions', async () => {
     const plans = await request(app).get('/api/meal-plans')
     const start = nextDateFor('MONDAY')
     const res = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
-      mealPlanId: plans.body.data[0].id, timeSlotId: slotId, startDate: start, endDate: start, isAutoRenew: true,
+      mealPlanId: plans.body.data[0].id, deliveryDay: 'MONDAY', startDate: start, endDate: start, isAutoRenew: true,
     })
-    assert.equal(res.status, 201)
+    assert.equal(res.status, 201, JSON.stringify(res.body))
     assert.equal(res.body.data.status, 'ACTIVE')
+    assert.equal(res.body.data.deliveryDay, 'MONDAY')
+    const noDay = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
+      mealPlanId: plans.body.data[0].id, startDate: start, endDate: start,
+    })
+    assert.equal(noDay.status, 400)
+    assert.equal(res.body.data.price, 105000) // at least one month
+    // Meal plan prices are per month, so a 3-month subscription costs 3 months
+    const end = new Date(`${start}T00:00:00Z`)
+    end.setUTCMonth(end.getUTCMonth() + 3)
+    const three = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
+      mealPlanId: plans.body.data[0].id, deliveryDay: 'THURSDAY', startDate: start, endDate: end.toISOString().slice(0, 10), isAutoRenew: false,
+    })
+    assert.equal(three.status, 201)
+    assert.equal(three.body.data.price, 315000)
     const mine = await request(app).get('/api/customer/subscriptions').set(auth(customer))
-    assert.equal(mine.body.data.length, 1)
+    assert.equal(mine.body.data.length, 2)
   })
 
   test('kindness contributions count only once the order is paid', async () => {
@@ -230,9 +243,18 @@ describe('Nom Nom Tails API', () => {
     const denied = await request(app).post(`/api/customer/campaigns/${id}/contributions`).set(auth(other.body.data.token)).send({})
     assert.equal(denied.status, 400)
 
-    // Recording full payment on the order makes it count
+    // The contribution is added to what the customer pays for the order (once, despite the second call)
     const orderId = res.body.data.orderId
-    const paid = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 7000, paymentMethod: 'UPI' })
+    const withGift = await request(app).get('/api/customer/orders').set(auth(customer))
+    assert.equal(withGift.body.data.find((o: any) => o.id === orderId).settlement.totalAmount, 7000 + 25000)
+
+    // Paying only the food leaves the order part-paid and the contribution pending
+    const part = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 7000, paymentMethod: 'UPI' })
+    assert.equal(part.body.data.settlement.status, 'PARTIAL')
+    assert.equal(part.body.data.contributions[0].status, 'PENDING')
+
+    // Recording full payment on the order makes it count
+    const paid = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 32000, paymentMethod: 'UPI' })
     assert.equal(paid.body.data.settlement.status, 'SETTLED')
     assert.equal(paid.body.data.contributions[0].status, 'SUCCESS')
     again = await request(app).get('/api/customer/campaigns').set(auth(customer))
@@ -251,12 +273,114 @@ describe('Nom Nom Tails API', () => {
   test('admin stats and image upload', async () => {
     const stats = await request(app).get('/api/admin/stats').set(auth(admin))
     assert.equal(stats.body.data.orders, 1)
+    assert.equal(stats.body.data.revenue, 7000) // kindness contributions are not revenue
     assert.equal(stats.body.data.customers, 2)
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
     const up = await request(app).post('/api/admin/uploads').set(auth(admin)).attach('file', png, { filename: 'x.png', contentType: 'image/png' })
     assert.equal(up.status, 201)
     const img = await request(app).get(up.body.data.path)
     assert.equal(img.status, 200)
+    const missing = await request(app).get('/storage/uploads/does-not-exist.png')
+    assert.equal(missing.status, 404)
+  })
+
+  test('serviceable pincodes: seeded, public check and coverage list', async () => {
+    const areas = await request(app).get('/api/serviceable-areas')
+    assert.equal(areas.status, 200)
+    assert.equal(areas.body.data.length, 26)
+    const sahakar = areas.body.data.find((a: any) => a.pincode === '560092')
+    assert.equal(sahakar.zone, 'Core North & Northwest')
+    assert.ok(sahakar.localities.includes('Amruthahalli'))
+    assert.equal(typeof sahakar.latitude, 'number')
+
+    const yes = await request(app).get('/api/check-pincode?pincode=560092')
+    assert.equal(yes.status, 200)
+    assert.equal(yes.body.data.serviceable, true)
+    assert.equal(yes.body.data.area_name, 'Sahakar Nagar & Amruthahalli')
+
+    for (const pin of ['560001', '560100']) {
+      const no = await request(app).get(`/api/check-pincode?pincode=${pin}`)
+      assert.equal(no.status, 200)
+      assert.deepEqual(no.body.data, { pincode: pin, serviceable: false })
+    }
+    for (const bad of ['', '12345', 'abcdef', '056009', '5600921']) {
+      const res = await request(app).get(`/api/check-pincode?pincode=${bad}`)
+      assert.equal(res.status, 400, bad)
+    }
+
+    // Re-running the migration's seed adds nothing.
+    const { readFile } = await import('node:fs/promises')
+    const sql = await readFile(new URL('../migrations/004_serviceable_pincodes.sql', import.meta.url), 'utf8')
+    await pool.query(sql.slice(sql.indexOf('INSERT INTO serviceable_pincodes')))
+    const count = await pool.query('SELECT COUNT(*)::int AS n FROM serviceable_pincodes')
+    assert.equal(count.rows[0].n, 26)
+  })
+
+  test('orders outside the delivery area are rejected with OUT_OF_DELIVERY_ZONE', async () => {
+    const outside = await request(app).post('/api/me/addresses').set(auth(customer)).send({
+      type: 'WORK', fullName: 'Asha', phone: '+919876543210', line1: '1 MG Road', city: 'Bengaluru', state: 'Karnataka', pin: '560001',
+    })
+    assert.equal(outside.status, 201)
+    const dish = await pool.query("INSERT INTO products (name, price) VALUES ('Zone test dish', 10000) RETURNING id")
+    const body = { items: [{ dishId: dish.rows[0].id, quantity: 1 }], deliveryDate: nextDateFor('MONDAY'), addressId: outside.body.data.id }
+    const before = await pool.query('SELECT COUNT(*)::int AS n FROM orders')
+    const res = await request(app).post('/api/customer/orders').set(auth(customer)).send(body)
+    assert.equal(res.status, 400)
+    assert.equal(res.body.error.code, 'OUT_OF_DELIVERY_ZONE')
+    const after = await pool.query('SELECT COUNT(*)::int AS n FROM orders')
+    assert.equal(after.rows[0].n, before.rows[0].n)
+
+    // A paused pincode blocks orders too.
+    await pool.query("UPDATE serviceable_pincodes SET is_active = false WHERE pincode = '560092'")
+    const paused = await request(app).post('/api/customer/orders').set(auth(customer)).send({ ...body, addressId })
+    assert.equal(paused.status, 400)
+    assert.equal(paused.body.error.code, 'OUT_OF_DELIVERY_ZONE')
+    await pool.query("UPDATE serviceable_pincodes SET is_active = true WHERE pincode = '560092'")
+    const okRes = await request(app).post('/api/customer/orders').set(auth(customer)).send({ ...body, addressId })
+    assert.equal(okRes.status, 201, JSON.stringify(okRes.body))
+  })
+
+  test('admin manages delivery pincodes', async () => {
+    const denied = await request(app).post('/api/admin/pincodes').set(auth(customer)).send({ pincode: '560001', areaName: 'x', zone: 'y' })
+    assert.equal(denied.status, 403)
+    const anon = await request(app).get('/api/admin/pincodes')
+    assert.equal(anon.status, 401)
+
+    const created = await request(app).post('/api/admin/pincodes').set(auth(admin)).send({
+      pincode: '560001', areaName: 'MG Road', localities: 'MG Road, Brigade Road ,  Church Street', zone: 'Central', latitude: 12.975, longitude: 77.606,
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.body))
+    assert.deepEqual(created.body.data.localities, ['MG Road', 'Brigade Road', 'Church Street'])
+    const id = created.body.data.id
+
+    const dup = await request(app).post('/api/admin/pincodes').set(auth(admin)).send({ pincode: '560001', areaName: 'MG Road', zone: 'Central' })
+    assert.equal(dup.status, 409)
+    const badPin = await request(app).post('/api/admin/pincodes').set(auth(admin)).send({ pincode: '5600', areaName: 'x', zone: 'y' })
+    assert.equal(badPin.status, 400)
+
+    // Immediately serviceable and on the map
+    assert.equal((await request(app).get('/api/check-pincode?pincode=560001')).body.data.serviceable, true)
+    assert.ok((await request(app).get('/api/serviceable-areas')).body.data.some((a: any) => a.pincode === '560001'))
+
+    // Search and filters
+    assert.equal((await request(app).get('/api/admin/pincodes?q=brigade').set(auth(admin))).body.data.length, 1)
+    assert.equal((await request(app).get('/api/admin/pincodes?zone=Central').set(auth(admin))).body.data.length, 1)
+
+    // Pause it
+    const off = await request(app).patch(`/api/admin/pincodes/${id}`).set(auth(admin)).send({ isActive: false })
+    assert.equal(off.status, 200)
+    assert.equal(off.body.data.isActive, false)
+    assert.equal(off.body.data.areaName, 'MG Road')
+    assert.equal((await request(app).get('/api/check-pincode?pincode=560001')).body.data.serviceable, false)
+    assert.equal((await request(app).get('/api/admin/pincodes?status=inactive').set(auth(admin))).body.data.length, 1)
+    assert.ok(!(await request(app).get('/api/serviceable-areas')).body.data.some((a: any) => a.pincode === '560001'))
+
+    const halfCoords = await request(app).patch(`/api/admin/pincodes/${id}`).set(auth(admin)).send({ latitude: null })
+    assert.equal(halfCoords.status, 400)
+
+    const del = await request(app).delete(`/api/admin/pincodes/${id}`).set(auth(admin))
+    assert.equal(del.status, 204)
+    assert.equal((await request(app).delete(`/api/admin/pincodes/${id}`).set(auth(admin))).status, 404)
   })
 
   test('unknown endpoints return JSON errors', async () => {

@@ -34,6 +34,8 @@ interface CartContextValue {
   removeItem: (id: string) => void
   updateQuantity: (id: string, quantity: number) => void
   clearCart: () => void
+  /** Adds several lines at once (one-tap reorder); quantities add to what's already in the cart. */
+  addLines: (lines: CartItem[]) => void
   totalItems: number
   totalPrice: number
 }
@@ -150,6 +152,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [token, removeItem],
   )
 
+  const addLines = useCallback(
+    (lines: CartItem[]) => {
+      setItems((prev) => {
+        let next = [...prev]
+        for (const line of lines) {
+          const id = itemId(line)
+          const existing = next.find((i) => itemId(i) === id)
+          const quantity = Math.min(99, (existing?.quantity ?? 0) + line.quantity)
+          next = existing ? next.map((i) => (itemId(i) === id ? { ...i, quantity } : i)) : [...next, { ...line, quantity }]
+          if (token) cartApi.upsertItem(token, id, quantity, line.dish ? 'dish' : 'product').catch(() => {})
+        }
+        return next
+      })
+    },
+    [token],
+  )
+
   const clearCart = useCallback(() => {
     setItems([])
     if (token) cartApi.clearCart(token).catch(() => {})
@@ -160,8 +179,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const totalPrice = items.reduce((sum, i) => sum + itemPrice(i) * i.quantity, 0)
 
   const value = useMemo(
-    () => ({ items, addItem, addProductItem, removeItem, updateQuantity, clearCart, totalItems, totalPrice }),
-    [items, addItem, addProductItem, removeItem, updateQuantity, clearCart, totalItems, totalPrice],
+    () => ({ items, addItem, addProductItem, removeItem, updateQuantity, clearCart, addLines, totalItems, totalPrice }),
+    [items, addItem, addProductItem, removeItem, updateQuantity, clearCart, addLines, totalItems, totalPrice],
   )
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

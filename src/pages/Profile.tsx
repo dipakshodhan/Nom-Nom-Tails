@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   FiBell,
+  FiCalendar,
   FiCamera,
   FiChevronRight,
   FiClock,
@@ -17,6 +18,8 @@ import {
   FiXCircle,
 } from 'react-icons/fi'
 import InstallPrompt from '../components/InstallPrompt'
+import KindnessImpactCard from '../components/KindnessImpactCard'
+import { GiSittingDog } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { usePwaInstall } from '../hooks/usePwaInstall'
 
@@ -64,6 +67,8 @@ export default function Profile() {
   ]
 
   const menu: { icon: ReactNode; label: string; action: () => void }[] = [
+    { icon: <GiSittingDog size={18} />, label: 'My Pets', action: () => navigate('/pets') },
+    { icon: <FiCalendar size={18} />, label: 'My Meal Plans', action: () => navigate('/subscriptions') },
     { icon: <FiUser size={18} />, label: 'Edit Profile', action: () => navigate('/profile/edit') },
     { icon: <FiMapPin size={18} />, label: 'Shipping Address', action: () => navigate('/profile/address') },
     { icon: <FiBell size={18} />, label: 'Notifications', action: () => navigate('/profile/notifications') },
@@ -96,6 +101,7 @@ export default function Profile() {
         </svg>
       </div>
       <div className="px-4 -mt-2 max-w-lg md:max-w-2xl mx-auto pb-8">
+        <KindnessImpactCard />
         <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-gray-800 text-base">My Orders</h2>

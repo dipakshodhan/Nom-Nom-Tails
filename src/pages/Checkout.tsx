@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import {
   FiArrowLeft,
   FiBriefcase,
+  FiCalendar,
   FiCheck,
   FiChevronDown,
   FiChevronUp,
-  FiClock,
   FiHeart,
   FiHome,
   FiLoader,
@@ -15,23 +15,24 @@ import {
   FiPlus,
 } from 'react-icons/fi'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
-import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
+import PincodeStatus from '../components/PincodeStatus'
+import { buildWeeks, CalendarLegend, currentMonth, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useAddresses } from '../hooks/useAddresses'
 import { formatAddress } from '../lib/addressStore'
-import { CampaignsApi, OrdersApi, TimeSlotsApi } from '../lib/api'
+import { CampaignsApi, OrdersApi } from '../lib/api'
 import { reverseGeocode } from '../lib/geocode'
 import { kindnessFromOrders } from '../lib/kindness'
 import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
-import type { AddressInput, AddressType, Campaign, Day, TimeSlot } from '../types'
+import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
+import type { AddressInput, AddressType, Campaign } from '../types'
 
 /** Earliest delivery is this many days from today. */
 const MIN_LEAD_DAYS = 2
 const MONTHLY_GOAL = 5000
 
-const timeSlotsApi = new TimeSlotsApi()
 const ordersApi = new OrdersApi()
 const campaignsApi = new CampaignsApi()
 
@@ -54,17 +55,13 @@ export default function Checkout() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [showAllAddresses, setShowAllAddresses] = useState(false)
   const [locating, setLocating] = useState(false)
-  const [slots, setSlots] = useState<TimeSlot[] | null>(null)
-  const slotsLoading = !!token && slots === null
-  /** deliveryDate (YYYY-MM-DD) → timeSlotId */
-  const [selections, setSelections] = useState<Record<string, string>>({})
-  const [slotSheetOpen, setSlotSheetOpen] = useState(false)
-  const [sheetDay, setSheetDay] = useState<Day | null>(null)
-  const [sheetDate, setSheetDate] = useState<string | null>(null)
+  /** Chosen delivery dates (YYYY-MM-DD); each becomes its own order. */
+  const [selections, setSelections] = useState<string[]>([])
   const [cursor, setCursor] = useState(currentMonth)
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
   const [orderId, setOrderId] = useState('')
+  const [placedDates, setPlacedDates] = useState<string[]>([])
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [campaignId, setCampaignId] = useState<string | null>(null)
   const [pastKindness, setPastKindness] = useState(0)
@@ -72,35 +69,27 @@ export default function Checkout() {
   const [thisOrderKindness, setThisOrderKindness] = useState(0)
 
   const campaign = campaigns.find((c) => c.id === campaignId) ?? null
-  const deliveryCount = Math.max(1, Object.keys(selections).length)
+  const deliveryCount = Math.max(1, selections.length)
   const grandTotal = toRupees(totalPrice) * deliveryCount + (campaign ? toRupees(campaign.costAmount) : 0)
   const kindness = Math.round(toRupees(totalPrice) * 0.05)
+  const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
   const weeks = useMemo(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
-    const activeDays = new Set((slots ?? []).filter((s) => s.isActive).map((s) => s.day))
     return buildWeeks(cursor, (date) => {
       const daysAway = Math.floor((date.getTime() - today.getTime()) / 86400000)
       return {
         date,
         dateStr: toDateString(date),
-        hasSlots: activeDays.has(DAYS[date.getDay()]),
         isPast: daysAway < MIN_LEAD_DAYS,
         isToday: daysAway === 0,
       }
     })
-  }, [cursor, slots])
+  }, [cursor])
 
   useEffect(() => {
     if (!token) return
-    timeSlotsApi
-      .listActive(token)
-      .then(setSlots)
-      .catch(() => {
-        setSlots([])
-        setError('Failed to load delivery slots. Please refresh.')
-      })
     campaignsApi.list(token).then(setCampaigns).catch(() => {})
     ordersApi
       .listMine(token)
@@ -113,6 +102,10 @@ export default function Checkout() {
   }, [token])
 
   const activeAddressId = selectedAddressId ?? addresses[0]?.id ?? null
+  // The pincode we're about to deliver to: the one being typed in a new address, or the chosen saved address's.
+  const deliveryPin = addingAddress ? form.pin : (addresses.find((a) => a.id === activeAddressId)?.pin ?? '')
+  const pinState = usePincodeCheck(deliveryPin)
+  const outOfArea = !addingAddress && !!activeAddressId && pinState.status !== 'serviceable'
 
   const setField = (key: keyof AddressInput) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -146,7 +139,14 @@ export default function Checkout() {
     const errors = validateAddress(form)
     setFormErrors(errors)
     if (Object.keys(errors).length > 0) return
-    const created = await addAddress(form)
+    let created
+    try {
+      created = await addAddress(form)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this address. Please try again.')
+      return
+    }
+    setError('')
     setSelectedAddressId(created.id)
     setAddingAddress(false)
     setForm(emptyAddress())
@@ -159,8 +159,12 @@ export default function Checkout() {
       setError('Please select or add a delivery address.')
       return
     }
-    if (Object.keys(selections).length === 0) {
-      setError('Please select at least one delivery date and time slot.')
+    if (pinState.status !== 'serviceable') {
+      setError("We don't deliver to this address's pincode yet. Please choose an address in our delivery area.")
+      return
+    }
+    if (selections.length === 0) {
+      setError('Please select at least one delivery date.')
       return
     }
     if (!token) {
@@ -170,25 +174,32 @@ export default function Checkout() {
     setError('')
     setPlacing(true)
     try {
-      let firstId = ''
-      for (const [deliveryDate, timeSlotId] of Object.entries(selections)) {
+      let firstId = orderId
+      const dates = [...placedDates]
+      for (const deliveryDate of selections) {
         const order = await ordersApi.create(token, {
           items: items.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity })),
           deliveryDate,
           addressId: address.id,
-          timeSlotId,
         })
         firstId ||= order.id
+        dates.push(deliveryDate)
+        // Remember placed orders, so trying again after an error doesn't place them twice.
+        setOrderId(firstId)
+        setPlacedDates([...dates])
+        setSelections((s) => s.filter((d) => d !== deliveryDate))
       }
+      let gave = 0
       if (campaignId) {
         try {
           await campaignsApi.contribute(token, campaignId)
+          gave = campaignRupees
         } catch {
           /* contribution failures don't block the order */
         }
       }
       setOrderId(firstId)
-      setThisOrderKindness(kindness)
+      setThisOrderKindness(kindness * dates.length + gave)
       clearCart()
       setStep('success')
     } catch (err) {
@@ -243,7 +254,14 @@ export default function Checkout() {
               <FiCheck size={36} className="text-white" strokeWidth={3} />
             </div>
             <h2 className="text-2xl font-black text-gray-900 mb-1">Order Placed! 🎉</h2>
-            <p className="text-gray-500 text-sm mb-0.5">Estimated delivery: 30–45 mins</p>
+            <p className="text-gray-500 text-sm mb-0.5 text-center">
+              Delivery on{' '}
+              {placedDates
+                .slice()
+                .sort()
+                .map((d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }))
+                .join(', ')}
+            </p>
             <p className="text-gray-400 text-xs font-mono">Order ID: {orderId.slice(0, 12)}…</p>
           </div>
           <div
@@ -359,7 +377,7 @@ export default function Checkout() {
                       <span className="text-xs text-gray-400">{addr.phone}</span>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">{formatAddress(addr)}</p>
-                    {selected && (
+                    {selected && pinState.status === 'serviceable' && (
                       <div className="mt-3">
                         <span className="inline-block bg-orange-500 text-cocoa text-xs font-bold px-4 py-1.5 rounded-lg tracking-wide">
                           DELIVER HERE
@@ -371,6 +389,11 @@ export default function Checkout() {
               </button>
             )
           })}
+          {!addingAddress && activeAddressId && pinState.status !== 'idle' && (
+            <div className="px-4 py-3 bg-white" aria-live="polite">
+              <PincodeStatus state={pinState} />
+            </div>
+          )}
           {addresses.length > 2 && (
             <button
               onClick={() => setShowAllAddresses((v) => !v)}
@@ -440,7 +463,19 @@ export default function Checkout() {
                 <div className="grid grid-cols-3 gap-3">
                   <AddressField label="City" value={form.city} onChange={setField('city')} placeholder="City" error={formErrors.city} />
                   <AddressField label="State" value={form.state} onChange={setField('state')} placeholder="State" error={formErrors.state} />
-                  <AddressField label="PIN" value={form.pin} onChange={setField('pin')} placeholder="400001" type="number" error={formErrors.pin} />
+                  <AddressField
+                    label="PIN"
+                    value={form.pin}
+                    onChange={(e) => setForm((f) => ({ ...f, pin: cleanPincode(e.target.value) }))}
+                    placeholder="560092"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="postal-code"
+                    error={formErrors.pin}
+                  />
+                </div>
+                <div aria-live="polite">
+                  <PincodeStatus state={pinState} compact />
                 </div>
               </div>
               <div className="flex gap-3 mt-4">
@@ -469,54 +504,46 @@ export default function Checkout() {
       {/* Delivery date & time */}
       <div className="bg-white rounded-2xl pt-4 pb-4 shadow-sm mb-4">
         <h3 className="text-sm font-semibold text-gray-800 mb-3 px-4 flex items-center gap-2">
-          <FiClock size={15} className="text-orange-700" /> Delivery Date &amp; Time
+          <FiCalendar size={15} className="text-orange-700" /> Delivery Date
         </h3>
-        {slotsLoading ? (
-          <div className="flex items-center justify-center py-4 gap-2 text-gray-400 text-sm px-4">
-            <FiLoader size={14} className="animate-spin" /> Loading slots…
-          </div>
-        ) : (slots ?? []).length === 0 ? (
-          <p className="text-xs text-gray-400 text-center py-2 px-4">No delivery slots available right now.</p>
-        ) : (
-          <div className="px-4">
-            <MonthNav cursor={cursor} onChange={setCursor} />
-            {weeks.map((week, wi) => (
-              <div key={wi} className="grid grid-cols-7">
-                {week.map((cell, ci) => {
-                  if (!cell) return <div key={ci} />
-                  const { date, dateStr, hasSlots, isPast } = cell
-                  const selected = dateStr in selections
-                  const disabled = isPast || !hasSlots
-                  return (
-                    <button
-                      key={ci}
-                      disabled={disabled}
-                      onClick={() => {
-                        setSheetDay(DAYS[date.getDay()])
-                        setSheetDate(dateStr)
-                        setSlotSheetOpen(true)
-                      }}
-                      className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
-                          ${
-                            selected
-                              ? 'bg-orange-500 text-cocoa'
-                              : disabled
-                                ? 'text-gray-200 cursor-not-allowed'
-                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
-                          }`}
-                    >
-                      {date.getDate()}
-                      {selected && (
-                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-white border-2 border-orange-500 rounded-full" />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-            <CalendarLegend lastLabel="Unavailable" />
-          </div>
-        )}
+        <p className="text-xs text-gray-400 px-4 -mt-2 mb-3">Tap one or more dates. Each date is a separate delivery.</p>
+        <div className="px-4">
+          <MonthNav cursor={cursor} onChange={setCursor} />
+          {weeks.map((week, wi) => (
+            <div key={wi} className="grid grid-cols-7">
+              {week.map((cell, ci) => {
+                if (!cell) return <div key={ci} />
+                const { date, dateStr, isPast } = cell
+                const selected = selections.includes(dateStr)
+                const disabled = isPast
+                return (
+                  <button
+                    key={ci}
+                    disabled={disabled}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      setSelections((s) => (s.includes(dateStr) ? s.filter((d) => d !== dateStr) : [...s, dateStr].sort()))
+                    }
+                    className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
+                        ${
+                          selected
+                            ? 'bg-orange-500 text-cocoa'
+                            : disabled
+                              ? 'text-gray-200 cursor-not-allowed'
+                              : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
+                        }`}
+                  >
+                    {date.getDate()}
+                    {selected && (
+                      <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-white border-2 border-orange-500 rounded-full" />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+          <CalendarLegend lastLabel="Unavailable" />
+        </div>
       </div>
 
       {/* Order summary */}
@@ -534,6 +561,18 @@ export default function Checkout() {
               </div>
             )
           })}
+          {deliveryCount > 1 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">× {deliveryCount} deliveries</span>
+              <span className="font-medium text-gray-800">₹{toRupees(totalPrice) * deliveryCount}</span>
+            </div>
+          )}
+          {campaign && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">{campaign.name} (kindness)</span>
+              <span className="font-medium text-gray-800">₹{campaignRupees}</span>
+            </div>
+          )}
           <div className="flex justify-between font-bold text-gray-900">
             <span>Total</span>
             <span>₹{grandTotal}</span>
@@ -627,67 +666,28 @@ export default function Checkout() {
 
       {error && <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-sm text-red-600">{error}</div>}
 
+      {outOfArea && (pinState.status === 'unserviceable' || pinState.status === 'invalid') && (
+        <p className="text-xs text-gray-500 text-center mb-2">
+          Choose an address in our{' '}
+          <button onClick={() => navigate('/delivery-areas')} className="font-semibold text-orange-700 underline">
+            delivery area
+          </button>{' '}
+          to place your order.
+        </p>
+      )}
+
       <button
         onClick={placeOrder}
-        disabled={placing}
+        disabled={placing || outOfArea}
         className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         {placing
           ? 'Placing order…'
-          : Object.keys(selections).length > 1
-            ? `Place ${Object.keys(selections).length} Orders · ₹${grandTotal}`
+          : selections.length > 1
+            ? `Place ${selections.length} Orders · ₹${grandTotal}`
             : `Place Order · ₹${grandTotal}`}
       </button>
 
-      {slotSheetOpen && sheetDay && sheetDate && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center animate-fade-in" onClick={() => setSlotSheetOpen(false)}>
-          <div
-            className="bg-white w-full max-w-lg rounded-t-3xl md:rounded-3xl px-5 pt-4 animate-sheet-up md:animate-pop"
-            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 80px)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-5" />
-            <h3 className="text-base font-bold text-gray-900 mb-0.5">Select Delivery Time</h3>
-            <p className="text-sm text-gray-500 mb-4">
-              {new Date(sheetDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
-            </p>
-            <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh]">
-              {(slots ?? [])
-                .filter((s) => s.day === sheetDay)
-                .map((slot) => {
-                  const unavailable = !slot.isActive
-                  const selected = selections[sheetDate] === slot.id
-                  return (
-                    <button
-                      key={slot.id}
-                      disabled={unavailable}
-                      onClick={() => {
-                        setSelections((s) => ({ ...s, [sheetDate]: slot.id }))
-                        setSlotSheetOpen(false)
-                      }}
-                      className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 transition-all ${
-                        unavailable
-                          ? 'border-gray-100 bg-gray-50 opacity-40 cursor-not-allowed'
-                          : selected
-                            ? 'border-orange-400 bg-orange-50'
-                            : 'border-gray-200 hover:border-orange-300'
-                      }`}
-                    >
-                      <RadioDot selected={selected} />
-                      <div className="flex-1 text-left">
-                        <p className={`text-sm font-bold ${unavailable ? 'text-gray-400' : selected ? 'text-orange-700' : 'text-gray-800'}`}>
-                          {slot.startTime} – {slot.endTime}
-                        </p>
-                        {!slot.isActive && <p className="text-xs text-red-400 mt-0.5">Not available</p>}
-                      </div>
-                      {selected && <FiCheck size={16} className="text-orange-700 flex-shrink-0" />}
-                    </button>
-                  )
-                })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

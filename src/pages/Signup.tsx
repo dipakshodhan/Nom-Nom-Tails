@@ -1,12 +1,13 @@
 import BrandLogo from '../components/BrandLogo'
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiLock, FiMail, FiUser } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 
 export default function Signup() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  const from: string = (useLocation().state as { from?: string } | null)?.from ?? '/profile'
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -24,7 +25,8 @@ export default function Signup() {
     setLoading(true)
     try {
       await register(name, email, password)
-      navigate('/profile', { replace: true })
+      // Ask about their dog first, so we can suggest a meal plan and portion. They can skip it.
+      navigate('/pets/new', { replace: true, state: { onboarding: true, from } })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign up failed')
     } finally {
@@ -116,7 +118,7 @@ export default function Signup() {
           </button>
           <p className="text-center text-sm text-gray-500">
             Already have an account?{' '}
-            <Link to="/login" className="text-orange-700 font-semibold">
+            <Link to="/login" state={{ from }} className="text-orange-700 font-semibold">
               Login
             </Link>
           </p>

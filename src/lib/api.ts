@@ -5,20 +5,31 @@ import type {
   Campaign,
   MealPlan,
   Order,
+  PincodeCheck,
   Product,
+  ServiceableArea,
   Subscription,
-  TimeSlot,
+  Day,
+  Impact,
+  Pet,
+  PetInput,
+  SubscriptionChange,
   User,
 } from '../types'
 
-export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'https://api.nomnomtails.com'
+export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'https://api.nomnomtails.in'
 
 export class ApiError extends Error {
   fields?: { path: string; message: string }[]
-  constructor(message: string, fields?: { path: string; message: string }[]) {
+  /** Machine-readable reason from the server, e.g. OUT_OF_DELIVERY_ZONE. */
+  code?: string
+  status?: number
+  constructor(message: string, fields?: { path: string; message: string }[], code?: string, status?: number) {
     super(message)
     this.name = 'ApiError'
     this.fields = fields
+    this.code = code
+    this.status = status
   }
 }
 
@@ -29,11 +40,11 @@ async function handle<T>(res: Response): Promise<T> {
   try {
     body = JSON.parse(text)
   } catch {
-    throw new ApiError(`Server error (${res.status})`)
+    throw new ApiError(`Server error (${res.status})`, undefined, undefined, res.status)
   }
   if (!res.ok) {
     const err = body.error
-    throw new ApiError(err?.message ?? 'Something went wrong', err?.fields)
+    throw new ApiError(err?.message ?? 'Something went wrong', err?.fields, err?.code, res.status)
   }
   return body.data as T
 }
@@ -74,6 +85,30 @@ export class MeApi {
     return handle<User>(
       await fetch(`${this.baseUrl}/api/me`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
+  }
+  /** Community dogs fed and kindness raised, from paid, non-cancelled orders. */
+  async impact(token: string) {
+    return handle<Impact>(await fetch(`${this.baseUrl}/api/me/impact`, { headers: authHeaders(token) }))
+  }
+}
+
+export class PetsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async list(token: string) {
+    return handle<Pet[]>(await fetch(`${this.baseUrl}/api/me/pets`, { headers: authHeaders(token) }))
+  }
+  async create(token: string, body: PetInput) {
+    return handle<Pet>(
+      await fetch(`${this.baseUrl}/api/me/pets`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async update(token: string, id: string, body: Partial<PetInput>) {
+    return handle<Pet>(
+      await fetch(`${this.baseUrl}/api/me/pets/${id}`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async remove(token: string, id: string) {
+    return handle(await fetch(`${this.baseUrl}/api/me/pets/${id}`, { method: 'DELETE', headers: authHeaders(token) }))
   }
 }
 
@@ -118,6 +153,9 @@ export class ProductsApi {
   constructor(private baseUrl = API_BASE) {}
   async list() {
     return handle<Product[]>(await fetch(`${this.baseUrl}/api/products`, { headers: jsonHeaders() }))
+  }
+  async get(id: string) {
+    return handle<Product>(await fetch(`${this.baseUrl}/api/products/${encodeURIComponent(id)}`, { headers: jsonHeaders() }))
   }
 }
 
@@ -188,7 +226,7 @@ export class SubscriptionsApi {
   constructor(private baseUrl = API_BASE) {}
   async create(
     token: string,
-    body: { mealPlanId: string; timeSlotId: string; startDate: string; endDate: string; isAutoRenew: boolean },
+    body: { mealPlanId: string; deliveryDay: Day; startDate: string; endDate: string; isAutoRenew: boolean },
   ) {
     return handle<Subscription>(
       await fetch(`${this.baseUrl}/api/customer/subscriptions`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
@@ -196,6 +234,16 @@ export class SubscriptionsApi {
   }
   async listMine(token: string) {
     return handle<Subscription[]>(await fetch(`${this.baseUrl}/api/customer/subscriptions`, { headers: authHeaders(token) }))
+  }
+  /** Pause, resume, skip a delivery, change plan or day, or auto-renewal. */
+  async update(token: string, id: string, change: SubscriptionChange) {
+    return handle<Subscription>(
+      await fetch(`${this.baseUrl}/api/customer/subscriptions/${id}`, {
+        method: 'PATCH',
+        headers: authHeaders(token),
+        body: JSON.stringify(change),
+      }),
+    )
   }
 }
 
@@ -207,7 +255,6 @@ export class OrdersApi {
       items: { dishId?: string; productId?: string; quantity: number }[]
       deliveryDate: string
       addressId: string
-      timeSlotId: string
     },
   ) {
     return handle<Order>(
@@ -219,10 +266,16 @@ export class OrdersApi {
   }
 }
 
-export class TimeSlotsApi {
+/** Public delivery coverage: the pincode checker and the coverage map read from here. */
+export class ServiceabilityApi {
   constructor(private baseUrl = API_BASE) {}
-  async listActive(token: string) {
-    return handle<TimeSlot[]>(await fetch(`${this.baseUrl}/api/customer/timeslots`, { headers: authHeaders(token) }))
+  async areas() {
+    return handle<ServiceableArea[]>(await fetch(`${this.baseUrl}/api/serviceable-areas`, { headers: jsonHeaders() }))
+  }
+  async check(pincode: string) {
+    return handle<PincodeCheck>(
+      await fetch(`${this.baseUrl}/api/check-pincode?pincode=${encodeURIComponent(pincode)}`, { headers: jsonHeaders() }),
+    )
   }
 }
 

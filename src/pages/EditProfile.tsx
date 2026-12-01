@@ -39,15 +39,19 @@ export default function EditProfile() {
       setFieldErrors({ confirmPassword: 'Passwords do not match' })
       return
     }
-    if (phone && !/^\+\d{11,14}$/.test(phone)) {
-      setFieldErrors({ phone: 'Enter a valid phone number (e.g. +911234567890)' })
+    // Accept "98765 43210", "+91 98765-43210", "09876543210" and store +919876543210.
+    let cleanPhone = phone.replace(/[\s()-]/g, '')
+    if (/^0?\d{10}$/.test(cleanPhone)) cleanPhone = '+91' + cleanPhone.slice(-10)
+    else if (/^91\d{10}$/.test(cleanPhone)) cleanPhone = '+' + cleanPhone
+    if (cleanPhone && !/^\+\d{11,14}$/.test(cleanPhone)) {
+      setFieldErrors({ phone: 'Enter a valid phone number (e.g. +91 98765 43210)' })
       return
     }
     if (!token) return
     const changes: Record<string, unknown> = {}
     if (name !== user?.name) changes.name = name
     if (email !== user?.email) changes.email = email
-    if (phone !== (user?.phone ?? '')) changes.phone = phone || null
+    if (cleanPhone !== (user?.phone ?? '')) changes.phone = cleanPhone || null
     if (newPassword) {
       changes.currentPassword = currentPassword
       changes.newPassword = newPassword

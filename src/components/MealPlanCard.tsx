@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
-import { FiCheck, FiChevronDown } from 'react-icons/fi'
+import { FiCheck, FiChevronDown, FiChevronRight } from 'react-icons/fi'
+import { Link } from 'react-router-dom'
 import FadeImage from './FadeImage'
 import { toRupees } from '../lib/money'
 import type { MealPlan } from '../types'
@@ -17,7 +18,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
     <div className="lift group bg-white rounded-2xl md:rounded-3xl shadow-sm overflow-hidden">
       <div className="relative overflow-hidden">
         <FadeImage
-          src={plan.imageUrl}
+          src={plan.imageUrl || 'https://placehold.co/400x200/f97316/white?text=🐾'}
           alt={plan.name}
           className="w-full h-44 md:h-52 object-cover group-hover:scale-105"
           onError={(e) => {
@@ -63,7 +64,12 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         {showMeals && (
           <div className="flex flex-col gap-2 mb-3">
             {plan.dishes.map((d, i) => (
-              <div key={d.id} className="stagger flex items-center gap-3 bg-gray-50 rounded-xl p-2.5" style={{ '--i': i } as React.CSSProperties}>
+              <Link
+                to={`/dish/${d.dishId}`}
+                key={d.id}
+                className="stagger flex items-center gap-3 bg-gray-50 hover:bg-orange-50 rounded-xl p-2.5 transition-colors"
+                style={{ '--i': i } as React.CSSProperties}
+              >
                 {d.imageUrl ? (
                   <img
                     src={d.imageUrl}
@@ -80,7 +86,8 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
                   <p className="text-sm font-semibold text-gray-800 truncate">{d.name}</p>
                   {d.description && <p className="text-xs text-gray-400 truncate">{d.description}</p>}
                 </div>
-              </div>
+                <FiChevronRight size={14} className="text-gray-300 shrink-0" />
+              </Link>
             ))}
           </div>
         )}

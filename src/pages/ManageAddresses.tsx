@@ -3,6 +3,7 @@ import { FiBriefcase, FiCheck, FiEdit2, FiHome, FiLoader, FiMapPin, FiNavigation
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
 import PageHeader from '../components/PageHeader'
 import Spinner from '../components/Spinner'
+import { cleanPincode } from '../lib/serviceability'
 import { useAddresses } from '../hooks/useAddresses'
 import { formatAddress } from '../lib/addressStore'
 import { reverseGeocode } from '../lib/geocode'
@@ -173,7 +174,7 @@ export default function ManageAddresses() {
                   <div className="grid grid-cols-3 gap-3">
                     <AddressField label="City" value={form.city} onChange={setField('city')} placeholder="City" error={errors.city} />
                     <AddressField label="State" value={form.state} onChange={setField('state')} placeholder="State" error={errors.state} />
-                    <AddressField label="PIN Code" value={form.pin} onChange={setField('pin')} placeholder="400001" type="number" error={errors.pin} />
+                    <AddressField label="PIN Code" value={form.pin} onChange={(e) => setForm((f) => ({ ...f, pin: cleanPincode(e.target.value) }))} placeholder="560092" inputMode="numeric" maxLength={6} autoComplete="postal-code" error={errors.pin} />
                   </div>
                 </div>
                 <div className="flex gap-3 mt-4">

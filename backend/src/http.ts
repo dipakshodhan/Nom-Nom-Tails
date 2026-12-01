@@ -7,6 +7,8 @@ export class HttpError extends Error {
     public status: number,
     message: string,
     public fields?: { path: string; message: string }[],
+    /** Machine-readable reason the client can branch on, e.g. OUT_OF_DELIVERY_ZONE. */
+    public code?: string,
   ) {
     super(message)
   }
@@ -40,7 +42,9 @@ function zodToHttp(err: ZodError) {
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
-    res.status(err.status).json({ error: { message: err.message, ...(err.fields ? { fields: err.fields } : {}) } })
+    res.status(err.status).json({
+      error: { message: err.message, ...(err.code ? { code: err.code } : {}), ...(err.fields ? { fields: err.fields } : {}) },
+    })
     return
   }
   if (err instanceof ZodError) {
@@ -51,6 +55,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   // Malformed JSON body
   if (err?.type === 'entity.parse.failed') {
     res.status(400).json({ error: { message: 'Invalid JSON body' } })
+    return
+  }
+  // Missing uploaded image (express.static with fallthrough off)
+  if (err?.status === 404 || err?.statusCode === 404) {
+    res.status(404).json({ error: { message: 'Not found' } })
     return
   }
   if (err?.code === 'LIMIT_FILE_SIZE') {

@@ -41,13 +41,16 @@ Signed-in requests send `Authorization: Bearer <token>`.
 | Sign in | `POST /api/auth/register`, `POST /api/auth/login` |
 | Profile | `GET/PATCH /api/me` |
 | Catalogue (public) | `GET /api/products`, `GET /api/products/:id`, `GET /api/meal-plans` |
+| Delivery coverage (public) | `GET /api/serviceable-areas`, `GET /api/check-pincode?pincode=560092` |
 | Cart | `GET/DELETE /api/me/cart`, `POST /api/me/cart/items`, `DELETE /api/me/cart/items/:id`, `PUT /api/me/cart/sync` |
 | Addresses | `GET/POST /api/me/addresses`, `PATCH/DELETE /api/me/addresses/:id`, `GET/PUT /api/me/addresses/current-location` |
-| Ordering | `GET /api/customer/timeslots`, `GET/POST /api/customer/orders`, `GET/POST /api/customer/subscriptions` |
+| Ordering | `GET/POST /api/customer/orders` (date only, no time slot), `GET/POST /api/customer/subscriptions` (`deliveryDay`). `GET /api/customer/timeslots` is kept read-only for older app builds only. |
 | Kindness | `GET /api/customer/campaigns`, `POST /api/customer/campaigns/:id/contributions` |
 | Notifications | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/mark-read` |
-| Admin | `/api/admin/stats`, `products`, `meal-plans`, `timeslots`, `orders`, `subscriptions`, `campaigns`, `users`, `notifications`, `uploads` |
+| Admin | `/api/admin/stats`, `products`, `meal-plans`, `orders`, `subscriptions`, `campaigns`, `users`, `notifications`, `uploads`, `pincodes` |
 | Health | `GET /health` |
+
+Orders are only accepted when the delivery address's pincode is active in `serviceable_pincodes`; otherwise `POST /api/customer/orders` returns 400 with `error.code = "OUT_OF_DELIVERY_ZONE"`. Admins manage the list in the admin page under **Delivery areas**. The first 26 Bengaluru pincodes are added by migration `004` (safe to re-run; it never overwrites admin edits).
 
 ## Deploy on the VPS (next to the old backend)
 

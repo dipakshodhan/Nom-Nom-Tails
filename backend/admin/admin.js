@@ -64,6 +64,15 @@ $('#logout').addEventListener('click', signOut)
 // ---- Dialog form helper ----
 
 /** fields: [{ name, label, type, value, options, help }] ; resolves with values or null */
+const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy']
+const NUTRITION = [
+  ['kcalPer100g', 'Calories per 100 g (kcal)'],
+  ['proteinPct', 'Protein %'],
+  ['fatPct', 'Fat %'],
+  ['fibrePct', 'Fibre %'],
+  ['moisturePct', 'Moisture %'],
+]
+
 function openForm(title, fields, submitLabel = 'Save') {
   const dialog = $('#dialog')
   const form = $('#dialog-form')
@@ -105,12 +114,16 @@ function fieldHtml(f) {
   if (f.type === 'checkbox') return `<label class="checks" style="border:0;padding:0"><label><input type="checkbox" name="${f.name}" ${f.value ? 'checked' : ''}/> ${esc(f.label)}</label></label>`
   if (f.type === 'checks') return `<label>${esc(f.label)}<div class="checks">${f.options.map((o) => `<label><input type="checkbox" name="${f.name}" value="${esc(o.value)}" ${f.value?.includes(o.value) ? 'checked' : ''}/> ${esc(o.label)}</label>`).join('') || '<span class="muted">Nothing to choose yet</span>'}</div></label>`
   if (f.type === 'image') return `<label>${esc(f.label)}<input name="${f.name}" value="${v}" placeholder="https://… or upload below" /></label><label>Upload image<input type="file" accept="image/*" data-target="${f.name}" /></label>`
-  return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''}/>${help}</label>`
+  const extra = [f.pattern && `pattern="${esc(f.pattern)}"`, f.inputmode && `inputmode="${esc(f.inputmode)}"`, f.list && `list="${f.name}-options"`].filter(Boolean).join(' ')
+  const datalist = f.list ? `<datalist id="${f.name}-options">${f.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : ''
+  return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''} ${extra}/>${datalist}${help}</label>`
 }
 
 async function save(fn, msg = 'Saved') {
   try { await fn(); toast(msg); render() } catch (err) { toast(err.message) }
 }
+
+const dayName = (d) => (d ? d.charAt(0) + d.slice(1).toLowerCase() + 's' : '')
 
 // ---- Tabs ----
 
@@ -128,7 +141,7 @@ const views = {
   async dashboard() {
     const s = await api('/admin/stats')
     view.innerHTML = `<div class="stats">
-      ${[['Deliveries today', s.deliveriesToday], ['Pending orders', s.pendingOrders], ['All orders', s.orders], ['Revenue (not cancelled)', rupees(s.revenue)], ['Active subscriptions', s.activeSubscriptions], ['Customers', s.customers]]
+      ${[['Deliveries today', s.deliveriesToday], ['Pending orders', s.pendingOrders], ['All orders', s.orders], ['Revenue (not cancelled, excl. kindness)', rupees(s.revenue)], ['Active subscriptions', s.activeSubscriptions], ['Customers', s.customers]]
         .map(([l, v]) => `<div class="card stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}
     </div>`
   },
@@ -147,7 +160,7 @@ const views = {
         <td><b>${fmtDate(o.deliveryDate)}</b><div class="muted">${esc(o.slot || '')}</div><div class="muted">#${esc(o.id.slice(-8))}</div></td>
         <td>${esc(o.customer.name)}<div class="muted">${esc(o.customer.phone || '')}<br>${esc(o.customer.email)}</div></td>
         <td>${o.items.map((i) => `${i.quantity} × ${esc((i.dish || i.product).name)}`).join('<br>')}</td>
-        <td>${rupees(o.settlement.totalAmount)}${(o.contributions || []).map((c) => `<div class="muted">+ ${rupees(c.amount)} for ${esc(c.campaign)}</div>`).join('')}</td>
+        <td>${rupees(o.settlement.totalAmount)}${(o.contributions || []).map((c) => `<div class="muted">incl. ${rupees(c.amount)} for ${esc(c.campaign)}</div>`).join('')}</td>
         <td><span class="pill ${o.settlement.status === 'SETTLED' ? 'on' : ''}">${esc(o.settlement.status || 'UNSETTLED')}</span>
           <div class="muted">${rupees(o.settlement.paidAmount)} paid${o.settlement.method ? ' · ' + esc(o.settlement.method) : ''}</div>
           <button class="small ghost" data-pay="${o.id}">Record payment</button></td>
@@ -181,8 +194,27 @@ const views = {
       { name: 'imageUrl', label: 'Image link', type: 'image', value: p.imageUrl },
       { name: 'sortOrder', label: 'Display order (lower shows first)', type: 'number', value: p.sortOrder ?? 0 },
       { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: p.isActive ?? true },
+      { name: 'isCommunityMeal', label: 'Feeds community dogs (counts towards "dogs fed" on customer profiles)', type: 'checkbox', value: p.isCommunityMeal ?? false },
+      { name: 'ingredients', label: 'Ingredients, comma separated (shown on the dish page)', value: (p.ingredients || []).join(', ') },
+      { name: 'allergens', label: 'Contains (used to warn owners of pets with allergies)', type: 'checks', value: p.allergens || [], options: ALLERGENS.map((a) => ({ value: a, label: a })) },
+      { name: 'benefits', label: 'Why it is good for dogs', type: 'textarea', value: p.benefits },
+      ...NUTRITION.map(([key, label]) => ({ name: key, label, type: 'number', step: '0.1', value: p.nutrition?.[key] ?? '' })),
     ]
-    const toBody = (v) => ({ ...v, price: toPaise(v.price), sortOrder: Number(v.sortOrder || 0), imageUrl: v.imageUrl || null })
+    const toBody = (v) => {
+      const nutrition = {}
+      for (const [key] of NUTRITION) {
+        if (v[key] !== '' && v[key] != null) nutrition[key] = Number(v[key])
+        delete v[key]
+      }
+      return {
+        ...v,
+        price: toPaise(v.price),
+        sortOrder: Number(v.sortOrder || 0),
+        imageUrl: v.imageUrl || null,
+        ingredients: String(v.ingredients || '').split(',').map((x) => x.trim()).filter(Boolean),
+        nutrition: Object.keys(nutrition).length ? nutrition : null,
+      }
+    }
     view.innerHTML = `<div class="row"><h2>Products</h2><button id="add">Add product</button></div>
       <div class="table-wrap"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
       ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td>${esc(p.name)}<div class="muted">${esc(p.description.slice(0, 120))}</div></td>
@@ -229,28 +261,59 @@ const views = {
     }))
   },
 
-  async slots() {
-    const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
-    const list = await api('/admin/timeslots')
-    const fields = (s = {}) => [
-      { name: 'day', label: 'Day', type: 'select', options: days, value: s.day || 'MONDAY' },
-      { name: 'startTime', label: 'Start (24-hour)', type: 'time', value: s.startTime || '07:00', required: true },
-      { name: 'endTime', label: 'End (24-hour)', type: 'time', value: s.endTime || '09:00', required: true },
-      { name: 'isActive', label: 'Customers can pick this slot', type: 'checkbox', value: s.isActive ?? true },
+  async pincodes() {
+    const f = views.pincodes.filter ??= { q: '', zone: '', status: '' }
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
+    const [list, all] = await Promise.all([api(`/admin/pincodes${qs ? '?' + qs : ''}`), qs ? api('/admin/pincodes') : null])
+    const zones = [...new Set((all ?? list).map((p) => p.zone))].sort()
+    const fields = (p = {}) => [
+      { name: 'pincode', label: 'Pincode (6 digits)', value: p.pincode, required: true, pattern: '[1-9][0-9]{5}', inputmode: 'numeric' },
+      { name: 'areaName', label: 'Area name (shown to customers)', value: p.areaName, required: true, help: 'e.g. Sahakar Nagar & Amruthahalli' },
+      { name: 'localities', label: 'Localities covered', type: 'textarea', value: (p.localities || []).join(', '), help: 'Separate with commas' },
+      { name: 'zone', label: 'Zone', value: p.zone, required: true, list: zones, help: 'Pick an existing zone or type a new one' },
+      { name: 'latitude', label: 'Latitude (map centre)', type: 'number', step: 'any', value: p.latitude ?? '', help: 'Right-click the spot in Google Maps to copy its coordinates' },
+      { name: 'longitude', label: 'Longitude (map centre)', type: 'number', step: 'any', value: p.longitude ?? '' },
+      { name: 'isActive', label: 'We deliver here now', type: 'checkbox', value: p.isActive ?? true },
     ]
-    view.innerHTML = `<div class="row"><h2>Delivery slots</h2><button id="add">Add slot</button></div>
-      <div class="table-wrap"><table><thead><tr><th>Day</th><th>Time</th><th>Status</th><th></th></tr></thead><tbody>
-      ${list.map((s) => `<tr><td>${s.day}</td><td>${s.startTime} – ${s.endTime}</td><td>${pill(s.isActive, 'Open', 'Closed')}</td>
-        <td><button class="small ghost" data-edit="${s.id}">Edit</button> <button class="small danger" data-del="${s.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No slots yet. Customers cannot check out until you add some.</td></tr>'}
+    const num = (v) => (v === '' || v == null ? null : Number(v))
+    const toBody = (v) => ({ ...v, latitude: num(v.latitude), longitude: num(v.longitude) })
+    const activeCount = (all ?? list).filter((p) => p.isActive).length
+    view.innerHTML = `<div class="row"><h2>Delivery areas / Pincodes</h2><span class="muted">${activeCount} active of ${(all ?? list).length}</span><button id="add">Add pincode</button></div>
+      <p class="muted" style="margin-top:-6px">Orders are only accepted for these pincodes when active. Changes show on the website's checker and coverage map straight away.</p>
+      <div class="row">
+        <input id="f-q" placeholder="Search pincode, area or locality" value="${esc(f.q)}" style="max-width:260px">
+        <select id="f-zone" style="max-width:240px"><option value="">All zones</option>${zones.map((z) => `<option ${z === f.zone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+        <select id="f-status" style="max-width:160px">${[['', 'Any status'], ['active', 'Active'], ['inactive', 'Paused']].map(([v, l]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button id="f-go" class="ghost">Filter</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Pincode</th><th>Area</th><th>Zone</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map((p) => `<tr><td><b>${esc(p.pincode)}</b>${p.latitude == null ? '<div class="muted">No map point</div>' : ''}</td>
+        <td>${esc(p.areaName)}<div class="muted">${esc(p.localities.join(', '))}</div></td>
+        <td class="muted">${esc(p.zone)}</td>
+        <td>${pill(p.isActive, 'Active', 'Paused')}</td>
+        <td style="white-space:nowrap"><button class="small ghost" data-toggle="${p.id}">${p.isActive ? 'Pause' : 'Resume'}</button>
+          <button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small danger" data-del="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No pincodes match.</td></tr>'}
       </tbody></table></div>`
-    $('#add').onclick = async () => { const v = await openForm('Add delivery slot', fields()); if (v) save(() => api('/admin/timeslots', { method: 'POST', body: v })) }
+    const apply = () => { Object.assign(f, { q: $('#f-q').value.trim(), zone: $('#f-zone').value, status: $('#f-status').value }); render() }
+    $('#f-go').onclick = apply
+    $('#f-zone').onchange = apply
+    $('#f-status').onchange = apply
+    $('#f-q').onkeydown = (e) => { if (e.key === 'Enter') apply() }
+    $('#add').onclick = async () => { const v = await openForm('Add pincode', fields()); if (v) save(() => api('/admin/pincodes', { method: 'POST', body: toBody(v) }), 'Pincode added') }
+    view.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => {
+      const p = list.find((x) => x.id === b.dataset.toggle)
+      save(() => api(`/admin/pincodes/${p.id}`, { method: 'PATCH', body: { isActive: !p.isActive } }), p.isActive ? `Paused ${p.pincode}` : `Resumed ${p.pincode}`)
+    }))
     view.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
-      const s = list.find((x) => x.id === b.dataset.edit)
-      const v = await openForm('Edit delivery slot', fields(s))
-      if (v) save(() => api(`/admin/timeslots/${s.id}`, { method: 'PATCH', body: v }))
+      const p = list.find((x) => x.id === b.dataset.edit)
+      const v = await openForm(`Edit ${p.pincode}`, fields(p))
+      if (v) save(() => api(`/admin/pincodes/${p.id}`, { method: 'PATCH', body: toBody(v) }))
     }))
     view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
-      if (confirm('Delete this slot? Past orders keep their time.')) save(() => api(`/admin/timeslots/${b.dataset.del}`, { method: 'DELETE' }), 'Deleted')
+      const p = list.find((x) => x.id === b.dataset.del)
+      if (confirm(`Delete ${p.pincode} (${p.areaName})? Customers there won't be able to order. To stop deliveries for a while, use Pause instead.`)) {
+        save(() => api(`/admin/pincodes/${p.id}`, { method: 'DELETE' }), 'Deleted')
+      }
     }))
   },
 
@@ -258,10 +321,10 @@ const views = {
     const statuses = ['PENDING', 'ACTIVE', 'PAUSED', 'CANCELLED', 'EXPIRED']
     const list = await api('/admin/subscriptions')
     view.innerHTML = `<div class="row"><h2>Subscriptions</h2></div>
-      <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Dates</th><th>Slot</th><th>Price</th><th>Status</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Dates</th><th>Delivery day</th><th>Price</th><th>Status</th></tr></thead><tbody>
       ${list.map((s) => `<tr><td>${esc(s.customer?.name)}<div class="muted">${esc(s.customer?.phone || '')} ${esc(s.customer?.email)}</div></td>
         <td>${esc(s.mealPlanName)}</td><td>${fmtDate(s.startDate)} – ${fmtDate(s.endDate)}${s.isAutoRenew ? '<div class="muted">Auto-renew</div>' : ''}</td>
-        <td class="muted">${esc(s.slot || '')}</td><td>${rupees(s.price)}</td>
+        <td class="muted">${esc(dayName(s.deliveryDay) || s.slot || '')}${s.status === 'PAUSED' && s.pausedFrom ? `<div>Paused from ${fmtDate(s.pausedFrom)}${s.pausedUntil ? ` until ${fmtDate(s.pausedUntil)}` : ''}</div>` : ''}${(s.skippedDates || []).length ? `<div>Skipped: ${s.skippedDates.map(fmtDate).join(', ')}</div>` : ''}</td><td>${rupees(s.price)}</td>
         <td><select data-sub="${s.id}">${statuses.map((x) => `<option ${x === s.status ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No subscriptions yet.</td></tr>'}
       </tbody></table></div>`
     view.querySelectorAll('select[data-sub]').forEach((sel) =>

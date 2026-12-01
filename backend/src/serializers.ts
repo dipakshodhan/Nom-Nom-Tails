@@ -17,8 +17,26 @@ export function product(r: any) {
     imageUrl: imageUrl(r.image_url),
     isActive: r.is_active,
     sortOrder: r.sort_order,
+    ingredients: r.ingredients ?? [],
+    allergens: r.allergens ?? [],
+    nutrition: r.nutrition ?? null,
+    benefits: r.benefits ?? '',
+    isCommunityMeal: r.is_community_meal ?? false,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+  }
+}
+
+export function pet(r: any) {
+  return {
+    id: r.id,
+    name: r.name,
+    ageMonths: r.age_months,
+    weightKg: Number(r.weight_kg),
+    activity: r.activity,
+    isNeutered: r.is_neutered,
+    allergies: r.allergies ?? [],
+    createdAt: r.created_at,
   }
 }
 
@@ -26,7 +44,7 @@ export async function mealPlans(where: string, params: unknown[] = [], db?: Quer
   const plans = await query(`SELECT * FROM meal_plans ${where} ORDER BY sort_order, created_at`, params, db)
   if (plans.length === 0) return []
   const items = await query(
-    `SELECT i.id, i.meal_plan_id, i.product_id, p.name, p.description, p.price, p.image_url, p.is_active
+    `SELECT i.id, i.meal_plan_id, i.product_id, p.name, p.description, p.price, p.image_url, p.is_active, p.allergens
        FROM meal_plan_items i JOIN products p ON p.id = i.product_id
       WHERE i.meal_plan_id = ANY($1) ORDER BY i.sort_order, p.name`,
     [plans.map((p) => p.id)],
@@ -52,6 +70,7 @@ export async function mealPlans(where: string, params: unknown[] = [], db?: Quer
         price: i.price,
         imageUrl: imageUrl(i.image_url),
         isActive: i.is_active,
+        allergens: i.allergens ?? [],
       })),
   }))
 }
@@ -130,6 +149,7 @@ export function subscription(r: any) {
     id: r.id,
     mealPlanId: r.meal_plan_id,
     mealPlanName: r.meal_plan_name ?? undefined,
+    deliveryDay: r.delivery_day,
     timeSlotId: r.time_slot_id,
     slot: r.slot_label,
     startDate: r.start_date,
@@ -137,6 +157,9 @@ export function subscription(r: any) {
     isAutoRenew: r.is_auto_renew,
     price: r.price,
     status: r.status,
+    pausedFrom: r.paused_from ?? null,
+    pausedUntil: r.paused_until ?? null,
+    skippedDates: r.skipped_dates ?? [],
     createdAt: r.created_at,
     ...(r.user_name ? { customer: { id: r.user_id, name: r.user_name, email: r.user_email, phone: r.user_phone } } : {}),
   }
