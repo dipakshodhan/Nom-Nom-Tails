@@ -4,15 +4,16 @@ import path from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
-import { hashPassword, requireAdmin, requireUser } from '../auth.js'
+import { canOpen, hashPassword, requireUser } from '../auth.js'
 import { config } from '../config.js'
 import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
-import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
+import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
@@ -20,7 +21,11 @@ import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 
 export const adminRouter = Router()
-adminRouter.use(requireUser, requireAdmin)
+// Owners open everything; staff logins only the sections the owner gave them (see adminStaff.ts).
+adminRouter.use(requireUser, adminGate)
+
+// Who is signed in, and staff logins (owner only)
+adminRouter.use(adminStaffRouter)
 
 // Delivery areas / serviceable pincodes
 adminRouter.use('/pincodes', adminPincodesRouter)
@@ -291,6 +296,13 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     // Lock the order so a kindness contribution added at the same moment can't change its total under us.
     const current = await one('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [req.params.id], db)
     if (!current) throw notFound('Order not found')
+    // Delivery-only staff: mark on the way / delivered and record money collected, nothing else.
+    if (!canOpen(req.user!, 'orders')) {
+      if (body.adminNote !== undefined) throw forbidden('Only the Orders section can change notes.')
+      if (body.status && !['IN_DELIVERY', 'DELIVERED'].includes(body.status)) throw forbidden('From the delivery run you can only mark On the way or Delivered.')
+      if (current.status === 'CANCELLED') throw forbidden('This order was cancelled.')
+    }
+    checkStaffPayment(req, current.paid_amount, body.paidAmount)
     let total = current.total_amount
     let creditUsed = current.credit_used
     // Cancelling gives back any credit the customer spent on the order; it then owes the full amount if reopened.
@@ -356,6 +368,11 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
   const row = await tx(async (db) => {
     const current = await one('SELECT * FROM subscriptions WHERE id = $1 FOR UPDATE', [req.params.id], db)
     if (!current) throw notFound('Subscription not found')
+    // Staff reach this only from the delivery run, to record money collected.
+    if (req.user!.role !== 'ADMIN' && (body.status !== undefined || body.endDate !== undefined || body.isAutoRenew !== undefined)) {
+      throw forbidden('Only the owner can change a subscription.')
+    }
+    checkStaffPayment(req, current.paid_amount, body.paidAmount)
     const paid = body.paidAmount ?? current.paid_amount
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
     const updated = await one(

@@ -1,0 +1,162 @@
+import type { NextFunction, Request, Response } from 'express'
+import { Router } from 'express'
+import { z } from 'zod'
+import { hashPassword, STAFF_AREAS, type StaffArea } from '../auth.js'
+import { one, query } from '../db.js'
+import { conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
+
+/**
+ * Staff logins. The owner (role ADMIN) opens everything. A STAFF login opens only the sections the
+ * owner ticked (orders, kitchen, delivery), and the server checks every admin API call against the
+ * list below: anything not listed is owner-only, so a new admin endpoint is closed to staff by default.
+ */
+const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
+  // Who am I and what can I open (every staff login).
+  { method: 'GET', path: /^\/me\/?$/, areas: [] },
+  { method: 'GET', path: /^\/orders\/?$/, areas: ['orders'] },
+  // Delivery staff may only mark on the way / delivered and record money collected (checked in the handler).
+  { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery'] },
+  { method: 'PATCH', path: /^\/subscriptions\/[^/]+\/?$/, areas: ['delivery'] },
+  { method: 'GET', path: /^\/kitchen\/?$/, areas: ['kitchen'] },
+  { method: 'GET', path: /^\/deliveries\/?$/, areas: ['delivery'] },
+  { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery'] },
+]
+
+const NO_ACCESS = "Your login doesn't include this section. Ask the owner if you need it."
+
+/** Runs after requireUser on every /api/admin call. */
+export function adminGate(req: Request, _res: Response, next: NextFunction) {
+  const u = req.user!
+  if (u.role === 'ADMIN') return next()
+  if (u.role !== 'STAFF') throw forbidden('This account is not an admin.')
+  const method = req.method === 'HEAD' ? 'GET' : req.method
+  const route = STAFF_ROUTES.find((r) => r.method === method && r.path.test(req.path))
+  if (!route) throw forbidden(NO_ACCESS)
+  if (route.areas.length && !route.areas.some((a) => u.staff_access.includes(a))) throw forbidden(NO_ACCESS)
+  next()
+}
+
+/** Staff can record money coming in, but only the owner can lower an amount already recorded. */
+export function checkStaffPayment(req: Request, before: number, after: number | undefined) {
+  if (req.user!.role === 'STAFF' && after !== undefined && after < before) {
+    throw forbidden('Only the owner can lower a payment that was already recorded.')
+  }
+}
+
+export const adminStaffRouter = Router()
+
+/** The signed-in admin app user: name and which sections to show. */
+adminStaffRouter.get('/me', (req, res) => {
+  const u = req.user!
+  ok(res, {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    access: u.role === 'ADMIN' ? [...STAFF_AREAS, 'owner'] : u.staff_access,
+  })
+})
+
+// ---- Staff management (owner only: not in STAFF_ROUTES) ----
+
+const access = z
+  .array(z.enum(STAFF_AREAS))
+  .min(1, 'Tick at least one section')
+  .transform((a) => [...new Set(a)])
+const password = z.string().min(8, 'Password must be at least 8 characters').max(200)
+const phone = z.string().trim().max(20).nullable().optional()
+
+const staffJson = (u: any) => ({
+  id: u.id,
+  name: u.name,
+  email: u.email,
+  phone: u.phone,
+  role: u.role,
+  access: u.role === 'ADMIN' ? [...STAFF_AREAS] : u.staff_access,
+  isActive: u.is_active,
+  createdAt: u.created_at,
+})
+
+const STAFF_SELECT = 'SELECT u.* FROM users u'
+
+adminStaffRouter.get('/staff', async (_req, res) => {
+  const rows = await query(`${STAFF_SELECT} WHERE u.role IN ('ADMIN', 'STAFF') ORDER BY u.role, u.is_active DESC, lower(u.name)`)
+  ok(res, {
+    owners: rows.filter((u) => u.role === 'ADMIN').map(staffJson),
+    staff: rows.filter((u) => u.role === 'STAFF').map(staffJson),
+  })
+})
+
+adminStaffRouter.post('/staff', async (req, res) => {
+  const body = parse(
+    z.object({
+      name: z.string().trim().min(1, 'Enter their name').max(100),
+      email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+      phone,
+      password,
+      access,
+    }),
+    req.body,
+  )
+  const taken = await one('SELECT id, role FROM users WHERE lower(email) = $1', [body.email])
+  if (taken) {
+    throw conflict(
+      taken.role === 'CUSTOMER'
+        ? 'A customer account already uses this email. Use a different email for the staff login.'
+        : 'A login with this email already exists.',
+      [{ path: 'email', message: 'Email already in use' }],
+    )
+  }
+  const row = await one(
+    `INSERT INTO users (name, email, phone, password_hash, role, staff_access) VALUES ($1, $2, $3, $4, 'STAFF', $5) RETURNING *`,
+    [body.name, body.email, body.phone || null, await hashPassword(body.password), body.access],
+  )
+  ok(res, staffJson(row), 201)
+})
+
+adminStaffRouter.patch('/staff/:id', async (req, res) => {
+  const body = parse(
+    z.object({
+      name: z.string().trim().min(1).max(100).optional(),
+      phone,
+      access: access.optional(),
+      isActive: z.boolean().optional(),
+      password: password.optional(),
+    }),
+    req.body,
+  )
+  const current = await one(`SELECT * FROM users WHERE id = $1`, [req.params.id])
+  if (!current || current.role !== 'STAFF') throw notFound('Staff login not found')
+  const signOut = body.password !== undefined || body.isActive === false
+  await query(
+    `UPDATE users SET name = $2, phone = $3, staff_access = $4, is_active = $5,
+            password_hash = COALESCE($6, password_hash),
+            session_version = session_version + CASE WHEN $7 THEN 1 ELSE 0 END, updated_at = now()
+      WHERE id = $1`,
+    [
+      current.id,
+      body.name ?? current.name,
+      body.phone === undefined ? current.phone : body.phone || null,
+      body.access ?? current.staff_access,
+      body.isActive ?? current.is_active,
+      body.password ? await hashPassword(body.password) : null,
+      signOut,
+    ],
+  )
+  ok(res, staffJson(await one(`${STAFF_SELECT} WHERE u.id = $1`, [current.id])))
+})
+
+/** Removes a staff login. Payments they recorded keep their amounts (recorded_by becomes empty). */
+adminStaffRouter.delete('/staff/:id', async (req, res) => {
+  const current = await one(`SELECT id, role FROM users WHERE id = $1`, [req.params.id])
+  if (!current || current.role !== 'STAFF') throw notFound('Staff login not found')
+  try {
+    await query('DELETE FROM users WHERE id = $1', [current.id])
+  } catch (err: any) {
+    // They also ordered as a customer with this login: switch it off instead.
+    if (err?.code !== '23503') throw err
+    await query('UPDATE users SET is_active = FALSE, session_version = session_version + 1, updated_at = now() WHERE id = $1', [current.id])
+    return ok(res, { removed: false, switchedOff: true })
+  }
+  noContent(res)
+})

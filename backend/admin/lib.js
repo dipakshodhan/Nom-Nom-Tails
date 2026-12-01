@@ -13,6 +13,15 @@ export function setToken(t) {
   try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY) } catch {}
 }
 
+/** Who is signed in: the owner (ADMIN) sees everything, staff only their sections. */
+let me = { role: 'ADMIN', access: [] }
+export const setMe = (m) => { me = m }
+export const getMe = () => me
+export const isOwner = () => me.role === 'ADMIN'
+export const canOpen = (area) => isOwner() || (me.access || []).includes(area)
+/** A customer's name, linked to their customer page for the owner only (staff can't open it). */
+export const customerName = (c) => (isOwner() ? `<a href="#/customer/${esc(c.id)}">${esc(c.name)}</a>` : esc(c.name))
+
 let onSignedOut = () => {}
 export const whenSignedOut = (fn) => { onSignedOut = fn }
 
@@ -255,6 +264,7 @@ export function rankBars(rows, format = rupees) {
 // ---- Icons (Feather-style line icons) ----
 
 const ICONS = {
+  staff: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-1.8 2-2.8 3.5-2.8s2.9 1 3.5 2.8"/><line x1="15" y1="10" x2="19" y2="10"/><line x1="15" y1="14" x2="18" y2="14"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   orders: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="13" y2="15"/>',
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.5 1-2 1-3.5M12 7.5c0-1.5 1-2 1-3.5M16 7.5c0-1.5 1-2 1-3.5"/>',

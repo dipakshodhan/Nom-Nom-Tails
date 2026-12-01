@@ -1,6 +1,6 @@
 // Delivery run: the day's stops grouped by zone, with call, map and one-tap status buttons.
 import {
-  addressText, api, bindDatePicker, contactButtons, datePicker, empty, esc, icon, mapsLink, pageHead, plural, refresh, rupees, save, statusPill, todayIST, view,
+  addressText, api, customerName, bindDatePicker, contactButtons, datePicker, empty, esc, icon, mapsLink, pageHead, plural, refresh, rupees, save, statusPill, todayIST, view,
 } from '../lib.js'
 import { recordPayment } from './orders.js'
 
@@ -31,7 +31,7 @@ function stopCard(s) {
         : `<button class="small primary" data-mark="${s.kind}:${s.id}:IN_DELIVERY">${icon('truck')} On the way</button>
            <button class="small ok" data-mark="${s.kind}:${s.id}:DELIVERED">${icon('check')} Delivered</button>`
   return `<div class="item ${done ? 'done' : ''}">
-    <div class="item-top"><div><h3><a href="#/customer/${s.customer.id}">${esc(s.customer.name)}</a></h3>
+    <div class="item-top"><div><h3>${customerName(s.customer)}</h3>
       <span class="item-sub">${esc(s.pincode)}${s.area ? ` · ${esc(s.area)}` : ''}${s.kind === 'subscription' ? ' · <b>Meal plan</b>' : ''}</span></div>
       <div style="text-align:right">${statusPill(s.status)}${s.amountDue ? `<div class="amount" style="margin-top:4px">${rupees(s.amountDue)}</div><span class="muted">to collect</span>` : '<div class="muted" style="margin-top:4px">Paid</div>'}</div></div>
     <ul class="item-lines">${s.items.map((i) => `<li><span>${i.quantity} × ${esc(i.name)}</span></li>`).join('')}</ul>

@@ -1,6 +1,6 @@
 // Nom Nom Tails admin app. Plain JavaScript modules talking to this same API under /api/admin.
 // Pages live in views/*.js; lib.js has the shared helpers.
-import { $, $$, esc, getToken, icon, setRerender, setToken, toast, whenSignedOut } from './lib.js'
+import { $, $$, api, canOpen, esc, getToken, icon, isOwner, setMe, setRerender, setToken, toast, whenSignedOut } from './lib.js'
 import { today } from './views/today.js'
 import { orders } from './views/orders.js'
 import { kitchen } from './views/kitchen.js'
@@ -11,13 +11,14 @@ import { customers, customer } from './views/customers.js'
 import { sales } from './views/sales.js'
 import { coupons } from './views/coupons.js'
 import { products, plans, pincodes, campaigns, announce, exportCsv } from './views/setup.js'
+import { staff } from './views/staff.js'
 
-/** Every page. tab: shown in the phone's bottom bar. */
+/** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only). */
 const PAGES = [
   { id: 'today', label: 'Today', icon: 'home', group: 'Daily', tab: true, render: today },
-  { id: 'orders', label: 'Orders', icon: 'orders', group: 'Daily', tab: true, render: orders },
-  { id: 'kitchen', label: 'Kitchen', icon: 'bowl', group: 'Daily', tab: true, render: kitchen },
-  { id: 'deliveries', label: 'Deliveries', icon: 'truck', group: 'Daily', tab: true, render: deliveries },
+  { id: 'orders', label: 'Orders', icon: 'orders', group: 'Daily', tab: true, area: 'orders', render: orders },
+  { id: 'kitchen', label: 'Kitchen', icon: 'bowl', group: 'Daily', tab: true, area: 'kitchen', render: kitchen },
+  { id: 'deliveries', label: 'Deliveries', icon: 'truck', group: 'Daily', tab: true, area: 'delivery', render: deliveries },
   { id: 'payments', label: 'Payments', icon: 'card', group: 'Daily', render: payments },
   { id: 'subscriptions', label: 'Subscriptions', icon: 'calendar', group: 'Customers', render: subscriptions },
   { id: 'customers', label: 'Customers', icon: 'users', group: 'Customers', render: customers },
@@ -29,37 +30,45 @@ const PAGES = [
   { id: 'plans', label: 'Meal plans', icon: 'layers', group: 'Menu & setup', render: plans },
   { id: 'areas', label: 'Delivery areas', short: 'Areas', icon: 'pin', group: 'Menu & setup', render: pincodes },
   { id: 'export', label: 'Export CSV', short: 'Export', icon: 'download', group: 'Menu & setup', render: exportCsv },
+  { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', render: staff },
 ]
+/** The pages this login can open: everything for the owner, only their sections for staff. */
+const visible = () => PAGES.filter((p) => canOpen(p.area || 'owner'))
 // Hidden routes reached from other pages.
-const HIDDEN = { customer: { parent: 'customers', render: customer } }
+const HIDDEN = { customer: { parent: 'customers', render: customer, ownerOnly: true } }
 // Names used by the old admin page, so a saved tab still opens the right place.
 const OLD = { dashboard: 'today', users: 'customers', subs: 'subscriptions', pincodes: 'areas', notify: 'announce' }
 
 // ---- Navigation ----
 
+let moreBound = false
 function buildNav() {
-  const groups = [...new Set(PAGES.map((p) => p.group))]
+  const pages = visible()
+  const groups = [...new Set(pages.map((p) => p.group))]
   $('#side-nav').innerHTML = groups
-    .map((g) => `<p class="nav-group">${esc(g)}</p>` + PAGES.filter((p) => p.group === g).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.label)}</span></a>`).join(''))
+    .map((g) => `<p class="nav-group">${esc(g)}</p>` + pages.filter((p) => p.group === g).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.label)}</span></a>`).join(''))
     .join('')
   $('#tabbar').innerHTML =
-    PAGES.filter((p) => p.tab).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('') +
+    pages.filter((p) => p.tab).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('') +
     `<button id="more-btn" type="button" aria-haspopup="dialog">${icon('more')}<span>More</span></button>`
   $('#more-grid').innerHTML =
     groups
       .map((g) => {
-        const items = PAGES.filter((p) => p.group === g && !p.tab)
+        const items = pages.filter((p) => p.group === g && !p.tab)
         return items.length
           ? `<p class="nav-group">${esc(g)}</p><div class="more-items">${items.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('')}</div>`
           : ''
       })
       .join('') +
-    `<div class="more-foot"><button id="install-more" class="install-btn" hidden>${icon('install')} Install app</button>
+    `<div class="more-foot"><p class="who" id="who-more"></p><button id="install-more" class="install-btn" hidden>${icon('install')} Install app</button>
       <button id="logout-more" class="ghost">${icon('logout')} Sign out</button></div>`
   $('#more-btn').onclick = () => $('#more').showModal()
-  $('#more').addEventListener('click', (e) => {
-    if (e.target.id === 'more' || e.target.closest('a')) $('#more').close()
-  })
+  if (!moreBound) {
+    moreBound = true
+    $('#more').addEventListener('click', (e) => {
+      if (e.target.id === 'more' || e.target.closest('a')) $('#more').close()
+    })
+  }
   $('#logout-more').onclick = signOut
   $$('.install-btn').forEach((b) => (b.onclick = install))
 }
@@ -67,8 +76,9 @@ function buildNav() {
 function route() {
   const [name = 'today', ...rest] = location.hash.replace(/^#\/?/, '').split('/')
   const id = OLD[name] || name
-  if (HIDDEN[id]) return { id: HIDDEN[id].parent, render: HIDDEN[id].render, args: rest.map(decodeURIComponent) }
-  const page = PAGES.find((p) => p.id === id) || PAGES[0]
+  if (HIDDEN[id] && (!HIDDEN[id].ownerOnly || isOwner())) return { id: HIDDEN[id].parent, render: HIDDEN[id].render, args: rest.map(decodeURIComponent) }
+  const pages = visible()
+  const page = pages.find((p) => p.id === id) || pages[0]
   return { id: page.id, render: page.render, args: rest.map(decodeURIComponent) }
 }
 
@@ -76,7 +86,7 @@ let renderId = 0
 async function render() {
   const { id, render: fn, args } = route()
   $$('[data-page]').forEach((a) => a.classList.toggle('active', a.dataset.page === id))
-  $('#more-btn')?.classList.toggle('active', !PAGES.find((p) => p.id === id)?.tab)
+  $('#more-btn')?.classList.toggle('active', !visible().find((p) => p.id === id)?.tab)
   const mine = ++renderId
   const view = $('#view')
   if (!view.dataset.page || view.dataset.page !== location.hash) view.innerHTML = '<div class="loading" aria-label="Loading"><span></span><span></span><span></span></div>'
@@ -118,22 +128,36 @@ $('#login-form').addEventListener('submit', async (e) => {
     })
     const json = await res.json()
     if (!res.ok) throw new Error(json.error?.message || 'Sign in failed')
-    if (json.data.user.role !== 'ADMIN') throw new Error('This account is not an admin.')
+    if (!['ADMIN', 'STAFF'].includes(json.data.user.role)) throw new Error('This account is not an admin or staff login.')
     setToken(json.data.token)
-    start()
+    await start()
   } catch (err) {
     $('#login-error').textContent = err.message
   }
 })
 $('#logout').addEventListener('click', signOut)
 
-function start() {
+async function start() {
+  // Which sections to show. A customer token, or a login switched off, lands back on sign in.
+  let me
+  try {
+    me = await api('/admin/me')
+  } catch (err) {
+    signOut()
+    $('#login-error').textContent = err.message
+    return
+  }
+  setMe(me)
+  buildNav()
+  const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? 'Owner' : 'Staff'}</small>`
+  $('#who').innerHTML = who
+  $('#who-more').innerHTML = who
   $('#login').hidden = true
   $('#app').hidden = false
   if (!location.hash) {
     let saved = ''
     try { saved = localStorage.getItem('nnt_admin_tab') || '' } catch {}
-    history.replaceState(null, '', `#/${OLD[saved] || saved || 'today'}`)
+    history.replaceState(null, '', `#/${OLD[saved] || saved || visible()[0].id}`)
   }
   render()
 }
@@ -178,6 +202,5 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}))
 }
 
-buildNav()
 if (getToken()) start()
 else signOut()
