@@ -1,6 +1,6 @@
 import { API_BASE } from '../lib/api'
 import type { Address, AppNotification, CartItem, Order, Subscription, User } from '../types'
-import { campaigns, mealPlans, products, timeSlots } from './data'
+import { campaigns, mealPlans, products, serviceableAreas, timeSlots } from './data'
 
 /**
  * Demo mode: answers every request to the API from sample data kept in localStorage,
@@ -56,7 +56,7 @@ function cartView(lines: DemoDb['carts'][string]): CartItem[] {
   })
 }
 
-async function handle(method: string, path: string, headers: Headers, body: any): Promise<Response> {
+async function handle(method: string, path: string, headers: Headers, body: any, query = new URLSearchParams()): Promise<Response> {
   const db = load()
   const token = headers.get('Authorization')?.replace('Bearer ', '') ?? ''
   const userId = db.tokens[token]
@@ -65,6 +65,13 @@ async function handle(method: string, path: string, headers: Headers, body: any)
   // Public endpoints
   if (method === 'GET' && path === '/api/products') return ok(products)
   if (method === 'GET' && path === '/api/meal-plans') return ok(mealPlans)
+  if (method === 'GET' && path === '/api/serviceable-areas') return ok(serviceableAreas)
+  if (method === 'GET' && path === '/api/check-pincode') {
+    const pincode = (query.get('pincode') ?? '').trim()
+    if (!/^[1-9]\d{5}$/.test(pincode)) return fail('Enter a valid 6-digit pincode.')
+    const a = serviceableAreas.find((x) => x.pincode === pincode)
+    return ok(a ? { pincode, serviceable: true, area_name: a.areaName, localities: a.localities, zone: a.zone } : { pincode, serviceable: false })
+  }
 
   if (method === 'POST' && path === '/api/auth/register') {
     if (!body?.email || !body?.password || body.password.length < 8) return fail('Please enter a valid email and password.')
@@ -190,6 +197,13 @@ async function handle(method: string, path: string, headers: Headers, body: any)
   const orders = (db.orders[uid] ??= [])
   if (path === '/api/customer/orders' && method === 'GET') return ok([...orders].reverse())
   if (path === '/api/customer/orders' && method === 'POST') {
+    const addr = (db.addresses[uid] ?? []).find((a) => a.id === body.addressId)
+    if (!addr || !serviceableAreas.some((a) => a.pincode === addr.pin)) {
+      return new Response(
+        JSON.stringify({ error: { message: "Sorry, we don't deliver to this pincode yet.", code: 'OUT_OF_DELIVERY_ZONE' } }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
     const items = body.items.flatMap((i: { dishId?: string; productId?: string; quantity: number }) => {
       const p = findItem(i)
       return p ? [{ dish: { ...p, imageUrl: p.imageUrl ?? '' }, quantity: i.quantity }] : []
@@ -233,11 +247,11 @@ export function installDemoApi() {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (!url.startsWith(API_BASE)) return realFetch(input, init)
-    const { pathname } = new URL(url)
+    const { pathname, searchParams } = new URL(url)
     const method = (init?.method ?? 'GET').toUpperCase()
     const headers = new Headers(init?.headers)
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
     await new Promise((r) => setTimeout(r, 150)) // feel like a network call
-    return handle(method, pathname, headers, body)
+    return handle(method, pathname, headers, body, searchParams)
   }
 }

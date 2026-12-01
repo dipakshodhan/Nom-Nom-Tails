@@ -140,3 +140,22 @@ export interface SavedLocation {
   lng: number
   address: string
 }
+
+/** An active delivery pincode, as returned by GET /api/serviceable-areas. */
+export interface ServiceableArea {
+  pincode: string
+  areaName: string
+  localities: string[]
+  zone: string
+  latitude: number | null
+  longitude: number | null
+}
+
+/** GET /api/check-pincode result. */
+export interface PincodeCheck {
+  pincode: string
+  serviceable: boolean
+  area_name?: string
+  localities?: string[]
+  zone?: string
+}

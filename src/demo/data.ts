@@ -1,4 +1,4 @@
-import type { Campaign, MealPlan, Product, TimeSlot } from '../types'
+import type { Campaign, MealPlan, Product, ServiceableArea, TimeSlot } from '../types'
 
 // Sample data for demo mode. Products and meal plans were copied from the live API
 // (api.nomnomtails.com) on 28 Nov 2026; long dish descriptions are shortened.
@@ -113,4 +113,34 @@ export const campaigns: Campaign[] = [
     costAmount: 25000,
     summary: { totalRaised: 162500, successfulContributionCount: 65 },
   },
+]
+
+/** Demo copy of the starting delivery coverage. The real app always reads coverage from the API. */
+export const serviceableAreas: ServiceableArea[] = [
+  {"pincode": "562110", "areaName": "Devanahalli", "localities": ["Devanahalli Town and surrounding areas"], "zone": "North & Airport Corridor", "latitude": 13.2473, "longitude": 77.712},
+  {"pincode": "560300", "areaName": "Kempegowda International Airport", "localities": ["Kempegowda International Airport (KIAL)", "Airport Road belt"], "zone": "North & Airport Corridor", "latitude": 13.1986, "longitude": 77.7066},
+  {"pincode": "562149", "areaName": "Bagaluru & Aerospace Park", "localities": ["Bagaluru", "Sathanur", "Chagalahatti", "Gummanahalli", "Marenahalli", "Dasanayakanahalli", "Bandikodigehalli", "Aerospace Park belt", "Mahadevakodigehalli", "Mylanahalli", "Huvinayakanahalli", "Kannur", "Mittaganahalli", "Kadusonnappanahalli", "Bellahalli Bande", "Byrathibande"], "zone": "North & Airport Corridor", "latitude": 13.136, "longitude": 77.67},
+  {"pincode": "562157", "areaName": "Chikkajala & Bettahalasur", "localities": ["Chikkajala", "Bettahalasur", "Doddajala", "Hunasamaranahalli", "Tarahunise", "Vidyanagara", "Kadiganahalli", "Meenakunte Hosuru", "Sonnappanahalli", "Maranayakanahalli", "Uttanahalli", "Tarabanahalli", "Kodagalahatti"], "zone": "North & Airport Corridor", "latitude": 13.165, "longitude": 77.625},
+  {"pincode": "560063", "areaName": "Air Force Station Yelahanka", "localities": ["Air Force Station Yelahanka", "BSF Campus Yelahanka"], "zone": "North & Airport Corridor", "latitude": 13.135, "longitude": 77.607},
+  {"pincode": "560064", "areaName": "Yelahanka & Jakkur", "localities": ["Yelahanka", "Yelahanka New Town", "Singanayakanahalli", "Nitte Meenakshi Institute of Technology (NMIT)", "Govindapura", "Rajanakunte", "Avalahalli (Yelahanka)", "CRPF Campus", "Addiganahalli", "Jakkur", "Kogilu", "Agrahara Layout", "Attur Layout", "Bellahalli"], "zone": "North & Airport Corridor", "latitude": 13.1007, "longitude": 77.5963},
+  {"pincode": "560065", "areaName": "Yelahanka (GKVK)", "localities": ["Yelahanka (GKVK & Ambedkar Colony belt)"], "zone": "North & Airport Corridor", "latitude": 13.078, "longitude": 77.577},
+  {"pincode": "560092", "areaName": "Sahakar Nagar & Amruthahalli", "localities": ["Sahakar Nagar", "Amruthahalli", "Kodigehalli", "Byatarayanapura", "Telecom Layout"], "zone": "Core North & Northwest", "latitude": 13.062, "longitude": 77.588},
+  {"pincode": "560097", "areaName": "Vidyaranyapura", "localities": ["Vidyaranyapura", "Tindlu", "Doddabommasandra", "MS Palya"], "zone": "Core North & Northwest", "latitude": 13.077, "longitude": 77.556},
+  {"pincode": "560024", "areaName": "Hebbal", "localities": ["Hebbal", "Hebbal Kempapura", "Anand Nagar", "Dasarahalli (Hebbal)"], "zone": "Core North & Northwest", "latitude": 13.0358, "longitude": 77.597},
+  {"pincode": "560014", "areaName": "Jalahalli East", "localities": ["Jalahalli East"], "zone": "Core North & Northwest", "latitude": 13.048, "longitude": 77.545},
+  {"pincode": "560013", "areaName": "Jalahalli Village", "localities": ["Jalahalli Village"], "zone": "Core North & Northwest", "latitude": 13.04, "longitude": 77.53},
+  {"pincode": "560090", "areaName": "Abbigere", "localities": ["Abbigere"], "zone": "Core North & Northwest", "latitude": 13.07, "longitude": 77.528},
+  {"pincode": "560094", "areaName": "Sanjaynagar & RMV 2nd Stage", "localities": ["Sanjaynagar", "RMV 2nd Stage", "Dollars Colony", "Ashwath Nagar", "Bhoopasandra", "Geddalahalli", "Lottegollahalli", "Nagashettyhalli"], "zone": "Southwest & Central-North", "latitude": 13.035, "longitude": 77.575},
+  {"pincode": "560054", "areaName": "Mathikere & BEL Road", "localities": ["Mathikere", "MSRIT", "BEL Road", "Gokula Extension"], "zone": "Southwest & Central-North", "latitude": 13.033, "longitude": 77.563},
+  {"pincode": "560022", "areaName": "Yeshwanthpur", "localities": ["Yeshwanthpur"], "zone": "Southwest & Central-North", "latitude": 13.023, "longitude": 77.551},
+  {"pincode": "560003", "areaName": "Malleswaram", "localities": ["Malleswaram"], "zone": "Southwest & Central-North", "latitude": 13.003, "longitude": 77.571},
+  {"pincode": "560055", "areaName": "Malleswaram West", "localities": ["Malleswaram West"], "zone": "Southwest & Central-North", "latitude": 13.006, "longitude": 77.56},
+  {"pincode": "560080", "areaName": "Sadashivanagar", "localities": ["Sadashivanagar", "RMV Extension (1st Stage)"], "zone": "Southwest & Central-North", "latitude": 13.007, "longitude": 77.58},
+  {"pincode": "560012", "areaName": "IISc Campus", "localities": ["Indian Institute of Science (IISc) Campus"], "zone": "Southwest & Central-North", "latitude": 13.0219, "longitude": 77.5671},
+  {"pincode": "560032", "areaName": "RT Nagar & Ganganagar", "localities": ["RT Nagar", "Ganganagar", "Sultanpalya", "Manorayanapalya", "Cholanayakanahalli", "Kaval Byrasandra", "Matadahalli"], "zone": "Southwest & Central-North", "latitude": 13.022, "longitude": 77.595},
+  {"pincode": "560077", "areaName": "Thanisandra & Kothanur", "localities": ["Thanisandra", "Kothanur", "Narayanapura", "Hegde Nagar", "Sampigehalli", "Chokkanahalli", "Rachenahalli"], "zone": "Northeast & East", "latitude": 13.056, "longitude": 77.633},
+  {"pincode": "560045", "areaName": "Nagavara & Manyata Tech Park", "localities": ["Nagavara", "Manyata Tech Park", "Arabic College", "Venkateshapura", "Govindapura", "HBR Layout (5th Block)", "KG Halli"], "zone": "Northeast & East", "latitude": 13.041, "longitude": 77.62},
+  {"pincode": "560043", "areaName": "Banaswadi & Kalyan Nagar", "localities": ["Banaswadi", "Kalyan Nagar", "HRBR Layout", "Kammanahalli", "HBR Layout (1st–4th Blocks)", "Hennur", "Horamavu", "Horamavu Agara", "Kalkere", "Kasturi Nagar"], "zone": "Northeast & East", "latitude": 13.014, "longitude": 77.648},
+  {"pincode": "560084", "areaName": "Lingarajapuram & St. Thomas Town", "localities": ["Lingarajapuram", "St. Thomas Town", "Kadugondanahalli (parts)", "HBR Layout (parts)"], "zone": "Northeast & East", "latitude": 13.015, "longitude": 77.626},
+  {"pincode": "560016", "areaName": "Ramamurthy Nagar", "localities": ["Ramamurthy Nagar", "Vijinapura"], "zone": "Northeast & East", "latitude": 13.013, "longitude": 77.677},
 ]

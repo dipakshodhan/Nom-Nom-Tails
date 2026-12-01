@@ -5,7 +5,9 @@ import type {
   Campaign,
   MealPlan,
   Order,
+  PincodeCheck,
   Product,
+  ServiceableArea,
   Subscription,
   TimeSlot,
   User,
@@ -15,10 +17,15 @@ export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'https://api.nom
 
 export class ApiError extends Error {
   fields?: { path: string; message: string }[]
-  constructor(message: string, fields?: { path: string; message: string }[]) {
+  /** Machine-readable reason from the server, e.g. OUT_OF_DELIVERY_ZONE. */
+  code?: string
+  status?: number
+  constructor(message: string, fields?: { path: string; message: string }[], code?: string, status?: number) {
     super(message)
     this.name = 'ApiError'
     this.fields = fields
+    this.code = code
+    this.status = status
   }
 }
 
@@ -29,11 +36,11 @@ async function handle<T>(res: Response): Promise<T> {
   try {
     body = JSON.parse(text)
   } catch {
-    throw new ApiError(`Server error (${res.status})`)
+    throw new ApiError(`Server error (${res.status})`, undefined, undefined, res.status)
   }
   if (!res.ok) {
     const err = body.error
-    throw new ApiError(err?.message ?? 'Something went wrong', err?.fields)
+    throw new ApiError(err?.message ?? 'Something went wrong', err?.fields, err?.code, res.status)
   }
   return body.data as T
 }
@@ -216,6 +223,19 @@ export class OrdersApi {
   }
   async listMine(token: string) {
     return handle<Order[]>(await fetch(`${this.baseUrl}/api/customer/orders`, { headers: authHeaders(token) }))
+  }
+}
+
+/** Public delivery coverage: the pincode checker and the coverage map read from here. */
+export class ServiceabilityApi {
+  constructor(private baseUrl = API_BASE) {}
+  async areas() {
+    return handle<ServiceableArea[]>(await fetch(`${this.baseUrl}/api/serviceable-areas`, { headers: jsonHeaders() }))
+  }
+  async check(pincode: string) {
+    return handle<PincodeCheck>(
+      await fetch(`${this.baseUrl}/api/check-pincode?pincode=${encodeURIComponent(pincode)}`, { headers: jsonHeaders() }),
+    )
   }
 }
 

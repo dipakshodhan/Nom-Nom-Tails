@@ -1,8 +1,9 @@
+import PincodeChecker from '../components/PincodeChecker'
 import { GiPawPrint } from 'react-icons/gi'
 import BrandLogo from '../components/BrandLogo'
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { FiBell, FiChevronDown, FiMapPin, FiSearch } from 'react-icons/fi'
 import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
@@ -120,6 +121,12 @@ export default function Home() {
             </div>
           ))}
         </div>
+
+        <PincodeChecker title="Do we deliver to you?" compact className="mb-5 md:mb-8 md:max-w-xl">
+          <Link to="/delivery-areas" className="inline-block mt-2 text-xs font-semibold text-orange-700 hover:underline">
+            See our Bengaluru delivery map
+          </Link>
+        </PincodeChecker>
 
         <div className="relative mb-5 md:mb-8 md:max-w-xl">
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />

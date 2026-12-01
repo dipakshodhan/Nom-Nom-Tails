@@ -15,6 +15,7 @@ import {
   FiPlus,
 } from 'react-icons/fi'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
+import PincodeStatus from '../components/PincodeStatus'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
@@ -25,6 +26,7 @@ import { reverseGeocode } from '../lib/geocode'
 import { kindnessFromOrders } from '../lib/kindness'
 import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
+import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
 import type { AddressInput, AddressType, Campaign, Day, TimeSlot } from '../types'
 
 /** Earliest delivery is this many days from today. */
@@ -115,6 +117,10 @@ export default function Checkout() {
   }, [token])
 
   const activeAddressId = selectedAddressId ?? addresses[0]?.id ?? null
+  // The pincode we're about to deliver to: the one being typed in a new address, or the chosen saved address's.
+  const deliveryPin = addingAddress ? form.pin : (addresses.find((a) => a.id === activeAddressId)?.pin ?? '')
+  const pinState = usePincodeCheck(deliveryPin)
+  const outOfArea = !addingAddress && !!activeAddressId && pinState.status !== 'serviceable'
 
   const setField = (key: keyof AddressInput) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -166,6 +172,10 @@ export default function Checkout() {
     const address = addresses.find((a) => a.id === activeAddressId)
     if (!address) {
       setError('Please select or add a delivery address.')
+      return
+    }
+    if (pinState.status !== 'serviceable') {
+      setError("We don't deliver to this address's pincode yet. Please choose an address in our delivery area.")
       return
     }
     if (Object.keys(selections).length === 0) {
@@ -385,7 +395,7 @@ export default function Checkout() {
                       <span className="text-xs text-gray-400">{addr.phone}</span>
                     </div>
                     <p className="text-xs text-gray-500 leading-relaxed">{formatAddress(addr)}</p>
-                    {selected && (
+                    {selected && pinState.status === 'serviceable' && (
                       <div className="mt-3">
                         <span className="inline-block bg-orange-500 text-cocoa text-xs font-bold px-4 py-1.5 rounded-lg tracking-wide">
                           DELIVER HERE
@@ -397,6 +407,11 @@ export default function Checkout() {
               </button>
             )
           })}
+          {!addingAddress && activeAddressId && pinState.status !== 'idle' && (
+            <div className="px-4 py-3 bg-white" aria-live="polite">
+              <PincodeStatus state={pinState} />
+            </div>
+          )}
           {addresses.length > 2 && (
             <button
               onClick={() => setShowAllAddresses((v) => !v)}
@@ -466,7 +481,19 @@ export default function Checkout() {
                 <div className="grid grid-cols-3 gap-3">
                   <AddressField label="City" value={form.city} onChange={setField('city')} placeholder="City" error={formErrors.city} />
                   <AddressField label="State" value={form.state} onChange={setField('state')} placeholder="State" error={formErrors.state} />
-                  <AddressField label="PIN" value={form.pin} onChange={setField('pin')} placeholder="400001" type="number" error={formErrors.pin} />
+                  <AddressField
+                    label="PIN"
+                    value={form.pin}
+                    onChange={(e) => setForm((f) => ({ ...f, pin: cleanPincode(e.target.value) }))}
+                    placeholder="560092"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="postal-code"
+                    error={formErrors.pin}
+                  />
+                </div>
+                <div aria-live="polite">
+                  <PincodeStatus state={pinState} compact />
                 </div>
               </div>
               <div className="flex gap-3 mt-4">
@@ -665,9 +692,19 @@ export default function Checkout() {
 
       {error && <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-sm text-red-600">{error}</div>}
 
+      {outOfArea && (pinState.status === 'unserviceable' || pinState.status === 'invalid') && (
+        <p className="text-xs text-gray-500 text-center mb-2">
+          Choose an address in our{' '}
+          <button onClick={() => navigate('/delivery-areas')} className="font-semibold text-orange-700 underline">
+            delivery area
+          </button>{' '}
+          to place your order.
+        </p>
+      )}
+
       <button
         onClick={placeOrder}
-        disabled={placing}
+        disabled={placing || outOfArea}
         className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         {placing

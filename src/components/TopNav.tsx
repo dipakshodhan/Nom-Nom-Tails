@@ -1,3 +1,4 @@
+import { FiMapPin } from 'react-icons/fi'
 import { Link, NavLink } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import BrandLogo from './BrandLogo'
@@ -15,7 +16,17 @@ export default function TopNav() {
         <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
           <BrandLogo className="h-10 w-auto transition-transform duration-300 group-hover:scale-[1.03]" />
         </Link>
-        <nav className="ml-auto flex items-center gap-1">
+        <NavLink
+          to="/delivery-areas"
+          className={({ isActive }) =>
+            `ml-auto flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold transition-colors ${
+              isActive ? 'text-orange-700 bg-orange-50' : 'text-gray-600 hover:bg-orange-50 hover:text-orange-700'
+            }`
+          }
+        >
+          <FiMapPin size={16} /> <span className="hidden lg:inline">Delivery areas</span>
+        </NavLink>
+        <nav className="flex items-center gap-1">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}

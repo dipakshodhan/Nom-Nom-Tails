@@ -6,6 +6,7 @@ import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
+import DeliveryAreas from './pages/DeliveryAreas'
 import DishDetail from './pages/DishDetail'
 import EditProfile from './pages/EditProfile'
 import Home from './pages/Home'
@@ -53,6 +54,7 @@ export default function App() {
                 <Route path="/kindness" element={<Kindness />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/checkout" element={<Checkout />} />
+                <Route path="/delivery-areas" element={<DeliveryAreas />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
