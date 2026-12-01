@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
-      includeAssets: ['heroaa.jpg', 'herob.jpg', 'apple-touch-icon.png', 'favicon-48.png', 'brand/*.svg'],
+      includeAssets: ['apple-touch-icon.png', 'favicon-48.png', 'brand/*.svg'],
       manifest: {
         id: '/',
         name: 'Nom Nom Tails',

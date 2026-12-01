@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { FiBell, FiChevronDown, FiMapPin, FiSearch } from 'react-icons/fi'
 import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
-import FadeImage from '../components/FadeImage'
+import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
 import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { useUserLocation } from '../hooks/useUserLocation'
@@ -104,36 +104,8 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5 mb-4 md:mb-6">
-          <a
-            href={WHATSAPP_ORDER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="stagger lift group block rounded-2xl md:rounded-3xl overflow-hidden active:opacity-80 transition-opacity shadow-sm"
-            style={{ '--i': 0 } as React.CSSProperties}
-          >
-            <FadeImage
-              loading="eager"
-              src={`${import.meta.env.BASE_URL}heroaa.jpg`}
-              width={1505}
-              height={549}
-              alt="Order on WhatsApp"
-              className="w-full h-auto aspect-[2.6/1] object-cover bg-orange-50 group-hover:scale-[1.03]"
-            />
-          </a>
-          <button
-            onClick={() => navigate('/premium')}
-            className="stagger lift group block rounded-2xl md:rounded-3xl overflow-hidden active:opacity-80 transition-opacity w-full p-0 border-0 bg-transparent cursor-pointer shadow-sm"
-            style={{ '--i': 1 } as React.CSSProperties}
-          >
-            <FadeImage
-              loading="eager"
-              src={`${import.meta.env.BASE_URL}herob.jpg`}
-              width={1436}
-              height={567}
-              alt="Order meal plans"
-              className="w-full h-auto aspect-[2.6/1] object-cover bg-orange-50 group-hover:scale-[1.03]"
-            />
-          </button>
+          <OrderBanner href={WHATSAPP_ORDER_URL} index={0} />
+          <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
         </div>
 
         <div className="flex gap-2 md:gap-3 overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 mb-5 md:mb-8">
