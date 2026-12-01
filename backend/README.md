@@ -19,7 +19,7 @@ npm install
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/nomnom npm run dev
 ```
 
-Then open http://localhost:4000/admin. Create your admin login first:
+Then open http://localhost:4000/admin. On a phone, the admin page can be installed as an app ("Install app" in the More menu, or Add to Home Screen on iPhone). Create your admin login first:
 
 ```sh
 DATABASE_URL=... npx tsx scripts/create-admin.ts you@example.com "Your Name"
@@ -48,6 +48,8 @@ Signed-in requests send `Authorization: Bearer <token>`.
 | Kindness | `GET /api/customer/campaigns`, `POST /api/customer/campaigns/:id/contributions` |
 | Notifications | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/mark-read` |
 | Admin | `/api/admin/stats`, `products`, `meal-plans`, `orders`, `subscriptions`, `campaigns`, `users`, `notifications`, `uploads`, `pincodes` |
+| Running the business (admin) | `GET /api/admin/kitchen?date=`, `deliveries?date=`, `PUT subscription-deliveries/:id/:date`, `payments`, `POST payments/remind`, `subscription-calendar`, `users/:id`, `sales?days=`, `export/orders.csv`, `export/payments.csv`, `export/customers.csv` |
+| Offers | Admin: `coupons`, `referrals`, `PUT referrals/settings`. Customer: `POST /api/customer/coupons/check`, `GET /api/me/rewards`, `GET /api/availability` (public). Orders accept `couponCode` and `useCredit`; register accepts `referralCode`. |
 | Health | `GET /health` |
 
 Orders are only accepted when the delivery address's pincode is active in `serviceable_pincodes`; otherwise `POST /api/customer/orders` returns 400 with `error.code = "OUT_OF_DELIVERY_ZONE"`. Admins manage the list in the admin page under **Delivery areas**. The first 26 Bengaluru pincodes are added by migration `004` (safe to re-run; it never overwrites admin edits).

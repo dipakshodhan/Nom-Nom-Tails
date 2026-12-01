@@ -70,6 +70,7 @@ async function handle(method: string, path: string, headers: Headers, body: any,
     return p ? ok(p) : fail('Product not found', 404)
   }
   if (method === 'GET' && path === '/api/meal-plans') return ok(mealPlans)
+  if (method === 'GET' && path === '/api/availability') return ok([])
   if (method === 'GET' && path === '/api/serviceable-areas') return ok(serviceableAreas)
   if (method === 'GET' && path === '/api/check-pincode') {
     const pincode = (query.get('pincode') ?? '').trim()
@@ -233,6 +234,18 @@ async function handle(method: string, path: string, headers: Headers, body: any,
   }
 
   // Ordering
+  if (path === '/api/me/rewards' && method === 'GET') {
+    return ok({
+      referralCode: 'DEMO2K4P', creditBalance: 0, referralsEnabled: true, rewardAmount: 10000, friendDiscount: 10000,
+      friendsJoined: 0, friendsRewarded: 0, welcomeDiscount: 0, history: [],
+    })
+  }
+  if (path === '/api/customer/coupons/check' && method === 'POST') {
+    return new Response(JSON.stringify({ error: { message: 'Coupons work on the live site only.', code: 'INVALID_COUPON' } }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
   if (path === '/api/customer/campaigns' && method === 'GET') return ok(campaigns)
   if (path.startsWith('/api/customer/campaigns/') && method === 'POST') return ok({ id: id('ctb') }, 201)
 

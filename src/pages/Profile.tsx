@@ -18,6 +18,7 @@ import {
   FiXCircle,
 } from 'react-icons/fi'
 import InstallPrompt from '../components/InstallPrompt'
+import InviteFriendsCard from '../components/InviteFriendsCard'
 import KindnessImpactCard from '../components/KindnessImpactCard'
 import { GiSittingDog } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
@@ -102,6 +103,7 @@ export default function Profile() {
       </div>
       <div className="px-4 -mt-2 max-w-lg md:max-w-2xl mx-auto pb-8">
         <KindnessImpactCard />
+        <InviteFriendsCard />
         <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-gray-800 text-base">My Orders</h2>

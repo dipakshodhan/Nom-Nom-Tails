@@ -1,0 +1,217 @@
+// Menu and setup: dishes (with daily capacity), meal plans, delivery areas, kindness campaigns,
+// announcements and CSV exports.
+import { addDays, api, download, empty, esc, icon, openForm, pageHead, pill, refresh, rupees, save, toast, toPaise, todayIST, view } from '../lib.js'
+
+const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy']
+const NUTRITION = [
+  ['kcalPer100g', 'Calories per 100 g (kcal)'],
+  ['proteinPct', 'Protein %'],
+  ['fatPct', 'Fat %'],
+  ['fibrePct', 'Fibre %'],
+  ['moisturePct', 'Moisture %'],
+]
+
+// ---- Dishes ----
+
+export async function products() {
+  const list = await api('/admin/products')
+  const fields = (p = {}) => [
+    { name: 'name', label: 'Name', value: p.name, required: true },
+    { name: 'description', label: 'Description', type: 'textarea', value: p.description },
+    { name: 'price', label: 'Price (₹)', type: 'number', step: '0.01', value: p.price != null ? p.price / 100 : '', required: true, inputmode: 'decimal' },
+    { name: 'dailyCapacity', label: 'Most you can cook per delivery day (empty = no limit)', type: 'number', min: 1, value: p.dailyCapacity ?? '', inputmode: 'numeric', help: 'When orders for a day reach this, customers can’t pick that day for this dish.' },
+    { name: 'imageUrl', label: 'Image link', type: 'image', value: p.imageUrl },
+    { name: 'sortOrder', label: 'Display order (lower shows first)', type: 'number', value: p.sortOrder ?? 0 },
+    { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: p.isActive ?? true },
+    { name: 'isCommunityMeal', label: 'Feeds community dogs (counts towards "dogs fed")', type: 'checkbox', value: p.isCommunityMeal ?? false },
+    { name: 'ingredients', label: 'Ingredients, comma separated', value: (p.ingredients || []).join(', ') },
+    { name: 'allergens', label: 'Contains (warns owners of pets with allergies)', type: 'checks', value: p.allergens || [], options: ALLERGENS.map((a) => ({ value: a, label: a })) },
+    { name: 'benefits', label: 'Why it is good for dogs', type: 'textarea', value: p.benefits },
+    ...NUTRITION.map(([key, label]) => ({ name: key, label, type: 'number', step: '0.1', value: p.nutrition?.[key] ?? '' })),
+  ]
+  const toBody = (v) => {
+    const nutrition = {}
+    for (const [key] of NUTRITION) {
+      if (v[key] !== '' && v[key] != null) nutrition[key] = Number(v[key])
+      delete v[key]
+    }
+    return {
+      ...v,
+      price: toPaise(v.price),
+      dailyCapacity: v.dailyCapacity === '' ? null : Number(v.dailyCapacity),
+      sortOrder: Number(v.sortOrder || 0),
+      imageUrl: v.imageUrl || null,
+      ingredients: String(v.ingredients || '').split(',').map((x) => x.trim()).filter(Boolean),
+      nutrition: Object.keys(nutrition).length ? nutrition : null,
+    }
+  }
+  view().innerHTML = `${pageHead('Dishes', 'What customers can order. Set a daily limit to stop orders once the kitchen is full.', `<button id="add">${icon('plus')} Add dish</button>`)}
+    <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Daily limit</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
+      <td data-label="Price">${rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
+      <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
+    </tbody></table></div>`
+  document.getElementById('add').onclick = async () => { const v = await openForm('Add dish', fields()); if (v) save(() => api('/admin/products', { method: 'POST', body: toBody(v) })) }
+  view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
+    const p = list.find((x) => x.id === b.dataset.edit)
+    const v = await openForm('Edit dish', fields(p))
+    if (v) save(() => api(`/admin/products/${p.id}`, { method: 'PATCH', body: toBody(v) }))
+  }))
+  view().querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+    if (confirm('Remove this dish? If it was ever ordered it is hidden instead, so order history stays.')) save(() => api(`/admin/products/${b.dataset.del}`, { method: 'DELETE' }), 'Removed')
+  }))
+}
+
+// ---- Meal plans ----
+
+export async function plans() {
+  const [list, dishes] = await Promise.all([api('/admin/meal-plans'), api('/admin/products')])
+  const fields = (m = {}) => [
+    { name: 'name', label: 'Name', value: m.name, required: true },
+    { name: 'description', label: 'Description', type: 'textarea', value: m.description },
+    { name: 'price', label: 'Price per month (₹)', type: 'number', step: '0.01', value: m.price != null ? m.price / 100 : '', required: true },
+    { name: 'imageUrl', label: 'Image link', type: 'image', value: m.imageUrl },
+    { name: 'dishIds', label: 'Dishes in this plan', type: 'checks', value: (m.dishes || []).map((d) => d.dishId), options: dishes.map((p) => ({ value: p.id, label: p.name })) },
+    { name: 'sortOrder', label: 'Display order', type: 'number', value: m.sortOrder ?? 0 },
+    { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: m.isActive ?? true },
+  ]
+  const toBody = (v) => ({ ...v, price: toPaise(v.price), sortOrder: Number(v.sortOrder || 0), imageUrl: v.imageUrl || null })
+  view().innerHTML = `${pageHead('Meal plans', 'Monthly subscriptions customers can sign up for.', `<button id="add">${icon('plus')} Add meal plan</button>`)}
+    <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Includes</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((m) => `<tr><td>${m.imageUrl ? `<img src="${esc(m.imageUrl)}" alt="">` : ''}</td><td data-label="Plan"><b>${esc(m.name)}</b></td>
+      <td data-label="Includes" class="muted">${m.dishes.map((d) => esc(d.name)).join('<br>')}</td><td data-label="Price">${rupees(m.price)} / month</td><td data-label="Status">${pill(m.isActive)}</td>
+      <td style="white-space:nowrap"><button class="small ghost" data-edit="${m.id}">Edit</button> <button class="small danger" data-del="${m.id}">Remove</button></td></tr>`).join('')}
+    </tbody></table></div>`
+  document.getElementById('add').onclick = async () => { const v = await openForm('Add meal plan', fields()); if (v) save(() => api('/admin/meal-plans', { method: 'POST', body: toBody(v) })) }
+  view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
+    const m = list.find((x) => x.id === b.dataset.edit)
+    const v = await openForm('Edit meal plan', fields(m))
+    if (v) save(() => api(`/admin/meal-plans/${m.id}`, { method: 'PATCH', body: toBody(v) }))
+  }))
+  view().querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+    if (confirm('Remove this meal plan? If anyone subscribed it is hidden instead.')) save(() => api(`/admin/meal-plans/${b.dataset.del}`, { method: 'DELETE' }), 'Removed')
+  }))
+}
+
+// ---- Delivery areas ----
+
+const areaFilter = { q: '', zone: '', status: '' }
+
+export async function pincodes() {
+  const f = areaFilter
+  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
+  const [list, all] = await Promise.all([api(`/admin/pincodes${qs ? '?' + qs : ''}`), qs ? api('/admin/pincodes') : null])
+  const zones = [...new Set((all ?? list).map((p) => p.zone))].sort()
+  const fields = (p = {}) => [
+    { name: 'pincode', label: 'Pincode (6 digits)', value: p.pincode, required: true, pattern: '[1-9][0-9]{5}', inputmode: 'numeric' },
+    { name: 'areaName', label: 'Area name (shown to customers)', value: p.areaName, required: true, help: 'e.g. Sahakar Nagar & Amruthahalli' },
+    { name: 'localities', label: 'Localities covered', type: 'textarea', value: (p.localities || []).join(', '), help: 'Separate with commas' },
+    { name: 'zone', label: 'Zone', value: p.zone, required: true, list: zones, help: 'Pick an existing zone or type a new one. The delivery run groups stops by zone.' },
+    { name: 'latitude', label: 'Latitude (map centre)', type: 'number', step: 'any', value: p.latitude ?? '', help: 'Right-click the spot in Google Maps to copy its coordinates' },
+    { name: 'longitude', label: 'Longitude (map centre)', type: 'number', step: 'any', value: p.longitude ?? '' },
+    { name: 'isActive', label: 'We deliver here now', type: 'checkbox', value: p.isActive ?? true },
+  ]
+  const num = (v) => (v === '' || v == null ? null : Number(v))
+  const toBody = (v) => ({ ...v, latitude: num(v.latitude), longitude: num(v.longitude) })
+  const activeCount = (all ?? list).filter((p) => p.isActive).length
+  view().innerHTML = `${pageHead('Delivery areas', `${activeCount} active of ${(all ?? list).length} pincodes. Orders are only accepted for active ones.`, `<button id="add">${icon('plus')} Add pincode</button>`)}
+    <div class="toolbar">
+      <input id="f-q" type="search" placeholder="Search pincode, area or locality" value="${esc(f.q)}">
+      <select id="f-zone"><option value="">All zones</option>${zones.map((z) => `<option ${z === f.zone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+      <select id="f-status">${[['', 'Any status'], ['active', 'Active'], ['inactive', 'Paused']].map(([v, l]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    </div>
+    <div class="table-wrap stack"><table><thead><tr><th>Pincode</th><th>Area</th><th>Zone</th><th>Status</th><th></th></tr></thead><tbody>
+    ${list.map((p) => `<tr><td data-label="Pincode"><b>${esc(p.pincode)}</b>${p.latitude == null ? '<div class="muted">No map point</div>' : ''}</td>
+      <td data-label="Area">${esc(p.areaName)}<div class="muted">${esc(p.localities.join(', '))}</div></td>
+      <td data-label="Zone" class="muted">${esc(p.zone)}</td><td data-label="Status">${pill(p.isActive, 'Active', 'Paused')}</td>
+      <td style="white-space:nowrap"><button class="small ghost" data-toggle="${p.id}">${p.isActive ? 'Pause' : 'Resume'}</button>
+        <button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small danger" data-del="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No pincodes match.</td></tr>'}
+    </tbody></table></div>`
+  const apply = () => { Object.assign(f, { q: document.getElementById('f-q').value.trim(), zone: document.getElementById('f-zone').value, status: document.getElementById('f-status').value }); refresh() }
+  document.getElementById('f-zone').onchange = apply
+  document.getElementById('f-status').onchange = apply
+  document.getElementById('f-q').onkeydown = (e) => { if (e.key === 'Enter') apply() }
+  document.getElementById('add').onclick = async () => { const v = await openForm('Add pincode', fields()); if (v) save(() => api('/admin/pincodes', { method: 'POST', body: toBody(v) }), 'Pincode added') }
+  view().querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => {
+    const p = list.find((x) => x.id === b.dataset.toggle)
+    save(() => api(`/admin/pincodes/${p.id}`, { method: 'PATCH', body: { isActive: !p.isActive } }), p.isActive ? `Paused ${p.pincode}` : `Resumed ${p.pincode}`)
+  }))
+  view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
+    const p = list.find((x) => x.id === b.dataset.edit)
+    const v = await openForm(`Edit ${p.pincode}`, fields(p))
+    if (v) save(() => api(`/admin/pincodes/${p.id}`, { method: 'PATCH', body: toBody(v) }))
+  }))
+  view().querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+    const p = list.find((x) => x.id === b.dataset.del)
+    if (confirm(`Delete ${p.pincode} (${p.areaName})? Customers there won't be able to order. To stop deliveries for a while, use Pause instead.`)) {
+      save(() => api(`/admin/pincodes/${p.id}`, { method: 'DELETE' }), 'Deleted')
+    }
+  }))
+}
+
+// ---- Kindness campaigns ----
+
+export async function campaigns() {
+  const list = await api('/admin/campaigns')
+  const fields = (c = {}) => [
+    { name: 'name', label: 'Name', value: c.name, required: true },
+    { name: 'description', label: 'Description', type: 'textarea', value: c.description },
+    { name: 'costAmount', label: 'Contribution per order (₹)', type: 'number', step: '0.01', value: c.costAmount != null ? c.costAmount / 100 : '', required: true },
+    { name: 'imageUrl', label: 'Image link', type: 'image', value: c.imageUrl },
+    { name: 'isActive', label: 'Show at checkout', type: 'checkbox', value: c.isActive ?? true },
+  ]
+  const toBody = (v) => ({ ...v, costAmount: toPaise(v.costAmount), imageUrl: v.imageUrl || null })
+  view().innerHTML = `${pageHead('Kindness campaigns', 'Causes customers can add to their order at checkout.', `<button id="add">${icon('plus')} Add campaign</button>`)}
+    <div class="list">${list.map((c) => `<div class="item"><div class="item-top"><div><h3>${esc(c.name)} ${pill(c.isActive)}</h3><span class="item-sub">${esc(c.description)}</span></div>
+      <div style="text-align:right"><div class="amount">${rupees(c.summary.totalRaised)}</div><span class="muted">${c.summary.successfulContributionCount} paid contributions</span></div></div>
+      <span class="item-sub">${rupees(c.costAmount)} per order</span>
+      <div class="item-actions"><button class="small ghost" data-edit="${c.id}">Edit</button></div></div>`).join('') || empty('No campaigns yet.', '❤️')}</div>`
+  document.getElementById('add').onclick = async () => { const v = await openForm('Add campaign', fields()); if (v) save(() => api('/admin/campaigns', { method: 'POST', body: toBody(v) })) }
+  view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
+    const c = list.find((x) => x.id === b.dataset.edit)
+    const v = await openForm('Edit campaign', fields(c))
+    if (v) save(() => api(`/admin/campaigns/${c.id}`, { method: 'PATCH', body: toBody(v) }))
+  }))
+}
+
+// ---- Announcements ----
+
+export async function announce() {
+  view().innerHTML = `${pageHead('Announce', "Sends a message to every customer's notifications in the app.")}
+    <form class="card" id="nf" style="display:grid;gap:12px;max-width:620px">
+      <label>Title <input name="title" required maxlength="120" placeholder="e.g. New dish: Fish & Pumpkin Bowl"></label>
+      <label>Message <textarea name="body" required maxlength="1000"></textarea></label>
+      <button class="primary">${icon('bell')} Send to all customers</button></form>`
+  document.getElementById('nf').onsubmit = async (e) => {
+    e.preventDefault()
+    const f = new FormData(e.target)
+    if (!confirm('Send this to every customer?')) return
+    try {
+      const r = await api('/admin/notifications', { method: 'POST', body: { title: f.get('title'), body: f.get('body') } })
+      toast(`Sent to ${r.sent} customers`)
+      e.target.reset()
+    } catch (err) { toast(err.message) }
+  }
+}
+
+// ---- CSV export ----
+
+export async function exportCsv() {
+  const t = todayIST()
+  view().innerHTML = `${pageHead('Export CSV', 'Spreadsheets for your accounts. They open in Excel or Google Sheets.')}
+    <form class="card" id="ex" style="display:grid;gap:12px;max-width:620px">
+      <div class="grid-2"><label>From <input type="date" name="from" value="${addDays(t, -30)}"></label><label>To <input type="date" name="to" value="${t}"></label></div>
+      <p class="muted" style="margin:0">Orders are picked by delivery date; payments by the day the money came in.</p>
+      <div class="actions">
+        <button type="button" data-file="orders">${icon('download')} Orders</button>
+        <button type="button" data-file="payments">${icon('download')} Payments</button>
+        <button type="button" class="ghost" data-file="customers">${icon('download')} All customers</button>
+      </div></form>`
+  view().querySelectorAll('[data-file]').forEach((b) => (b.onclick = () => {
+    const f = new FormData(document.getElementById('ex'))
+    const qs = new URLSearchParams({ from: f.get('from'), to: f.get('to') })
+    download(`/admin/export/${b.dataset.file}.csv${b.dataset.file === 'customers' ? '' : '?' + qs}`, `${b.dataset.file}.csv`)
+      .then(() => toast('Downloaded'))
+      .catch((e) => toast(e.message))
+  }))
+}

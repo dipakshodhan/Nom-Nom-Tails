@@ -11,7 +11,7 @@ interface AuthContextValue {
   token: string | null
   isLoading: boolean
   login: (email: string, password: string) => Promise<User>
-  register: (name: string, email: string, password: string) => Promise<User>
+  register: (name: string, email: string, password: string, referralCode?: string) => Promise<User>
   logout: () => void
   refreshUser: () => Promise<void>
 }
@@ -44,8 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user
   }, [])
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
-    const res = await authApi.register({ name, email, password })
+  const register = useCallback(async (name: string, email: string, password: string, referralCode?: string) => {
+    const res = await authApi.register({ name, email, password, ...(referralCode ? { referralCode } : {}) })
     localStorage.setItem(TOKEN_KEY, res.token)
     setToken(res.token)
     setUser(res.user)

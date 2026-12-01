@@ -1,7 +1,7 @@
 import BrandLogo from '../components/BrandLogo'
 import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiEye, FiEyeOff, FiLock, FiMail, FiUser } from 'react-icons/fi'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { FiEye, FiEyeOff, FiGift, FiLock, FiMail, FiUser } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 
 export default function Signup() {
@@ -14,6 +14,17 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // A friend's invite link is /signup?ref=CODE; keep the code if they wander off and come back.
+  const [params] = useSearchParams()
+  const [inviteCode, setInviteCode] = useState(() => {
+    const fromLink = (params.get('ref') ?? '').trim().toUpperCase()
+    try {
+      if (fromLink) sessionStorage.setItem('nnt_invite', fromLink)
+      return fromLink || sessionStorage.getItem('nnt_invite') || ''
+    } catch {
+      return fromLink
+    }
+  })
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -24,7 +35,12 @@ export default function Signup() {
     setError('')
     setLoading(true)
     try {
-      await register(name, email, password)
+      await register(name, email, password, inviteCode.trim() || undefined)
+      try {
+        sessionStorage.removeItem('nnt_invite')
+      } catch {
+        /* storage blocked */
+      }
       // Ask about their dog first, so we can suggest a meal plan and portion. They can skip it.
       navigate('/pets/new', { replace: true, state: { onboarding: true, from } })
     } catch (err) {
@@ -108,6 +124,21 @@ export default function Signup() {
                 ))}
               </div>
             )}
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Invite code from a friend (optional)</label>
+            <div className="relative">
+              <FiGift className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
+              <input
+                type="text"
+                placeholder="e.g. ASHA7K2P"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value.toUpperCase().replace(/\s/g, ''))}
+                maxLength={30}
+                autoCapitalize="characters"
+                className={`${inputClass} uppercase tracking-wider`}
+              />
+            </div>
           </div>
           <button
             type="submit"

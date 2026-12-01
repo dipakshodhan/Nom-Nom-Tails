@@ -1,0 +1,292 @@
+// Shared helpers for the admin app: API calls, formatting, forms, icons and small charts.
+
+export const $ = (sel, el = document) => el.querySelector(sel)
+export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)]
+export const view = () => $('#view')
+
+const TOKEN_KEY = 'nnt_admin_token'
+let token = ''
+try { token = localStorage.getItem(TOKEN_KEY) || '' } catch {}
+export const getToken = () => token
+export function setToken(t) {
+  token = t
+  try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY) } catch {}
+}
+
+let onSignedOut = () => {}
+export const whenSignedOut = (fn) => { onSignedOut = fn }
+
+// ---- Formatting ----
+
+export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+export const rupees = (paise) => `₹${(Number(paise || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+/** Short money for chart labels: ₹12.4k, ₹1.2L. */
+export const rupeesShort = (paise) => {
+  const r = Number(paise || 0) / 100
+  if (r >= 100000) return `₹${(r / 100000).toFixed(r >= 1000000 ? 0 : 1)}L`
+  if (r >= 1000) return `₹${(r / 1000).toFixed(r >= 10000 ? 0 : 1)}k`
+  return `₹${Math.round(r)}`
+}
+export const toPaise = (r) => Math.round(parseFloat(r || '0') * 100)
+const asDate = (d) => new Date(d.length === 10 ? d + 'T00:00:00' : d)
+export const fmtDate = (d) => (d ? asDate(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
+export const fmtDay = (d) => (d ? asDate(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
+export const fmtTime = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
+export const pill = (on, yes = 'Live', no = 'Hidden') => `<span class="pill ${on ? 'on' : 'off'}">${on ? yes : no}</span>`
+export const dayName = (d) => (d ? d.charAt(0) + d.slice(1).toLowerCase() + 's' : '')
+export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
+
+/** Today in India as YYYY-MM-DD, and date arithmetic on such strings. */
+export const todayIST = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
+export const addDays = (date, n) => {
+  const d = new Date(date + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+const STATUS_LABELS = {
+  PENDING: 'New', CONFIRMED: 'Confirmed', READY_FOR_DELIVERY: 'Packed', IN_DELIVERY: 'On the way', DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled', SCHEDULED: 'To deliver', MISSED: 'Missed', ACTIVE: 'Active', PAUSED: 'Paused', EXPIRED: 'Ended',
+  SETTLED: 'Paid', PARTIAL: 'Part paid', UNSETTLED: 'Unpaid',
+}
+export const statusLabel = (s) => STATUS_LABELS[s] || s
+export const statusPill = (s) => `<span class="pill s-${esc(String(s).toLowerCase())}">${esc(statusLabel(s))}</span>`
+
+// ---- Contact links ----
+
+/** Indian numbers as +91XXXXXXXXXX digits for tel: and wa.me links. */
+export function phoneDigits(phone) {
+  const d = String(phone || '').replace(/\D/g, '')
+  if (d.length === 10) return '91' + d
+  if (d.length === 11 && d.startsWith('0')) return '91' + d.slice(1)
+  return d
+}
+export const telLink = (phone) => (phoneDigits(phone) ? `tel:+${phoneDigits(phone)}` : '')
+export const waLink = (phone, text) => (phoneDigits(phone) ? `https://wa.me/${phoneDigits(phone)}?text=${encodeURIComponent(text)}` : '')
+export function mapsLink(a) {
+  if (!a) return ''
+  if (a.lat != null && a.lng != null) return `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`
+  const q = [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ')
+  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : ''
+}
+export const addressText = (a) => (a ? [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ') : '')
+
+/** Call / WhatsApp buttons for a phone number. */
+export function contactButtons(phone, waText = '') {
+  if (!phoneDigits(phone)) return '<span class="muted">No phone</span>'
+  return `<a class="btn small ghost" href="${telLink(phone)}">${icon('phone')} Call</a>
+    <a class="btn small ghost" href="${waLink(phone, waText)}" target="_blank" rel="noopener">${icon('message')} WhatsApp</a>`
+}
+
+// ---- API ----
+
+export async function api(path, { method = 'GET', body, form } = {}) {
+  const headers = { Authorization: `Bearer ${token}` }
+  if (body) headers['Content-Type'] = 'application/json'
+  let res
+  try {
+    res = await fetch(`/api${path}`, { method, headers, body: form ?? (body ? JSON.stringify(body) : undefined) })
+  } catch {
+    throw new Error("Can't reach the server. Check your internet connection.")
+  }
+  if (res.status === 204) return null
+  const json = await res.json().catch(() => ({}))
+  if (res.status === 401) { onSignedOut(); throw new Error('Please sign in again.') }
+  if (!res.ok) throw new Error(json.error?.message || `Error ${res.status}`)
+  return json.data
+}
+
+/** Downloads a CSV (or any file) from an admin endpoint that needs the sign-in token. */
+export async function download(path, fallbackName) {
+  const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` } })
+  if (!res.ok) throw new Error(`Download failed (${res.status})`)
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || fallbackName
+  const url = URL.createObjectURL(await res.blob())
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// ---- Feedback ----
+
+export function toast(msg) {
+  const t = $('#toast')
+  t.textContent = msg
+  t.classList.add('show')
+  clearTimeout(toast.timer)
+  toast.timer = setTimeout(() => t.classList.remove('show'), 2600)
+}
+
+let rerender = () => {}
+export const setRerender = (fn) => { rerender = fn }
+export const refresh = () => rerender()
+
+export async function save(fn, msg = 'Saved') {
+  try { await fn(); toast(msg); refresh() } catch (err) { toast(err.message) }
+}
+
+// ---- Dialog forms ----
+
+/** fields: [{ name, label, type, value, options, help }]; resolves with the values, or null if cancelled. */
+export function openForm(title, fields, submitLabel = 'Save') {
+  const dialog = $('#dialog')
+  const form = $('#dialog-form')
+  form.innerHTML = `<div class="dialog-head"><h3>${esc(title)}</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
+    <div class="dialog-body">${fields.map(fieldHtml).join('')}</div>
+    <p class="error" id="dialog-error"></p><div class="dialog-actions"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button value="ok">${esc(submitLabel)}</button></div>`
+  form.querySelectorAll('input[type=file]').forEach((input) => {
+    input.addEventListener('change', async () => {
+      const target = form.querySelector(`[name="${input.dataset.target}"]`)
+      const fd = new FormData()
+      fd.append('file', input.files[0])
+      try {
+        const up = await api('/admin/uploads', { method: 'POST', form: fd })
+        target.value = up.url
+        toast('Image uploaded')
+      } catch (err) { $('#dialog-error').textContent = err.message }
+    })
+  })
+  dialog.showModal()
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', function onClose() {
+      dialog.removeEventListener('close', onClose)
+      if (dialog.returnValue !== 'ok') return resolve(null)
+      const values = {}
+      for (const f of fields) {
+        if (f.type === 'checks') values[f.name] = $$(`[name="${f.name}"]:checked`, form).map((c) => c.value)
+        else if (f.type === 'checkbox') values[f.name] = form.querySelector(`[name="${f.name}"]`).checked
+        else if (f.type !== 'file' && f.type !== 'note') values[f.name] = form.querySelector(`[name="${f.name}"]`).value
+      }
+      resolve(values)
+    })
+  })
+}
+
+export function fieldHtml(f) {
+  const v = esc(f.value ?? '')
+  const help = f.help ? `<span class="help">${esc(f.help)}</span>` : ''
+  if (f.type === 'note') return `<p class="muted">${esc(f.label)}</p>`
+  if (f.type === 'textarea') return `<label>${esc(f.label)}<textarea name="${f.name}">${v}</textarea>${help}</label>`
+  if (f.type === 'select') {
+    const opts = f.options.map((o) => (typeof o === 'string' ? { value: o, label: statusLabel(o) === o ? o : statusLabel(o) } : o))
+    return `<label>${esc(f.label)}<select name="${f.name}">${opts.map((o) => `<option value="${esc(o.value)}" ${o.value === f.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>${help}</label>`
+  }
+  if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.name}" ${f.value ? 'checked' : ''}/> <span>${esc(f.label)}</span></label>`
+  if (f.type === 'checks') return `<fieldset><legend>${esc(f.label)}</legend><div class="checks">${f.options.map((o) => `<label class="check"><input type="checkbox" name="${f.name}" value="${esc(o.value)}" ${f.value?.includes(o.value) ? 'checked' : ''}/> <span>${esc(o.label)}</span></label>`).join('') || '<span class="muted">Nothing to choose yet</span>'}</div></fieldset>`
+  if (f.type === 'image') return `<label>${esc(f.label)}<input name="${f.name}" value="${v}" placeholder="https://… or upload below" /></label><label>Upload image<input type="file" accept="image/*" data-target="${f.name}" /></label>`
+  const extra = [f.pattern && `pattern="${esc(f.pattern)}"`, f.inputmode && `inputmode="${esc(f.inputmode)}"`, f.list && `list="${f.name}-options"`, f.min != null && `min="${f.min}"`, f.placeholder && `placeholder="${esc(f.placeholder)}"`].filter(Boolean).join(' ')
+  const datalist = f.list ? `<datalist id="${f.name}-options">${f.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : ''
+  return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''} ${extra}/>${datalist}${help}</label>`
+}
+
+/** A confirm() that works in installed apps too. */
+export const ask = (msg) => window.confirm(msg)
+
+// ---- Page bits ----
+
+export function pageHead(title, sub = '', actions = '') {
+  return `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`
+}
+
+export function empty(text, emoji = '🐾') {
+  return `<div class="empty"><span aria-hidden="true">${emoji}</span><p>${esc(text)}</p></div>`
+}
+
+export function stat(label, value, note = '', tone = '') {
+  return `<div class="stat ${tone}"><span class="stat-label">${esc(label)}</span><b>${value}</b>${note ? `<span class="stat-note">${note}</span>` : ''}</div>`
+}
+
+/** A day picker: ‹ date › with Today / Tomorrow shortcuts. */
+export function datePicker(id, value) {
+  const t = todayIST()
+  const tag = value === t ? 'Today' : value === addDays(t, 1) ? 'Tomorrow' : value === addDays(t, -1) ? 'Yesterday' : ''
+  return `<div class="date-picker" id="${id}">
+    <button class="icon-btn" data-step="-1" aria-label="Previous day">${icon('left')}</button>
+    <label class="date-label"><span>${tag ? `<b>${tag}</b> · ` : ''}${fmtDay(value)}</span><input type="date" value="${value}" aria-label="Pick a date"></label>
+    <button class="icon-btn" data-step="1" aria-label="Next day">${icon('right')}</button></div>`
+}
+export function bindDatePicker(id, value, onChange) {
+  const root = $(`#${id}`)
+  root.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => onChange(addDays(value, Number(b.dataset.step)))))
+  root.querySelector('input').onchange = (e) => e.target.value && onChange(e.target.value)
+}
+
+/**
+ * Simple vertical bar chart (inline SVG). points: [{ label, value, title }]. Bars share one colour;
+ * the newest bar can be highlighted. Values are labelled on hover via <title>.
+ */
+export function barChart(points, { height = 160, format = rupeesShort, highlightLast = false } = {}) {
+  if (!points.length) return ''
+  const max = Math.max(1, ...points.map((p) => p.value))
+  const w = 100 / points.length
+  const gap = Math.min(1.2, w * 0.25)
+  const nice = niceMax(max)
+  const bars = points
+    .map((p, i) => {
+      const h = (p.value / nice) * 100
+      const cls = highlightLast && i === points.length - 1 ? 'bar now' : 'bar'
+      return `<rect class="${cls}" x="${i * w + gap / 2}%" y="${100 - h}%" width="${w - gap}%" height="${h}%" rx="2"><title>${esc(p.title ?? `${p.label}: ${format(p.value)}`)}</title></rect>`
+    })
+    .join('')
+  const step = Math.max(1, Math.ceil(points.length / 7))
+  const labels = points.map((p, i) => (i % step === 0 || i === points.length - 1 ? `<span style="left:${(i + 0.5) * w}%">${esc(p.label)}</span>` : '')).join('')
+  return `<div class="chart" style="--h:${height}px">
+    <div class="chart-grid"><span>${format(nice)}</span><span>${format(nice / 2)}</span><span>0</span></div>
+    <svg class="chart-svg" preserveAspectRatio="none" role="img" aria-label="Bar chart">${bars}</svg>
+    <div class="chart-x">${labels}</div></div>`
+}
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)))
+  const n = v / p
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p
+}
+
+/** Horizontal bars for ranked lists (top dishes, areas). rows: [{ label, value, note }] */
+export function rankBars(rows, format = rupees) {
+  const max = Math.max(1, ...rows.map((r) => r.value))
+  return `<ol class="rank">${rows
+    .map((r) => `<li><div class="rank-top"><span>${esc(r.label)}</span><b>${format(r.value)}</b></div>
+      <div class="rank-track"><div class="rank-fill" style="width:${Math.max(2, (r.value / max) * 100)}%"></div></div>${r.note ? `<span class="muted">${esc(r.note)}</span>` : ''}</li>`)
+    .join('')}</ol>`
+}
+
+// ---- Icons (Feather-style line icons) ----
+
+const ICONS = {
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  orders: '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="13" y2="15"/>',
+  bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.5 1-2 1-3.5M12 7.5c0-1.5 1-2 1-3.5M16 7.5c0-1.5 1-2 1-3.5"/>',
+  truck: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+  card: '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  chart: '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+  box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+  layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+  tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+  bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  more: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  nav: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  message: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+  printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  install: '<rect x="5" y="2" width="14" height="20" rx="2"/><polyline points="9 11 12 14 15 11"/><line x1="12" y1="6" x2="12" y2="14"/>',
+  left: '<polyline points="15 18 9 12 15 6"/>',
+  right: '<polyline points="9 18 15 12 9 6"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  rupee: '<path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10"/>',
+  gift: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
+  pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+  skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+}
+export const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`

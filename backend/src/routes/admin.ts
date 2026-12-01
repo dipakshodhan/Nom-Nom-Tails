@@ -11,6 +11,9 @@ import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
+import { adminOffersRouter } from './adminOffers.js'
+import { adminOpsRouter } from './adminOps.js'
+import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
@@ -20,6 +23,10 @@ adminRouter.use(requireUser, requireAdmin)
 
 // Delivery areas / serviceable pincodes
 adminRouter.use('/pincodes', adminPincodesRouter)
+// Kitchen sheet, delivery run, payments, subscription calendar, sales, customer view, CSV export
+adminRouter.use(adminOpsRouter)
+// Coupons and referral settings
+adminRouter.use(adminOffersRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()
@@ -87,6 +94,7 @@ const productSchema = z.object({
   nutrition: nutritionSchema.default(null),
   benefits: z.string().max(2000).default(''),
   isCommunityMeal: z.boolean().default(false),
+  dailyCapacity: z.number().int().min(1).max(100000).nullable().default(null),
 })
 
 adminRouter.get('/products', async (_req, res) => {
@@ -96,9 +104,11 @@ adminRouter.get('/products', async (_req, res) => {
 adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
   const row = await one(
-    `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens, p.nutrition, p.benefits, p.isCommunityMeal],
+    `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal,
+                           daily_capacity)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens, p.nutrition, p.benefits, p.isCommunityMeal,
+      p.dailyCapacity],
   )
   ok(res, product(row), 201)
 })
@@ -111,7 +121,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
   const p = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
   const row = await one(
     `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
-            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, updated_at=now()
+            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
@@ -126,6 +136,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.nutrition === undefined ? current.nutrition : p.nutrition,
       p.benefits ?? current.benefits,
       p.isCommunityMeal ?? current.is_community_meal,
+      p.dailyCapacity === undefined ? current.daily_capacity : p.dailyCapacity,
     ],
   )
   ok(res, product(row))
@@ -273,21 +284,31 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     // Lock the order so a kindness contribution added at the same moment can't change its total under us.
     const current = await one('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [req.params.id], db)
     if (!current) throw notFound('Order not found')
+    let total = current.total_amount
+    let creditUsed = current.credit_used
+    // Cancelling gives back any credit the customer spent on the order; it then owes the full amount if reopened.
+    if (body.status === 'CANCELLED' && current.status !== 'CANCELLED' && creditUsed > 0) {
+      await addCredit(current.user_id, creditUsed, 'Order cancelled, credit returned', current.id, db)
+      total += creditUsed
+      creditUsed = 0
+    }
     const paid = body.paidAmount ?? current.paid_amount
-    const paymentStatus = paid <= 0 ? 'UNSETTLED' : paid >= current.total_amount ? 'SETTLED' : 'PARTIAL'
+    const paymentStatus = paid >= total ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
+    const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
     await query(
-      `UPDATE orders SET status = $2, admin_note = $3, paid_amount = $4, payment_status = $5, payment_method = $6, updated_at = now()
+      `UPDATE orders SET status = $2, admin_note = $3, paid_amount = $4, payment_status = $5, payment_method = $6,
+              total_amount = $7, credit_used = $8, updated_at = now()
         WHERE id = $1`,
-      [
-        current.id,
-        body.status ?? current.status,
-        body.adminNote === undefined ? current.admin_note : body.adminNote,
-        paid,
-        paymentStatus,
-        body.paymentMethod === undefined ? current.payment_method : body.paymentMethod,
-      ],
+      [current.id, body.status ?? current.status, body.adminNote === undefined ? current.admin_note : body.adminNote, paid, paymentStatus, method, total, creditUsed],
       db,
     )
+    // Keep a dated record of every change in what was collected, for the payment tracker.
+    if (paid !== current.paid_amount) {
+      await query('INSERT INTO payments (order_id, amount, method, recorded_by) VALUES ($1, $2, $3, $4)', [current.id, paid - current.paid_amount, method, req.user!.id], db)
+    }
+    if (paymentStatus === 'SETTLED' && current.payment_status !== 'SETTLED' && (body.status ?? current.status) !== 'CANCELLED') {
+      await rewardReferrer(current.user_id, current.id, db)
+    }
     if (body.status && body.status !== current.status && statusMessages[body.status]) {
       const [title, text] = statusMessages[body.status]
       await notify(current.user_id, `ORDER_${body.status}`, title, text, db)
@@ -320,19 +341,40 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
       status: z.enum(['PENDING', 'ACTIVE', 'PAUSED', 'CANCELLED', 'EXPIRED']).optional(),
       endDate: z.string().refine(isValidDate).optional(),
       isAutoRenew: z.boolean().optional(),
+      paidAmount: money.optional(),
+      paymentMethod: z.enum(['CASH', 'ONLINE', 'UPI']).nullable().optional(),
     }),
     req.body,
   )
-  const current = await one('SELECT * FROM subscriptions WHERE id = $1', [req.params.id])
-  if (!current) throw notFound('Subscription not found')
-  const row = await one(
-    'UPDATE subscriptions SET status=$2, end_date=$3, is_auto_renew=$4, updated_at=now() WHERE id=$1 RETURNING *',
-    [current.id, body.status ?? current.status, body.endDate ?? current.end_date, body.isAutoRenew ?? current.is_auto_renew],
-  )
+  const row = await tx(async (db) => {
+    const current = await one('SELECT * FROM subscriptions WHERE id = $1 FOR UPDATE', [req.params.id], db)
+    if (!current) throw notFound('Subscription not found')
+    const paid = body.paidAmount ?? current.paid_amount
+    const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
+    const updated = await one(
+      `UPDATE subscriptions SET status=$2, end_date=$3, is_auto_renew=$4, paid_amount=$5, payment_status=$6, payment_method=$7, updated_at=now()
+        WHERE id=$1 RETURNING *`,
+      [
+        current.id,
+        body.status ?? current.status,
+        body.endDate ?? current.end_date,
+        body.isAutoRenew ?? current.is_auto_renew,
+        paid,
+        paid >= current.price ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL',
+        method,
+      ],
+      db,
+    )
+    if (paid !== current.paid_amount) {
+      await query('INSERT INTO payments (subscription_id, amount, method, recorded_by) VALUES ($1, $2, $3, $4)', [current.id, paid - current.paid_amount, method, req.user!.id], db)
+    }
+    return { current, updated: updated! }
+  })
+  const current = row.current
   if (body.status && body.status !== current.status) {
     await notify(current.user_id, `SUBSCRIPTION_${body.status}`, 'Subscription updated', `Your subscription is now ${body.status.toLowerCase()}.`)
   }
-  ok(res, subscription(row))
+  ok(res, subscription(row.updated))
 })
 
 // ---- Kindness campaigns ----
@@ -411,17 +453,23 @@ adminRouter.get('/users', async (req, res) => {
 
 adminRouter.patch('/users/:id', async (req, res) => {
   const body = parse(
-    z.object({ role: z.enum(['CUSTOMER', 'ADMIN']).optional(), isLoyalty: z.boolean().optional(), isActive: z.boolean().optional() }),
+    z.object({
+      role: z.enum(['CUSTOMER', 'ADMIN']).optional(),
+      isLoyalty: z.boolean().optional(),
+      isActive: z.boolean().optional(),
+      adminNote: z.string().max(4000).optional(),
+    }),
     req.body,
   )
   if (req.params.id === req.user!.id && (body.role === 'CUSTOMER' || body.isActive === false)) throw badRequest('You cannot remove your own admin access.')
   const row = await one(
-    `UPDATE users SET role = COALESCE($2, role), is_loyalty = COALESCE($3, is_loyalty), is_active = COALESCE($4, is_active), updated_at = now()
-      WHERE id = $1 RETURNING id, role, is_loyalty, is_active`,
-    [req.params.id, body.role ?? null, body.isLoyalty ?? null, body.isActive ?? null],
+    `UPDATE users SET role = COALESCE($2, role), is_loyalty = COALESCE($3, is_loyalty), is_active = COALESCE($4, is_active),
+            admin_note = COALESCE($5, admin_note), updated_at = now()
+      WHERE id = $1 RETURNING id, role, is_loyalty, is_active, admin_note`,
+    [req.params.id, body.role ?? null, body.isLoyalty ?? null, body.isActive ?? null, body.adminNote ?? null],
   )
   if (!row) throw notFound('User not found')
-  ok(res, { id: row.id, role: row.role, isLoyalty: row.is_loyalty, isActive: row.is_active })
+  ok(res, { id: row.id, role: row.role, isLoyalty: row.is_loyalty, isActive: row.is_active, adminNote: row.admin_note })
 })
 
 /** Creates a staff account, or a customer on their behalf (e.g. a phone order). */
