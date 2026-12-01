@@ -33,7 +33,8 @@ adminRouter.get('/stats', async (_req, res) => {
       (SELECT COUNT(*) FROM orders)::int AS orders,
       (SELECT COUNT(*) FROM orders WHERE status = 'PENDING')::int AS pending_orders,
       (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND status <> 'CANCELLED')::int AS deliveries_today,
-      (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status <> 'CANCELLED')::bigint AS revenue,
+      ((SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status <> 'CANCELLED')
+        - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE o.status <> 'CANCELLED'))::bigint AS revenue,
       (SELECT COUNT(*) FROM subscriptions WHERE status = 'ACTIVE')::int AS active_subscriptions`)
   ok(res, {
     customers: row.customers,

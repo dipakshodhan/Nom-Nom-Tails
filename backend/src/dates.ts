@@ -21,3 +21,9 @@ export function isValidDate(date: string) {
 export function slotLabel(s: { day: string; start_time: string; end_time: string }) {
   return `${s.day} ${s.start_time}-${s.end_time}`
 }
+
+/** Whole months a subscription covers (meal plan prices are per month), at least 1. */
+export function monthsBetween(start: string, end: string) {
+  const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000
+  return Math.max(1, Math.round(days / 30.44))
+}

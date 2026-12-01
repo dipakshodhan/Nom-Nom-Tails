@@ -128,7 +128,7 @@ const views = {
   async dashboard() {
     const s = await api('/admin/stats')
     view.innerHTML = `<div class="stats">
-      ${[['Deliveries today', s.deliveriesToday], ['Pending orders', s.pendingOrders], ['All orders', s.orders], ['Revenue (not cancelled)', rupees(s.revenue)], ['Active subscriptions', s.activeSubscriptions], ['Customers', s.customers]]
+      ${[['Deliveries today', s.deliveriesToday], ['Pending orders', s.pendingOrders], ['All orders', s.orders], ['Revenue (not cancelled, excl. kindness)', rupees(s.revenue)], ['Active subscriptions', s.activeSubscriptions], ['Customers', s.customers]]
         .map(([l, v]) => `<div class="card stat"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}
     </div>`
   },
@@ -147,7 +147,7 @@ const views = {
         <td><b>${fmtDate(o.deliveryDate)}</b><div class="muted">${esc(o.slot || '')}</div><div class="muted">#${esc(o.id.slice(-8))}</div></td>
         <td>${esc(o.customer.name)}<div class="muted">${esc(o.customer.phone || '')}<br>${esc(o.customer.email)}</div></td>
         <td>${o.items.map((i) => `${i.quantity} × ${esc((i.dish || i.product).name)}`).join('<br>')}</td>
-        <td>${rupees(o.settlement.totalAmount)}${(o.contributions || []).map((c) => `<div class="muted">+ ${rupees(c.amount)} for ${esc(c.campaign)}</div>`).join('')}</td>
+        <td>${rupees(o.settlement.totalAmount)}${(o.contributions || []).map((c) => `<div class="muted">incl. ${rupees(c.amount)} for ${esc(c.campaign)}</div>`).join('')}</td>
         <td><span class="pill ${o.settlement.status === 'SETTLED' ? 'on' : ''}">${esc(o.settlement.status || 'UNSETTLED')}</span>
           <div class="muted">${rupees(o.settlement.paidAmount)} paid${o.settlement.method ? ' · ' + esc(o.settlement.method) : ''}</div>
           <button class="small ghost" data-pay="${o.id}">Record payment</button></td>

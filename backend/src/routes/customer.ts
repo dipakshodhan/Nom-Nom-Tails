@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx } from '../db.js'
-import { isValidDate, slotLabel, todayIST, weekdayOf } from '../dates.js'
+import { isValidDate, monthsBetween, slotLabel, todayIST, weekdayOf } from '../dates.js'
 import { badRequest, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
@@ -133,7 +133,7 @@ customerRouter.post('/subscriptions', async (req, res) => {
     const s = await one(
       `INSERT INTO subscriptions (user_id, meal_plan_id, time_slot_id, slot_label, start_date, end_date, is_auto_renew, price, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ACTIVE') RETURNING *`,
-      [req.user!.id, plan.id, slot.id, slotLabel(slot), body.startDate, body.endDate, body.isAutoRenew, plan.price],
+      [req.user!.id, plan.id, slot.id, slotLabel(slot), body.startDate, body.endDate, body.isAutoRenew, plan.price * monthsBetween(body.startDate, body.endDate)],
       db,
     )
     await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${plan.name} subscription starts on ${body.startDate}.`, db)
@@ -161,12 +161,27 @@ customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
     [req.user!.id],
   )
   if (!order) throw badRequest('Add a contribution while placing an order.')
-  const row =
-    (await one(
+  const row = await tx(async (db) => {
+    const inserted = await one(
       `INSERT INTO campaign_contributions (campaign_id, user_id, order_id, amount, status) VALUES ($1, $2, $3, $4, 'PENDING')
        ON CONFLICT (order_id, campaign_id) WHERE order_id IS NOT NULL DO NOTHING
        RETURNING id, amount, status, created_at`,
       [campaign.id, req.user!.id, order.id, campaign.cost_amount],
-    )) ?? (await one('SELECT id, amount, status, created_at FROM campaign_contributions WHERE order_id = $1 AND campaign_id = $2', [order.id, campaign.id]))
+      db,
+    )
+    if (!inserted) {
+      return one('SELECT id, amount, status, created_at FROM campaign_contributions WHERE order_id = $1 AND campaign_id = $2', [order.id, campaign.id], db)
+    }
+    // The contribution is collected with the order, so it becomes part of what the customer pays for it.
+    await query(
+      `UPDATE orders SET total_amount = total_amount + $2,
+              payment_status = CASE WHEN paid_amount <= 0 THEN 'UNSETTLED' WHEN paid_amount >= total_amount + $2 THEN 'SETTLED' ELSE 'PARTIAL' END,
+              updated_at = now()
+        WHERE id = $1`,
+      [order.id, inserted.amount],
+      db,
+    )
+    return inserted
+  })
   ok(res, { id: row.id, campaignId: campaign.id, orderId: order.id, amount: row.amount, status: row.status, createdAt: row.created_at }, 201)
 })

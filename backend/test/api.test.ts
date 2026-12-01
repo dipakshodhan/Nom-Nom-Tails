@@ -210,8 +210,17 @@ describe('Nom Nom Tails API', () => {
     })
     assert.equal(res.status, 201)
     assert.equal(res.body.data.status, 'ACTIVE')
+    assert.equal(res.body.data.price, 105000) // at least one month
+    // Meal plan prices are per month, so a 3-month subscription costs 3 months
+    const end = new Date(`${start}T00:00:00Z`)
+    end.setUTCMonth(end.getUTCMonth() + 3)
+    const three = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
+      mealPlanId: plans.body.data[0].id, timeSlotId: slotId, startDate: start, endDate: end.toISOString().slice(0, 10), isAutoRenew: false,
+    })
+    assert.equal(three.status, 201)
+    assert.equal(three.body.data.price, 315000)
     const mine = await request(app).get('/api/customer/subscriptions').set(auth(customer))
-    assert.equal(mine.body.data.length, 1)
+    assert.equal(mine.body.data.length, 2)
   })
 
   test('kindness contributions count only once the order is paid', async () => {
@@ -230,9 +239,18 @@ describe('Nom Nom Tails API', () => {
     const denied = await request(app).post(`/api/customer/campaigns/${id}/contributions`).set(auth(other.body.data.token)).send({})
     assert.equal(denied.status, 400)
 
-    // Recording full payment on the order makes it count
+    // The contribution is added to what the customer pays for the order (once, despite the second call)
     const orderId = res.body.data.orderId
-    const paid = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 7000, paymentMethod: 'UPI' })
+    const withGift = await request(app).get('/api/customer/orders').set(auth(customer))
+    assert.equal(withGift.body.data.find((o: any) => o.id === orderId).settlement.totalAmount, 7000 + 25000)
+
+    // Paying only the food leaves the order part-paid and the contribution pending
+    const part = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 7000, paymentMethod: 'UPI' })
+    assert.equal(part.body.data.settlement.status, 'PARTIAL')
+    assert.equal(part.body.data.contributions[0].status, 'PENDING')
+
+    // Recording full payment on the order makes it count
+    const paid = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(admin)).send({ paidAmount: 32000, paymentMethod: 'UPI' })
     assert.equal(paid.body.data.settlement.status, 'SETTLED')
     assert.equal(paid.body.data.contributions[0].status, 'SUCCESS')
     again = await request(app).get('/api/customer/campaigns').set(auth(customer))
@@ -251,6 +269,7 @@ describe('Nom Nom Tails API', () => {
   test('admin stats and image upload', async () => {
     const stats = await request(app).get('/api/admin/stats').set(auth(admin))
     assert.equal(stats.body.data.orders, 1)
+    assert.equal(stats.body.data.revenue, 7000) // kindness contributions are not revenue
     assert.equal(stats.body.data.customers, 2)
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex')
     const up = await request(app).post('/api/admin/uploads').set(auth(admin)).attach('file', png, { filename: 'x.png', contentType: 'image/png' })
