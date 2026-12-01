@@ -1,0 +1,76 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AuthApi, MeApi } from '../lib/api'
+import type { User } from '../types'
+
+const TOKEN_KEY = 'nom_nom_token'
+const authApi = new AuthApi()
+const meApi = new MeApi()
+
+interface AuthContextValue {
+  user: User | null
+  token: string | null
+  isLoading: boolean
+  login: (email: string, password: string) => Promise<User>
+  register: (name: string, email: string, password: string) => Promise<User>
+  logout: () => void
+  refreshUser: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY))
+  const [user, setUser] = useState<User | null>(null)
+  const [isLoading, setIsLoading] = useState(!!localStorage.getItem(TOKEN_KEY))
+
+  useEffect(() => {
+    if (!token) return
+    meApi
+      .getMe(token)
+      .then(setUser)
+      .catch(() => {
+        localStorage.removeItem(TOKEN_KEY)
+        setToken(null)
+      })
+      .finally(() => setIsLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await authApi.login({ email, password })
+    localStorage.setItem(TOKEN_KEY, res.token)
+    setToken(res.token)
+    setUser(res.user)
+    return res.user
+  }, [])
+
+  const register = useCallback(async (name: string, email: string, password: string) => {
+    const res = await authApi.register({ name, email, password })
+    localStorage.setItem(TOKEN_KEY, res.token)
+    setToken(res.token)
+    setUser(res.user)
+    return res.user
+  }, [])
+
+  const logout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY)
+    setToken(null)
+    setUser(null)
+  }, [])
+
+  const refreshUser = useCallback(async () => {
+    if (token) setUser(await meApi.getMe(token))
+  }, [token])
+
+  const value = useMemo(
+    () => ({ user, token, isLoading, login, register, logout, refreshUser }),
+    [user, token, isLoading, login, register, logout, refreshUser],
+  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
+  return ctx
+}

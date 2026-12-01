@@ -1,0 +1,731 @@
+import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  FiArrowLeft,
+  FiBriefcase,
+  FiCheck,
+  FiChevronDown,
+  FiChevronUp,
+  FiClock,
+  FiHeart,
+  FiHome,
+  FiLoader,
+  FiMapPin,
+  FiNavigation,
+  FiPlus,
+} from 'react-icons/fi'
+import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
+import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
+import { useAuth } from '../context/AuthContext'
+import { useCart } from '../context/CartContext'
+import { useAddresses } from '../hooks/useAddresses'
+import { formatAddress } from '../lib/addressStore'
+import { CampaignsApi, OrdersApi, TimeSlotsApi } from '../lib/api'
+import { reverseGeocode } from '../lib/geocode'
+import { kindnessFromOrders } from '../lib/kindness'
+import { drawKindnessBadge } from '../lib/kindnessBadge'
+import { toRupees } from '../lib/money'
+import type { AddressInput, AddressType, Campaign, Day, TimeSlot } from '../types'
+
+/** Earliest delivery is this many days from today. */
+const MIN_LEAD_DAYS = 2
+const MONTHLY_GOAL = 5000
+
+const timeSlotsApi = new TimeSlotsApi()
+const ordersApi = new OrdersApi()
+const campaignsApi = new CampaignsApi()
+
+const ADDRESS_TYPES: Record<AddressType, { label: string; icon: ReactNode }> = {
+  HOME: { label: 'Home', icon: <FiHome size={12} /> },
+  WORK: { label: 'Work', icon: <FiBriefcase size={12} /> },
+  OTHER: { label: 'Other', icon: <FiMapPin size={12} /> },
+}
+
+export default function Checkout() {
+  const navigate = useNavigate()
+  const { items, totalPrice, clearCart } = useCart()
+  const { token } = useAuth()
+  const { addresses, addAddress } = useAddresses()
+
+  const [step, setStep] = useState<'details' | 'success'>('details')
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null)
+  const [addingAddress, setAddingAddress] = useState(false)
+  const [form, setForm] = useState<AddressInput>(emptyAddress)
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+  const [showAllAddresses, setShowAllAddresses] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [slots, setSlots] = useState<TimeSlot[] | null>(null)
+  const slotsLoading = !!token && slots === null
+  /** deliveryDate (YYYY-MM-DD) → timeSlotId */
+  const [selections, setSelections] = useState<Record<string, string>>({})
+  const [slotSheetOpen, setSlotSheetOpen] = useState(false)
+  const [sheetDay, setSheetDay] = useState<Day | null>(null)
+  const [sheetDate, setSheetDate] = useState<string | null>(null)
+  const [cursor, setCursor] = useState(currentMonth)
+  const [placing, setPlacing] = useState(false)
+  const [error, setError] = useState('')
+  const [orderId, setOrderId] = useState('')
+  const [placedDates, setPlacedDates] = useState<string[]>([])
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [campaignId, setCampaignId] = useState<string | null>(null)
+  const [pastKindness, setPastKindness] = useState(0)
+  const [pastOrderCount, setPastOrderCount] = useState(0)
+  const [thisOrderKindness, setThisOrderKindness] = useState(0)
+
+  const campaign = campaigns.find((c) => c.id === campaignId) ?? null
+  const deliveryCount = Math.max(1, Object.keys(selections).length)
+  const grandTotal = toRupees(totalPrice) * deliveryCount + (campaign ? toRupees(campaign.costAmount) : 0)
+  const kindness = Math.round(toRupees(totalPrice) * 0.05)
+  const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
+
+  const weeks = useMemo(() => {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const activeDays = new Set((slots ?? []).filter((s) => s.isActive).map((s) => s.day))
+    return buildWeeks(cursor, (date) => {
+      const daysAway = Math.floor((date.getTime() - today.getTime()) / 86400000)
+      return {
+        date,
+        dateStr: toDateString(date),
+        hasSlots: activeDays.has(DAYS[date.getDay()]),
+        isPast: daysAway < MIN_LEAD_DAYS,
+        isToday: daysAway === 0,
+      }
+    })
+  }, [cursor, slots])
+
+  useEffect(() => {
+    if (!token) return
+    timeSlotsApi
+      .listActive(token)
+      .then(setSlots)
+      .catch(() => {
+        setSlots([])
+        setError('Failed to load delivery slots. Please refresh.')
+      })
+    campaignsApi.list(token).then(setCampaigns).catch(() => {})
+    ordersApi
+      .listMine(token)
+      .then((orders) => {
+        const { total, count } = kindnessFromOrders(orders)
+        setPastKindness(total)
+        setPastOrderCount(count)
+      })
+      .catch(() => {})
+  }, [token])
+
+  const activeAddressId = selectedAddressId ?? addresses[0]?.id ?? null
+
+  const setField = (key: keyof AddressInput) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }))
+
+  const useGps = () => {
+    if (!('geolocation' in navigator)) return
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude } = pos.coords
+        try {
+          const parts = (await reverseGeocode(latitude, longitude)).split(', ')
+          setForm((f) => ({
+            ...f,
+            lat: latitude,
+            lng: longitude,
+            line1: f.line1 || parts[0] || f.line1,
+            city: f.city || parts[1] || f.city,
+          }))
+        } catch {
+          setForm((f) => ({ ...f, lat: latitude, lng: longitude }))
+        }
+        setLocating(false)
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 8000 },
+    )
+  }
+
+  const saveNewAddress = async () => {
+    const errors = validateAddress(form)
+    setFormErrors(errors)
+    if (Object.keys(errors).length > 0) return
+    let created
+    try {
+      created = await addAddress(form)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this address. Please try again.')
+      return
+    }
+    setError('')
+    setSelectedAddressId(created.id)
+    setAddingAddress(false)
+    setForm(emptyAddress())
+    setFormErrors({})
+  }
+
+  const placeOrder = async () => {
+    const address = addresses.find((a) => a.id === activeAddressId)
+    if (!address) {
+      setError('Please select or add a delivery address.')
+      return
+    }
+    if (Object.keys(selections).length === 0) {
+      setError('Please select at least one delivery date and time slot.')
+      return
+    }
+    if (!token) {
+      navigate('/login')
+      return
+    }
+    setError('')
+    setPlacing(true)
+    try {
+      let firstId = orderId
+      const dates = [...placedDates]
+      for (const [deliveryDate, timeSlotId] of Object.entries(selections)) {
+        const order = await ordersApi.create(token, {
+          items: items.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity })),
+          deliveryDate,
+          addressId: address.id,
+          timeSlotId,
+        })
+        firstId ||= order.id
+        dates.push(deliveryDate)
+        // Remember placed orders, so trying again after an error doesn't place them twice.
+        setOrderId(firstId)
+        setPlacedDates([...dates])
+        setSelections((s) => {
+          const next = { ...s }
+          delete next[deliveryDate]
+          return next
+        })
+      }
+      if (campaignId) {
+        try {
+          await campaignsApi.contribute(token, campaignId)
+        } catch {
+          /* contribution failures don't block the order */
+        }
+      }
+      setOrderId(firstId)
+      setThisOrderKindness(kindness * dates.length + campaignRupees)
+      clearCart()
+      setStep('success')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to place order. Try again.')
+    } finally {
+      setPlacing(false)
+    }
+  }
+
+  if (step === 'success') {
+    const totalRaised = pastKindness + thisOrderKindness
+    const percent = Math.min(100, Math.round((totalRaised / MONTHLY_GOAL) * 100))
+
+    const shareBadge = async () => {
+      const blob = await drawKindnessBadge({
+        totalRaised,
+        thisOrder: thisOrderKindness,
+        percent,
+        ordersMade: pastOrderCount + 1,
+      })
+      if (blob) {
+        const file = new File([blob], 'kindness-badge.png', { type: 'image/png' })
+        if (navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'My Kindness Badge',
+              text: `I just raised ₹${totalRaised} for stray dogs! #NomNomTails`,
+            })
+            return
+          } catch {
+            /* fall through to download */
+          }
+        }
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'kindness-badge.png'
+        a.click()
+        URL.revokeObjectURL(url)
+        return
+      }
+      const text = `I just contributed ₹${thisOrderKindness} to stray dog rescue through Nom Nom Tails! #NomNomTails`
+      if (navigator.share) await navigator.share({ text }).catch(() => {})
+    }
+
+    return (
+      <div className="min-h-screen bg-orange-50">
+        <div className="max-w-sm mx-auto flex flex-col">
+          <div className="flex flex-col items-center pt-12 pb-6 px-4">
+            <div className="w-20 h-20 rounded-full bg-orange-500 flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
+              <FiCheck size={36} className="text-white" strokeWidth={3} />
+            </div>
+            <h2 className="text-2xl font-black text-gray-900 mb-1">Order Placed! 🎉</h2>
+            <p className="text-gray-500 text-sm mb-0.5 text-center">
+              Delivery on{' '}
+              {placedDates
+                .slice()
+                .sort()
+                .map((d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }))
+                .join(', ')}
+            </p>
+            <p className="text-gray-400 text-xs font-mono">Order ID: {orderId.slice(0, 12)}…</p>
+          </div>
+          <div
+            className="mx-4 rounded-3xl overflow-hidden mb-5"
+            style={{ background: 'linear-gradient(145deg, #3b2a22 0%, #4a3328 60%, #5e3c2a 100%)' }}
+          >
+            <div className="p-5">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-11 h-11 bg-orange-500 rounded-xl flex items-center justify-center text-xl flex-shrink-0">🌱</div>
+                <div>
+                  <p className="font-bold text-white text-sm">Your Kindness Meter</p>
+                  <p className="text-xs text-orange-300">You just made a difference!</p>
+                </div>
+              </div>
+              <p className="text-xs text-orange-300 mb-1.5">
+                Total impact: ₹{totalRaised.toLocaleString('en-IN')} raised ({percent}% to monthly goal)
+              </p>
+              <div className="w-full h-2.5 rounded-full overflow-hidden mb-4" style={{ background: 'rgba(255,255,255,0.1)' }}>
+                <div
+                  className="h-full bg-orange-500 rounded-full"
+                  style={{ width: `${percent}%`, transition: 'width 1.2s ease-out' }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-4">
+                {[
+                  { label: 'Total Raised', value: `₹${totalRaised.toLocaleString('en-IN')}`, color: 'text-orange-400' },
+                  { label: 'Orders Made', value: String(pastOrderCount + 1), color: 'text-amber-400' },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-xl p-2.5 text-center" style={{ background: 'rgba(255,255,255,0.07)' }}>
+                    <p className={`text-sm font-black ${s.color}`}>{s.value}</p>
+                    <p className="text-[10px] text-orange-400/70 mt-0.5">{s.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.07)' }}>
+                <p className="text-xs text-orange-100 leading-relaxed">
+                  🐕 <span className="text-orange-400 font-bold">Your ₹{thisOrderKindness} from this order</span> just helped
+                  fund care for a stray dog in Bangalore. Thank you!
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="px-4 flex flex-col gap-3">
+            <button
+              onClick={shareBadge}
+              className="w-full border-2 border-orange-500 text-orange-700 font-bold py-4 rounded-2xl text-sm transition-colors hover:bg-orange-50"
+            >
+              🏅 Share My Kindness Badge
+            </button>
+            <button
+              onClick={() => navigate('/orders')}
+              className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl transition-colors text-sm"
+            >
+              📦 Track My Order
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const visibleAddresses = showAllAddresses || addresses.length <= 2 ? addresses : addresses.slice(0, 2)
+
+  return (
+    <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-8">
+      <div className="pt-6 pb-4 flex items-center gap-3">
+        <button onClick={() => navigate('/cart')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
+          <FiArrowLeft size={20} className="text-gray-700" />
+        </button>
+        <h1 className="text-xl font-bold text-gray-900">Checkout</h1>
+      </div>
+
+      {/* Delivery address */}
+      <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
+        <div className="px-4 pt-4 pb-2 border-b border-gray-50 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <FiMapPin size={16} className="text-orange-700" />
+            <h3 className="font-bold text-gray-800 text-sm">Delivery Address</h3>
+          </div>
+          {addresses.length > 0 && (
+            <button onClick={() => navigate('/profile/address')} className="text-xs text-orange-700 font-semibold">
+              Manage
+            </button>
+          )}
+        </div>
+        <div className="divide-y divide-gray-50">
+          {visibleAddresses.map((addr) => {
+            const selected = addr.id === activeAddressId
+            const type = ADDRESS_TYPES[addr.type]
+            return (
+              <button
+                key={addr.id}
+                onClick={() => {
+                  setSelectedAddressId(addr.id)
+                  setAddingAddress(false)
+                }}
+                className={`w-full text-left px-4 py-4 transition-colors ${selected ? 'bg-orange-50' : 'hover:bg-gray-50'}`}
+              >
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5">
+                    <RadioDot selected={selected} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                      <span
+                        className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${
+                          selected ? 'bg-orange-500 text-cocoa' : 'bg-gray-100 text-gray-500'
+                        }`}
+                      >
+                        {type.icon} {type.label}
+                      </span>
+                      <span className="text-sm font-bold text-gray-800 truncate">{addr.fullName}</span>
+                      <span className="text-xs text-gray-400">{addr.phone}</span>
+                    </div>
+                    <p className="text-xs text-gray-500 leading-relaxed">{formatAddress(addr)}</p>
+                    {selected && (
+                      <div className="mt-3">
+                        <span className="inline-block bg-orange-500 text-cocoa text-xs font-bold px-4 py-1.5 rounded-lg tracking-wide">
+                          DELIVER HERE
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </button>
+            )
+          })}
+          {addresses.length > 2 && (
+            <button
+              onClick={() => setShowAllAddresses((v) => !v)}
+              className="w-full flex items-center justify-center gap-1 py-3 text-xs text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              {showAllAddresses ? (
+                <>
+                  <FiChevronUp size={13} /> Show less
+                </>
+              ) : (
+                <>
+                  <FiChevronDown size={13} /> {addresses.length - 2} more address{addresses.length - 2 > 1 ? 'es' : ''}
+                </>
+              )}
+            </button>
+          )}
+          {!addingAddress && (
+            <button
+              onClick={() => {
+                setAddingAddress(true)
+                setSelectedAddressId(null)
+              }}
+              className="w-full flex items-center gap-3 px-4 py-4 text-left hover:bg-gray-50 transition-colors"
+            >
+              <div className="w-5 h-5 rounded-full border-2 border-gray-300 flex-shrink-0 flex items-center justify-center">
+                <FiPlus size={10} className="text-gray-400" />
+              </div>
+              <span className="text-sm font-semibold text-orange-700">Add New Address</span>
+            </button>
+          )}
+          {addingAddress && (
+            <div className="px-4 py-4 bg-orange-50">
+              <div className="flex items-center gap-3 mb-4">
+                <RadioDot selected />
+                <span className="text-sm font-bold text-gray-800">Add New Address</span>
+              </div>
+              <div className="flex gap-2 mb-4">
+                {(Object.keys(ADDRESS_TYPES) as AddressType[]).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setForm((f) => ({ ...f, type: t }))}
+                    className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                      form.type === t ? 'bg-orange-500 text-cocoa border-orange-500' : 'bg-white text-gray-500 border-gray-200'
+                    }`}
+                  >
+                    {ADDRESS_TYPES[t].icon} {ADDRESS_TYPES[t].label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={useGps}
+                disabled={locating}
+                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-700 text-xs font-semibold mb-1 disabled:opacity-60"
+              >
+                {locating ? <FiLoader size={13} className="animate-spin" /> : <FiNavigation size={13} />}
+                {locating ? 'Detecting…' : 'Use current GPS location'}
+                {form.lat && <span className="ml-auto text-green-600 font-normal">✓ Located</span>}
+              </button>
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <AddressField label="Full Name" value={form.fullName} onChange={setField('fullName')} placeholder="Name" error={formErrors.fullName} />
+                  <AddressField label="Phone" value={form.phone} onChange={setField('phone')} placeholder="Phone" type="tel" error={formErrors.phone} />
+                </div>
+                <AddressField label="Address Line 1" value={form.line1} onChange={setField('line1')} placeholder="House no, Street, Area" error={formErrors.line1} />
+                <AddressField label="Address Line 2 (optional)" value={form.line2} onChange={setField('line2')} placeholder="Landmark" />
+                <div className="grid grid-cols-3 gap-3">
+                  <AddressField label="City" value={form.city} onChange={setField('city')} placeholder="City" error={formErrors.city} />
+                  <AddressField label="State" value={form.state} onChange={setField('state')} placeholder="State" error={formErrors.state} />
+                  <AddressField label="PIN" value={form.pin} onChange={setField('pin')} placeholder="400001" type="number" error={formErrors.pin} />
+                </div>
+              </div>
+              <div className="flex gap-3 mt-4">
+                <button
+                  onClick={() => {
+                    setAddingAddress(false)
+                    setForm(emptyAddress())
+                    setFormErrors({})
+                  }}
+                  className="flex-1 border border-gray-200 bg-white text-gray-600 font-semibold py-2.5 rounded-xl text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={saveNewAddress}
+                  className="flex-1 bg-cocoa hover:bg-cocoa-soft text-white font-bold py-2.5 rounded-xl text-sm transition-colors tracking-wide"
+                >
+                  SAVE &amp; DELIVER HERE
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Delivery date & time */}
+      <div className="bg-white rounded-2xl pt-4 pb-4 shadow-sm mb-4">
+        <h3 className="text-sm font-semibold text-gray-800 mb-3 px-4 flex items-center gap-2">
+          <FiClock size={15} className="text-orange-700" /> Delivery Date &amp; Time
+        </h3>
+        {slotsLoading ? (
+          <div className="flex items-center justify-center py-4 gap-2 text-gray-400 text-sm px-4">
+            <FiLoader size={14} className="animate-spin" /> Loading slots…
+          </div>
+        ) : (slots ?? []).length === 0 ? (
+          <p className="text-xs text-gray-400 text-center py-2 px-4">No delivery slots available right now.</p>
+        ) : (
+          <div className="px-4">
+            <MonthNav cursor={cursor} onChange={setCursor} />
+            {weeks.map((week, wi) => (
+              <div key={wi} className="grid grid-cols-7">
+                {week.map((cell, ci) => {
+                  if (!cell) return <div key={ci} />
+                  const { date, dateStr, hasSlots, isPast } = cell
+                  const selected = dateStr in selections
+                  const disabled = isPast || !hasSlots
+                  return (
+                    <button
+                      key={ci}
+                      disabled={disabled}
+                      onClick={() => {
+                        setSheetDay(DAYS[date.getDay()])
+                        setSheetDate(dateStr)
+                        setSlotSheetOpen(true)
+                      }}
+                      className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
+                          ${
+                            selected
+                              ? 'bg-orange-500 text-cocoa'
+                              : disabled
+                                ? 'text-gray-200 cursor-not-allowed'
+                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
+                          }`}
+                    >
+                      {date.getDate()}
+                      {selected && (
+                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-white border-2 border-orange-500 rounded-full" />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            <CalendarLegend lastLabel="Unavailable" />
+          </div>
+        )}
+      </div>
+
+      {/* Order summary */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm mb-4">
+        <h3 className="font-semibold text-gray-800 mb-3 text-sm">Order Summary</h3>
+        <div className="flex flex-col gap-2">
+          {items.map((item) => {
+            const thing = item.dish ?? item.product!
+            return (
+              <div key={thing.id} className="flex justify-between text-sm">
+                <span className="text-gray-600">
+                  {thing.name} × {item.quantity}
+                </span>
+                <span className="font-medium text-gray-800">₹{toRupees(thing.price * item.quantity)}</span>
+              </div>
+            )
+          })}
+          {deliveryCount > 1 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">× {deliveryCount} deliveries</span>
+              <span className="font-medium text-gray-800">₹{toRupees(totalPrice) * deliveryCount}</span>
+            </div>
+          )}
+          {campaign && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">{campaign.name} (kindness)</span>
+              <span className="font-medium text-gray-800">₹{campaignRupees}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-bold text-gray-900">
+            <span>Total</span>
+            <span>₹{grandTotal}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Kindness contribution */}
+      <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-4">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-lg">🌱</span>
+          <h3 className="text-sm font-bold text-orange-700">Your Kindness Contribution</h3>
+        </div>
+        <div className="flex items-baseline gap-1 mb-0.5">
+          <span className="text-2xl font-black text-gray-900">₹{kindness}</span>
+          <span className="text-xs text-gray-500">from this order → stray dog rescue 🐕</span>
+        </div>
+        <p className="text-[11px] text-gray-400 mt-0.5">5% of every order is donated automatically — no extra charge</p>
+        {pastKindness > 0 && (
+          <p className="text-xs text-orange-700 font-bold mt-2">You've raised ₹{pastKindness.toLocaleString('en-IN')} total! 🐾</p>
+        )}
+      </div>
+
+      {/* Campaigns */}
+      {campaigns.length > 0 && (
+        <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
+          <div className="px-4 pt-4 pb-3 border-b border-gray-50 flex items-center gap-2">
+            <FiHeart size={16} className="text-orange-700" />
+            <h3 className="font-bold text-gray-800 text-sm">Support a Cause</h3>
+          </div>
+          <div className="divide-y divide-gray-50">
+            <button
+              onClick={() => setCampaignId(null)}
+              className={`w-full text-left px-4 py-3 flex items-center gap-3 transition-colors ${
+                campaignId === null ? 'bg-orange-50' : 'hover:bg-gray-50'
+              }`}
+            >
+              <RadioDot selected={campaignId === null} />
+              <span className="text-sm text-gray-500">No, thanks</span>
+            </button>
+            {campaigns.map((c) => {
+              const selected = campaignId === c.id
+              const raised = toRupees(c.summary.totalRaised)
+              const cost = toRupees(c.costAmount)
+              const pct = Math.min(100, cost > 0 ? Math.round((raised / cost) * 100) : 0)
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => setCampaignId(c.id)}
+                  className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors ${
+                    selected ? 'bg-orange-50' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  <div className="mt-0.5">
+                    <RadioDot selected={selected} />
+                  </div>
+                  {c.imageUrl ? (
+                    <img src={c.imageUrl} alt={c.name} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0 text-xl">🐾</div>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-gray-800 truncate">{c.name}</p>
+                      <span className="text-xs font-bold text-orange-700 flex-shrink-0">+₹{toRupees(c.costAmount)}</span>
+                    </div>
+                    {c.description && <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{c.description}</p>}
+                    <div className="mt-1.5 w-full h-1 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-orange-400 rounded-full" style={{ width: `${pct}%` }} />
+                    </div>
+                    <p className="text-[10px] text-gray-400 mt-0.5">
+                      ₹{raised} raised · {c.summary.successfulContributionCount} supporter
+                      {c.summary.successfulContributionCount === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
+        💳 Payment will be collected at the time of delivery (Cash / UPI)
+        {campaign && (
+          <p className="mt-1 text-xs text-orange-700">
+            ❤️ Includes ₹{toRupees(campaign.costAmount)} contribution to "{campaign.name}"
+          </p>
+        )}
+      </div>
+
+      {error && <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-4 text-sm text-red-600">{error}</div>}
+
+      <button
+        onClick={placeOrder}
+        disabled={placing}
+        className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition-colors text-base shadow-lg shadow-cocoa/15"
+      >
+        {placing
+          ? 'Placing order…'
+          : Object.keys(selections).length > 1
+            ? `Place ${Object.keys(selections).length} Orders · ₹${grandTotal}`
+            : `Place Order · ₹${grandTotal}`}
+      </button>
+
+      {slotSheetOpen && sheetDay && sheetDate && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center animate-fade-in" onClick={() => setSlotSheetOpen(false)}>
+          <div
+            className="bg-white w-full max-w-lg rounded-t-3xl md:rounded-3xl px-5 pt-4 animate-sheet-up md:animate-pop"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 80px)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-5" />
+            <h3 className="text-base font-bold text-gray-900 mb-0.5">Select Delivery Time</h3>
+            <p className="text-sm text-gray-500 mb-4">
+              {new Date(sheetDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </p>
+            <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh]">
+              {(slots ?? [])
+                .filter((s) => s.day === sheetDay)
+                .map((slot) => {
+                  const unavailable = !slot.isActive
+                  const selected = selections[sheetDate] === slot.id
+                  return (
+                    <button
+                      key={slot.id}
+                      disabled={unavailable}
+                      onClick={() => {
+                        setSelections((s) => ({ ...s, [sheetDate]: slot.id }))
+                        setSlotSheetOpen(false)
+                      }}
+                      className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 transition-all ${
+                        unavailable
+                          ? 'border-gray-100 bg-gray-50 opacity-40 cursor-not-allowed'
+                          : selected
+                            ? 'border-orange-400 bg-orange-50'
+                            : 'border-gray-200 hover:border-orange-300'
+                      }`}
+                    >
+                      <RadioDot selected={selected} />
+                      <div className="flex-1 text-left">
+                        <p className={`text-sm font-bold ${unavailable ? 'text-gray-400' : selected ? 'text-orange-700' : 'text-gray-800'}`}>
+                          {slot.startTime} – {slot.endTime}
+                        </p>
+                        {!slot.isActive && <p className="text-xs text-red-400 mt-0.5">Not available</p>}
+                      </div>
+                      {selected && <FiCheck size={16} className="text-orange-700 flex-shrink-0" />}
+                    </button>
+                  )
+                })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

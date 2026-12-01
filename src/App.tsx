@@ -1,0 +1,64 @@
+import type { ReactNode } from 'react'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import AppLayout from './components/AppLayout'
+import { AuthProvider } from './context/AuthContext'
+import { CartProvider } from './context/CartContext'
+import { ToastProvider } from './context/ToastContext'
+import Cart from './pages/Cart'
+import Checkout from './pages/Checkout'
+import DishDetail from './pages/DishDetail'
+import EditProfile from './pages/EditProfile'
+import Home from './pages/Home'
+import Kindness from './pages/Kindness'
+import Login from './pages/Login'
+import ManageAddresses from './pages/ManageAddresses'
+import NotificationSettings from './pages/NotificationSettings'
+import Notifications from './pages/Notifications'
+import Orders from './pages/Orders'
+import Premium from './pages/Premium'
+import Profile from './pages/Profile'
+import Settings from './pages/Settings'
+import Signup from './pages/Signup'
+import SubscriptionCheckout from './pages/SubscriptionCheckout'
+
+// Static hosts without SPA rewrites (e.g. a shared preview) can build with VITE_HASH_ROUTER=true.
+const Router = import.meta.env.VITE_HASH_ROUTER === 'true' ? HashRouter : BrowserRouter
+
+/** Entrance animation for screens outside the tabbed layout. */
+function Animated({ children }: { children: ReactNode }) {
+  return <div className="animate-page-in">{children}</div>
+}
+
+export default function App() {
+  return (
+    <Router>
+      <AuthProvider>
+        <CartProvider>
+          <ToastProvider>
+            <Routes>
+              <Route path="/login" element={<Animated><Login /></Animated>} />
+              <Route path="/signup" element={<Animated><Signup /></Animated>} />
+              <Route path="/orders" element={<Animated><Orders /></Animated>} />
+              <Route path="/profile/edit" element={<Animated><EditProfile /></Animated>} />
+              <Route path="/profile/address" element={<Animated><ManageAddresses /></Animated>} />
+              <Route path="/profile/notifications" element={<Animated><NotificationSettings /></Animated>} />
+              <Route path="/profile/settings" element={<Animated><Settings /></Animated>} />
+              <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
+              <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
+              <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
+              <Route element={<AppLayout />}>
+                <Route index element={<Home />} />
+                <Route path="/premium" element={<Premium />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="/kindness" element={<Kindness />} />
+                <Route path="/profile" element={<Profile />} />
+                <Route path="/checkout" element={<Checkout />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </ToastProvider>
+        </CartProvider>
+      </AuthProvider>
+    </Router>
+  )
+}
