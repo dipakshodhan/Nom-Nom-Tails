@@ -1,0 +1,168 @@
+import { config } from './config.js'
+import { query, type Queryable } from './db.js'
+
+/** Stored image paths like /storage/x.jpg become full links; full URLs pass through unchanged. */
+export function imageUrl(value: string | null | undefined): string | null {
+  if (!value) return null
+  if (/^https?:\/\//i.test(value)) return value
+  return `${config.publicUrl}${value.startsWith('/') ? '' : '/'}${value}`
+}
+
+export function product(r: any) {
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    price: r.price,
+    imageUrl: imageUrl(r.image_url),
+    isActive: r.is_active,
+    sortOrder: r.sort_order,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }
+}
+
+export async function mealPlans(where: string, params: unknown[] = [], db?: Queryable) {
+  const plans = await query(`SELECT * FROM meal_plans ${where} ORDER BY sort_order, created_at`, params, db)
+  if (plans.length === 0) return []
+  const items = await query(
+    `SELECT i.id, i.meal_plan_id, i.product_id, p.name, p.description, p.price, p.image_url, p.is_active
+       FROM meal_plan_items i JOIN products p ON p.id = i.product_id
+      WHERE i.meal_plan_id = ANY($1) ORDER BY i.sort_order, p.name`,
+    [plans.map((p) => p.id)],
+    db,
+  )
+  return plans.map((p) => ({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    price: p.price,
+    imageUrl: imageUrl(p.image_url),
+    isActive: p.is_active,
+    sortOrder: p.sort_order,
+    createdAt: p.created_at,
+    updatedAt: p.updated_at,
+    dishes: items
+      .filter((i) => i.meal_plan_id === p.id)
+      .map((i) => ({
+        id: i.id,
+        dishId: i.product_id,
+        name: i.name,
+        description: i.description,
+        price: i.price,
+        imageUrl: imageUrl(i.image_url),
+        isActive: i.is_active,
+      })),
+  }))
+}
+
+export function address(r: any) {
+  return {
+    id: r.id,
+    type: r.type,
+    fullName: r.full_name,
+    phone: r.phone,
+    line1: r.line1,
+    line2: r.line2,
+    city: r.city,
+    state: r.state,
+    pin: r.pin,
+    lat: r.lat,
+    lng: r.lng,
+  }
+}
+
+export function timeSlot(r: any) {
+  return { id: r.id, day: r.day, startTime: r.start_time, endTime: r.end_time, isActive: r.is_active }
+}
+
+/** Orders in the shape the app expects, with lines as { dish | product, quantity }. */
+export async function orders(where: string, params: unknown[] = [], extra = '', db?: Queryable) {
+  const rows = await query(
+    `SELECT o.*, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+       FROM orders o JOIN users u ON u.id = o.user_id ${where}
+      ORDER BY o.created_at DESC ${extra}`,
+    params,
+    db,
+  )
+  if (rows.length === 0) return []
+  const ids = rows.map((r) => r.id)
+  const lines = await query('SELECT * FROM order_items WHERE order_id = ANY($1) ORDER BY id', [ids], db)
+  const gifts = await query(
+    `SELECT cc.order_id, cc.amount, cc.status, c.name FROM campaign_contributions cc JOIN campaigns c ON c.id = cc.campaign_id
+      WHERE cc.order_id = ANY($1)`,
+    [ids],
+    db,
+  )
+  return rows.map((o) => ({
+    id: o.id,
+    status: o.status,
+    createdAt: o.created_at,
+    updatedAt: o.updated_at,
+    deliveryDate: o.delivery_date,
+    timeSlotId: o.time_slot_id,
+    slot: o.slot_label,
+    address: o.address,
+    adminNote: o.admin_note,
+    customer: { id: o.user_id, name: o.user_name, email: o.user_email, phone: o.user_phone },
+    items: lines
+      .filter((l) => l.order_id === o.id)
+      .map((l) => {
+        const subject = {
+          id: l.product_id ?? l.id,
+          name: l.name,
+          description: l.description,
+          price: l.price,
+          imageUrl: imageUrl(l.image_url),
+          isActive: true,
+        }
+        return l.kind === 'product' ? { product: subject, quantity: l.quantity } : { dish: subject, quantity: l.quantity }
+      }),
+    contributions: gifts
+      .filter((g) => g.order_id === o.id)
+      .map((g) => ({ campaign: g.name, amount: g.amount, status: g.status })),
+    settlement: { totalAmount: o.total_amount, paidAmount: o.paid_amount, status: o.payment_status, method: o.payment_method },
+  }))
+}
+
+export function subscription(r: any) {
+  return {
+    id: r.id,
+    mealPlanId: r.meal_plan_id,
+    mealPlanName: r.meal_plan_name ?? undefined,
+    timeSlotId: r.time_slot_id,
+    slot: r.slot_label,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    isAutoRenew: r.is_auto_renew,
+    price: r.price,
+    status: r.status,
+    createdAt: r.created_at,
+    ...(r.user_name ? { customer: { id: r.user_id, name: r.user_name, email: r.user_email, phone: r.user_phone } } : {}),
+  }
+}
+
+export async function campaigns(where: string, params: unknown[] = []) {
+  const rows = await query(
+    `SELECT c.*,
+            COALESCE(SUM(cc.amount) FILTER (WHERE cc.status = 'SUCCESS'), 0) AS total_raised,
+            COUNT(cc.id) FILTER (WHERE cc.status = 'SUCCESS') AS success_count
+       FROM campaigns c LEFT JOIN campaign_contributions cc ON cc.campaign_id = c.id
+       ${where}
+      GROUP BY c.id ORDER BY c.created_at DESC`,
+    params,
+  )
+  return rows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    description: c.description,
+    imageUrl: imageUrl(c.image_url),
+    costAmount: c.cost_amount,
+    isActive: c.is_active,
+    summary: { totalRaised: c.total_raised, successfulContributionCount: c.success_count },
+  }))
+}
+
+export function notification(r: any) {
+  return { id: r.id, type: r.type, title: r.title, body: r.body, isRead: r.is_read, createdAt: r.created_at }
+}

@@ -1,0 +1,23 @@
+const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'] as const
+
+/** Today's date in India (IST, UTC+5:30) as YYYY-MM-DD. */
+export function todayIST(now = Date.now()) {
+  return new Date(now + 330 * 60 * 1000).toISOString().slice(0, 10)
+}
+
+/** Weekday name of a YYYY-MM-DD date. */
+export function weekdayOf(date: string) {
+  return DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]
+}
+
+export const isoDate = /^\d{4}-\d{2}-\d{2}$/
+
+export function isValidDate(date: string) {
+  if (!isoDate.test(date)) return false
+  const d = new Date(`${date}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date
+}
+
+export function slotLabel(s: { day: string; start_time: string; end_time: string }) {
+  return `${s.day} ${s.start_time}-${s.end_time}`
+}
