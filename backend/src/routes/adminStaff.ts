@@ -131,7 +131,7 @@ adminStaffRouter.patch('/staff/:id', async (req, res) => {
   await query(
     `UPDATE users SET name = $2, phone = $3, staff_access = $4, is_active = $5,
             password_hash = COALESCE($6, password_hash),
-            sessions_valid_after = CASE WHEN $7 THEN now() ELSE sessions_valid_after END, updated_at = now()
+            session_version = session_version + CASE WHEN $7 THEN 1 ELSE 0 END, updated_at = now()
       WHERE id = $1`,
     [
       current.id,
@@ -155,7 +155,7 @@ adminStaffRouter.delete('/staff/:id', async (req, res) => {
   } catch (err: any) {
     // They also ordered as a customer with this login: switch it off instead.
     if (err?.code !== '23503') throw err
-    await query('UPDATE users SET is_active = FALSE, sessions_valid_after = now(), updated_at = now() WHERE id = $1', [current.id])
+    await query('UPDATE users SET is_active = FALSE, session_version = session_version + 1, updated_at = now() WHERE id = $1', [current.id])
     return ok(res, { removed: false, switchedOff: true })
   }
   noContent(res)

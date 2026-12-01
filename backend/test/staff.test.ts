@@ -174,11 +174,9 @@ describe('changing and removing logins', () => {
   test('password reset signs them out; switching off blocks sign in', async () => {
     const res = await request(app).patch(`/api/admin/staff/${ids.desk}`).set(auth(owner)).send({ password: 'new-pass-123' })
     assert.equal(res.status, 200)
-    // Token issued in an earlier second stops working.
-    await pool.query("UPDATE users SET sessions_valid_after = now() + interval '2 seconds' WHERE id = $1", [ids.desk])
+    // The old token stops working at once, even within the same second.
     assert.equal((await request(app).get('/api/admin/orders').set(auth(tokens.desk))).status, 401)
     assert.equal((await login('desk@example.com', 'staff-pass-1')).status, 401)
-    await pool.query('UPDATE users SET sessions_valid_after = now() - interval \'1 second\' WHERE id = $1', [ids.desk])
     const fresh = (await login('desk@example.com', 'new-pass-123')).body.data.token
     assert.equal((await request(app).get('/api/admin/orders').set(auth(fresh))).status, 200)
 
