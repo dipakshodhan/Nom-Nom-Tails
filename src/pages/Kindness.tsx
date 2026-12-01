@@ -273,10 +273,9 @@ function GuestKindness() {
         <p className="text-3xl mb-2 animate-float">🐾</p>
         <h2 className="text-lg font-black text-gray-900 mb-1">Community Kindness Meter</h2>
         <p className="text-xs text-gray-500 mb-4">Every order automatically donates 5% to stray dog rescue.</p>
-        <Gauge percent={68} id="gaugeGradGuest" />
-        <p className="text-2xl font-black text-gray-900 -mt-1">₹4,280</p>
-        <p className="text-xs font-bold text-orange-700 tracking-widest uppercase mt-0.5 mb-1">Raised this month</p>
-        <p className="text-xs text-gray-500">68% of ₹5,000 monthly rescue goal</p>
+        <p className="text-2xl font-black text-gray-900">₹{MONTHLY_GOAL.toLocaleString('en-IN')}</p>
+        <p className="text-xs font-bold text-orange-700 tracking-widest uppercase mt-0.5 mb-1">Monthly rescue goal</p>
+        <p className="text-xs text-gray-500">Sign in to see how much your orders have raised.</p>
       </div>
       <div className="bg-white rounded-2xl p-4 shadow-sm">
         <p className="text-xs font-bold text-gray-500 tracking-widest uppercase mb-3">How It Works</p>
