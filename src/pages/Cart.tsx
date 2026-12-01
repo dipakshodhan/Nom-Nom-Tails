@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
@@ -11,13 +12,13 @@ export default function Cart() {
 
   if (items.length === 0) {
     return (
-      <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[70vh]">
-        <p className="text-6xl mb-4">🛒</p>
+      <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[70vh] text-center">
+        <p className="text-6xl mb-4 animate-float">🛒</p>
         <h2 className="text-xl font-bold text-gray-800 mb-2">Your cart is empty</h2>
         <p className="text-gray-400 text-sm mb-6 text-center">Add some delicious meals for your furry friend!</p>
         <button
           onClick={() => navigate('/')}
-          className="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-3 rounded-2xl transition-colors"
+          className="bg-cocoa hover:bg-cocoa-soft text-white font-semibold px-6 py-3 rounded-2xl transition-colors"
         >
           Browse Menu
         </button>
@@ -26,19 +27,20 @@ export default function Cart() {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4">
-      <div className="pt-6 pb-4">
-        <h1 className="text-2xl font-bold text-gray-900">Your Cart</h1>
+    <div className="max-w-lg md:max-w-2xl lg:max-w-5xl mx-auto px-4 md:px-6">
+      <div className="pt-6 pb-4 md:pt-10">
+        <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Your Cart</h1>
         <p className="text-gray-400 text-sm mt-0.5">
           {totalItems} item{totalItems === 1 ? '' : 's'}
         </p>
       </div>
+      <div className="lg:grid lg:grid-cols-[1fr_360px] lg:gap-8 lg:items-start">
       <div className="flex flex-col gap-3 mb-5">
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const thing = item.dish ?? item.product!
           const { quantity } = item
           return (
-            <div key={thing.id} className="bg-white rounded-2xl p-3 flex items-center gap-3 shadow-sm">
+            <div key={thing.id} className="stagger bg-white rounded-2xl p-3 md:p-4 flex items-center gap-3 md:gap-4 shadow-sm" style={{ '--i': idx } as React.CSSProperties}>
               {thing.imageUrl ? (
                 <img
                   src={thing.imageUrl}
@@ -55,20 +57,20 @@ export default function Cart() {
               )}
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-gray-800 text-sm truncate">{thing.name}</h3>
-                <p className="text-orange-500 font-bold text-sm mt-0.5">₹{toRupees(thing.price * quantity)}</p>
+                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(thing.price * quantity)}</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1.5 bg-gray-50 rounded-full px-2 py-1 border border-gray-100">
                   <button
                     onClick={() => updateQuantity(thing.id, quantity - 1)}
-                    className="text-gray-500 hover:text-orange-500 transition-colors"
+                    className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiMinus size={13} />
                   </button>
-                  <span className="text-sm font-semibold w-4 text-center">{quantity}</span>
+                  <span key={quantity} className="text-sm font-semibold w-4 text-center animate-pop">{quantity}</span>
                   <button
                     onClick={() => updateQuantity(thing.id, quantity + 1)}
-                    className="text-gray-500 hover:text-orange-500 transition-colors"
+                    className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiPlus size={13} />
                   </button>
@@ -81,7 +83,8 @@ export default function Cart() {
           )
         })}
       </div>
-      <div className="bg-white rounded-2xl p-4 shadow-sm mb-6">
+      <div className="lg:sticky lg:top-24">
+      <div className="bg-white rounded-2xl p-4 md:p-5 shadow-sm mb-6">
         <h3 className="font-semibold text-gray-800 mb-3">Bill Summary</h3>
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex justify-between text-gray-600">
@@ -102,11 +105,13 @@ export default function Cart() {
           }
           navigate('/checkout')
         }}
-        className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-orange-200"
+        className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         <FiShoppingBag size={18} />
         Proceed to Checkout · ₹{toRupees(totalPrice)}
       </button>
+      </div>
+      </div>
     </div>
   )
 }

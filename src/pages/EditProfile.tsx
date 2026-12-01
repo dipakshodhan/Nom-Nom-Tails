@@ -97,7 +97,7 @@ export default function EditProfile() {
           <button
             onClick={save}
             disabled={saving || saved}
-            className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold px-4 py-2 rounded-xl text-sm transition-colors"
+            className="flex items-center gap-1.5 bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-semibold px-4 py-2 rounded-xl text-sm transition-colors"
           >
             {saved ? <FiCheck size={16} /> : null}
             {saving ? 'Saving…' : saved ? 'Saved!' : 'Save'}

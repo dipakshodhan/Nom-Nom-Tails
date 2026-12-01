@@ -7,7 +7,6 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "fetch-assets": "node scripts/fetch-assets.mjs",
     "build:demo": "tsc -b && VITE_DEMO=true vite build"
   },
   "dependencies": {

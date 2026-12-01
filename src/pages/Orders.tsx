@@ -21,7 +21,7 @@ const STATUS_STYLES: Record<string, { label: string; className: string }> = {
   PENDING: { label: 'Pending', className: 'text-amber-600 bg-amber-50 border-amber-200' },
   CONFIRMED: { label: 'Processing', className: 'text-blue-600 bg-blue-50 border-blue-200' },
   READY_FOR_DELIVERY: { label: 'Ready', className: 'text-purple-600 bg-purple-50 border-purple-200' },
-  IN_DELIVERY: { label: 'On the Way', className: 'text-orange-600 bg-orange-50 border-orange-200' },
+  IN_DELIVERY: { label: 'On the Way', className: 'text-orange-700 bg-orange-50 border-orange-200' },
   DELIVERED: { label: 'Delivered', className: 'text-green-600 bg-green-50 border-green-200' },
   CANCELLED: { label: 'Cancelled', className: 'text-red-500 bg-red-50 border-red-200' },
 }
@@ -68,7 +68,7 @@ function OrderCard({ order }: { order: Order }) {
         </div>
       </div>
       <div className="flex items-center justify-between">
-        <button className="px-4 py-1.5 border border-gray-200 rounded-full text-sm font-medium text-gray-600 hover:border-orange-300 hover:text-orange-500 transition-colors">
+        <button className="px-4 py-1.5 border border-gray-200 rounded-full text-sm font-medium text-gray-600 hover:border-orange-300 hover:text-orange-700 transition-colors">
           Details
         </button>
         <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${status.className}`}>{status.label}</span>
@@ -112,7 +112,7 @@ export default function Orders() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="bg-white px-4 pt-6 pb-3 border-b border-gray-100 sticky top-0 z-10">
-        <div className="flex items-center justify-between mb-3 max-w-lg mx-auto">
+        <div className="flex items-center justify-between mb-3 max-w-lg md:max-w-2xl mx-auto">
           <button onClick={() => navigate('/profile')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
             <FiArrowLeft size={20} className="text-gray-700" />
           </button>
@@ -122,7 +122,7 @@ export default function Orders() {
           </button>
         </div>
         {showSearch && (
-          <div className="max-w-lg mx-auto mb-2">
+          <div className="max-w-lg md:max-w-2xl mx-auto mb-2">
             <input
               type="text"
               placeholder="Search by order ID or dish name..."
@@ -133,13 +133,13 @@ export default function Orders() {
             />
           </div>
         )}
-        <div className="flex gap-2 overflow-x-auto pb-1 max-w-lg mx-auto scrollbar-hide">
+        <div className="flex gap-2 overflow-x-auto pb-1 max-w-lg md:max-w-2xl mx-auto scrollbar-hide">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
               className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                filter === f.key ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                filter === f.key ? 'bg-orange-500 text-cocoa' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
               }`}
             >
               {f.label}
@@ -147,7 +147,7 @@ export default function Orders() {
           ))}
         </div>
       </div>
-      <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-3">
+      <div className="max-w-lg md:max-w-2xl mx-auto px-4 py-4 flex flex-col gap-3">
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
@@ -156,7 +156,7 @@ export default function Orders() {
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <FiPackage size={48} className="text-gray-200 mb-4" />
             <p className="text-gray-500 font-medium">{error}</p>
-            <button onClick={() => window.location.reload()} className="mt-4 text-orange-500 font-medium text-sm">
+            <button onClick={() => window.location.reload()} className="mt-4 text-orange-700 font-medium text-sm">
               Retry
             </button>
           </div>
@@ -168,7 +168,7 @@ export default function Orders() {
               {filter === 'ALL' ? 'Place your first order from the Home tab!' : 'Try selecting a different filter'}
             </p>
             {filter !== 'ALL' && (
-              <button onClick={() => setFilter('ALL')} className="mt-4 text-orange-500 font-medium text-sm">
+              <button onClick={() => setFilter('ALL')} className="mt-4 text-orange-700 font-medium text-sm">
                 Clear filter
               </button>
             )}

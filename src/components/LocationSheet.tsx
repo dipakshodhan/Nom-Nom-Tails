@@ -60,9 +60,9 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/40 z-40 backdrop-blur-[2px] animate-fade-in" onClick={onClose} />
       <div
-        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-w-lg mx-auto flex flex-col"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-white rounded-t-3xl shadow-2xl max-w-lg mx-auto flex flex-col animate-sheet-up md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:rounded-3xl md:animate-pop"
         style={{ maxHeight: '92dvh' }}
       >
         <div className="flex justify-center pt-3 pb-1">
@@ -97,7 +97,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
               onClose()
             }}
             disabled={gpsStatus === 'loading'}
-            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border border-orange-200 bg-orange-50 text-orange-600 font-medium text-sm transition-colors active:bg-orange-100 disabled:opacity-60"
+            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border border-orange-200 bg-orange-50 text-orange-700 font-medium text-sm transition-colors active:bg-orange-100 disabled:opacity-60"
           >
             {gpsStatus === 'loading' ? (
               <FiLoader size={18} className="animate-spin shrink-0" />
@@ -105,7 +105,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
               <FiNavigation size={18} className="shrink-0" />
             )}
             <div className="text-left">
-              <p className="font-semibold text-orange-600">Use current location</p>
+              <p className="font-semibold text-orange-700">Use current location</p>
               <p className="text-xs text-orange-400 font-normal">Using GPS</p>
             </div>
           </button>
@@ -123,7 +123,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
               {results.map((r) => {
                 const { title, subtitle } = formatSearchResult(r)
                 return (
-                  <li key={r.place_id}>
+                  <li key={r.place_id} className="stagger">
                     <button
                       onClick={() => select(r)}
                       className="w-full flex items-start gap-3 px-3 py-3.5 rounded-2xl text-left hover:bg-gray-50 active:bg-gray-100 transition-colors"

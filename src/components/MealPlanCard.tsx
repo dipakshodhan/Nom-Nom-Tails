@@ -1,5 +1,7 @@
+import type React from 'react'
 import { useState } from 'react'
-import { FiCheck, FiChevronDown, FiChevronUp } from 'react-icons/fi'
+import { FiCheck, FiChevronDown } from 'react-icons/fi'
+import FadeImage from './FadeImage'
 import { toRupees } from '../lib/money'
 import type { MealPlan } from '../types'
 
@@ -12,12 +14,12 @@ interface Props {
 export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }: Props) {
   const [showMeals, setShowMeals] = useState(false)
   return (
-    <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
-      <div className="relative">
-        <img
+    <div className="lift group bg-white rounded-2xl md:rounded-3xl shadow-sm overflow-hidden">
+      <div className="relative overflow-hidden">
+        <FadeImage
           src={plan.imageUrl}
           alt={plan.name}
-          className="w-full h-44 object-cover"
+          className="w-full h-44 md:h-52 object-cover group-hover:scale-105"
           onError={(e) => {
             ;(e.target as HTMLImageElement).src = 'https://placehold.co/400x200/f97316/white?text=🐾'
           }}
@@ -31,7 +33,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
       <div className="p-4">
         <div className="flex justify-between items-start mb-1">
           <h3 className="font-bold text-gray-800 text-base">{plan.name}</h3>
-          <span className="text-orange-500 font-bold text-sm">
+          <span className="text-orange-700 font-bold text-sm">
             ₹{toRupees(plan.price)}
             <span className="text-gray-400 font-normal text-xs">/mo</span>
           </span>
@@ -40,7 +42,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         {plan.dishes.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-3">
             {plan.dishes.slice(0, 3).map((d) => (
-              <span key={d.id} className="text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full border border-orange-100">
+              <span key={d.id} className="text-xs bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full border border-orange-100">
                 {d.name}
               </span>
             ))}
@@ -52,16 +54,16 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         {plan.dishes.length > 0 && (
           <button
             onClick={() => setShowMeals((v) => !v)}
-            className="w-full flex items-center justify-center gap-1.5 text-sm text-orange-500 font-semibold py-2 rounded-xl border border-orange-100 bg-orange-50 hover:bg-orange-100 transition-colors mb-3"
+            className="w-full flex items-center justify-center gap-1.5 text-sm text-orange-700 font-semibold py-2 rounded-xl border border-orange-100 bg-orange-50 hover:bg-orange-100 transition-colors mb-3"
           >
-            {showMeals ? <FiChevronUp size={15} /> : <FiChevronDown size={15} />}
+            <FiChevronDown size={15} className={`transition-transform duration-300 ${showMeals ? 'rotate-180' : ''}`} />
             {showMeals ? 'Hide Meals' : 'See Meals'}
           </button>
         )}
         {showMeals && (
           <div className="flex flex-col gap-2 mb-3">
-            {plan.dishes.map((d) => (
-              <div key={d.id} className="flex items-center gap-3 bg-gray-50 rounded-xl p-2.5">
+            {plan.dishes.map((d, i) => (
+              <div key={d.id} className="stagger flex items-center gap-3 bg-gray-50 rounded-xl p-2.5" style={{ '--i': i } as React.CSSProperties}>
                 {d.imageUrl ? (
                   <img
                     src={d.imageUrl}
@@ -83,13 +85,13 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
           </div>
         )}
         {isSubscribed ? (
-          <div className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-green-50 text-green-600 border border-green-200">
+          <div className="animate-pop w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-green-50 text-green-600 border border-green-200">
             <FiCheck size={15} strokeWidth={3} /> Subscribed
           </div>
         ) : (
           <button
             onClick={() => onSubscribe(plan)}
-            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl text-sm transition-colors shadow-sm shadow-orange-200"
+            className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3 rounded-xl text-sm transition-colors shadow-sm shadow-cocoa/15 hover:shadow-lg hover:shadow-cocoa/20"
           >
             Subscribe Now
           </button>

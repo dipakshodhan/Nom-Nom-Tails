@@ -1,50 +1,42 @@
-import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { FiHome, FiShoppingCart, FiStar, FiUser } from 'react-icons/fi'
-import { GiPawPrint } from 'react-icons/gi'
 import { useCart } from '../context/CartContext'
+import { CartBadge, NAV_ITEMS } from './navItems'
 
-interface Tab {
-  to: string
-  label: string
-  icon: ReactNode
-  badge?: number
-}
-
+/** Phone tab bar. Hidden from tablet width up, where TopNav takes over. */
 export default function BottomNav() {
   const { totalItems } = useCart()
-  const tabs: Tab[] = [
-    { to: '/', label: 'Community', icon: <FiHome size={22} /> },
-    { to: '/premium', label: 'My Pet', icon: <FiStar size={22} /> },
-    { to: '/cart', label: 'Cart', icon: <FiShoppingCart size={22} />, badge: totalItems },
-    { to: '/kindness', label: 'Kindness', icon: <GiPawPrint size={22} /> },
-    { to: '/profile', label: 'Account', icon: <FiUser size={22} /> },
-  ]
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-200 flex"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-lg border-t border-gray-200/80 flex"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      {tabs.map((tab) => (
+      {NAV_ITEMS.map((item) => (
         <NavLink
-          key={tab.to}
-          to={tab.to}
-          end={tab.to === '/'}
+          key={item.to}
+          to={item.to}
+          end={item.to === '/'}
           className={({ isActive }) =>
-            `flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-xs transition-colors ${
-              isActive ? 'text-orange-500' : 'text-gray-400'
+            `group flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-xs transition-colors ${
+              isActive ? 'text-orange-700 font-semibold' : 'text-gray-400'
             }`
           }
         >
-          <span className="relative">
-            {tab.icon}
-            {tab.badge && tab.badge > 0 ? (
-              <span className="absolute -top-1.5 -right-2 bg-orange-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-                {tab.badge > 9 ? '9+' : tab.badge}
+          {({ isActive }) => (
+            <>
+              <span className="relative flex items-center justify-center">
+                <span
+                  className={`absolute -inset-x-3 -inset-y-1 rounded-full bg-orange-100 transition-all duration-300 ease-[var(--ease-spring)] ${
+                    isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
+                  }`}
+                />
+                <span className={`relative transition-transform duration-300 ${isActive ? '-translate-y-px' : ''}`}>
+                  {item.icon(22)}
+                </span>
+                {item.isCart && <CartBadge count={totalItems} className="absolute -top-1.5 -right-2" />}
               </span>
-            ) : null}
-          </span>
-          <span>{tab.label}</span>
+              <span>{item.label}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>

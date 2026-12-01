@@ -14,6 +14,12 @@ function isStandalone() {
   )
 }
 
+/** iPhone/iPad Safari has no install prompt event; users add the app from the Share menu. */
+export function isIos() {
+  const ua = navigator.userAgent
+  return /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+}
+
 async function hasInstalledRelatedApp() {
   if (!('getInstalledRelatedApps' in navigator)) return false
   try {
@@ -56,8 +62,11 @@ export function usePwaInstall() {
     }
   }, [installed])
 
+  const iosManual = !installed && isIos()
   return {
-    canInstall: !installed && !!deferred,
+    canInstall: !installed && (!!deferred || iosManual),
+    /** True when installing means following the iOS Share > Add to Home Screen steps. */
+    iosManual: iosManual && !deferred,
     install: async () => {
       if (!deferred) return
       await deferred.prompt()
