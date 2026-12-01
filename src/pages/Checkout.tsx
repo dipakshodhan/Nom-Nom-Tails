@@ -20,7 +20,7 @@ import AddressField, { emptyAddress, validateAddress } from '../components/Addre
 import PincodeStatus from '../components/PincodeStatus'
 import { buildWeeks, CalendarLegend, currentMonth, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
-import { useCart } from '../context/CartContext'
+import { itemPrice, useCart } from '../context/CartContext'
 import { useAddresses } from '../hooks/useAddresses'
 import { formatAddress } from '../lib/addressStore'
 import { ApiError, CampaignsApi, MeApi, OrdersApi } from '../lib/api'
@@ -47,7 +47,9 @@ const ADDRESS_TYPES: Record<AddressType, { label: string; icon: ReactNode }> = {
 
 export default function Checkout() {
   const navigate = useNavigate()
-  const { items, totalPrice, clearCart } = useCart()
+  const { items, totalPrice, deliveryFee, clearCart } = useCart()
+  /** A trial day of a sized dish is one delivery only. */
+  const hasTrial = items.some((i) => i.portion)
   const { token } = useAuth()
   const { addresses, addAddress } = useAddresses()
 
@@ -84,9 +86,10 @@ export default function Checkout() {
   const discountPaise = placedDates.length > 0 ? 0 : coupon ? coupon.discount : Math.min(rewards?.welcomeDiscount ?? 0, totalPrice)
   const discountLabel = coupon ? `Coupon ${coupon.code}` : 'Welcome gift from a friend'
   const creditBalance = rewards?.creditBalance ?? 0
-  const creditPaise = useCredit ? Math.min(creditBalance, totalPrice * deliveryCount - discountPaise) : 0
+  const perDelivery = totalPrice + deliveryFee
+  const creditPaise = useCredit ? Math.min(creditBalance, perDelivery * deliveryCount - discountPaise) : 0
   const grandTotal =
-    toRupees(totalPrice * deliveryCount - discountPaise - creditPaise) + (campaign ? toRupees(campaign.costAmount) : 0)
+    toRupees(perDelivery * deliveryCount - discountPaise - creditPaise) + (campaign ? toRupees(campaign.costAmount) : 0)
   const kindness = Math.round(toRupees(totalPrice) * 0.05)
   const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
@@ -115,6 +118,10 @@ export default function Checkout() {
   useEffect(() => {
     ordersApi.availability().then(setAvailability).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    if (hasTrial) setSelections((sel) => sel.slice(0, 1))
+  }, [hasTrial])
 
   // Drop picked dates that turn out to be sold out.
   useEffect(() => {
@@ -231,7 +238,12 @@ export default function Checkout() {
       const dates = [...placedDates]
       for (const deliveryDate of selections) {
         const order = await ordersApi.create(token, {
-          items: items.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity })),
+          items: items.map((i) => ({
+            dishId: i.dish?.id,
+            productId: i.product?.id,
+            quantity: i.quantity,
+            ...(i.portion ? { portion: { sizeId: i.portion.sizeId, style: i.portion.style } } : {}),
+          })),
           deliveryDate,
           addressId: address.id,
           // The coupon goes on the first order only; credit is used up order by order.
@@ -567,7 +579,9 @@ export default function Checkout() {
         <h3 className="text-sm font-semibold text-gray-800 mb-3 px-4 flex items-center gap-2">
           <FiCalendar size={15} className="text-orange-700" /> Delivery Date
         </h3>
-        <p className="text-xs text-gray-400 px-4 -mt-2 mb-3">Tap one or more dates. Each date is a separate delivery.</p>
+        <p className="text-xs text-gray-400 px-4 -mt-2 mb-3">
+          {hasTrial ? 'Pick the day for your trial delivery.' : 'Tap one or more dates. Each date is a separate delivery.'}
+        </p>
         <div className="px-4">
           <MonthNav cursor={cursor} onChange={setCursor} />
           {weeks.map((week, wi) => (
@@ -585,7 +599,9 @@ export default function Checkout() {
                     aria-pressed={selected}
                     title={full ? 'Sold out for this day' : undefined}
                     onClick={() =>
-                      setSelections((s) => (s.includes(dateStr) ? s.filter((d) => d !== dateStr) : [...s, dateStr].sort()))
+                      setSelections((s) =>
+                        s.includes(dateStr) ? s.filter((d) => d !== dateStr) : hasTrial ? [dateStr] : [...s, dateStr].sort(),
+                      )
                     }
                     className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
                         ${
@@ -625,15 +641,26 @@ export default function Checkout() {
               <div key={thing.id} className="flex justify-between text-sm">
                 <span className="text-gray-600">
                   {thing.name} × {item.quantity}
+                  {item.portion && (
+                    <span className="block text-xs text-gray-400">
+                      Trial day · {item.portion.sizeName} · {item.portion.styleLabel} · {item.portion.mealsPerDay} × {Math.round(item.portion.mealGrams)} g
+                    </span>
+                  )}
                 </span>
-                <span className="font-medium text-gray-800">₹{toRupees(thing.price * item.quantity)}</span>
+                <span className="font-medium text-gray-800">₹{toRupees(itemPrice(item) * item.quantity)}</span>
               </div>
             )
           })}
+          {deliveryFee > 0 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">Delivery</span>
+              <span className="font-medium text-gray-800">₹{toRupees(deliveryFee)}</span>
+            </div>
+          )}
           {deliveryCount > 1 && (
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">× {deliveryCount} deliveries</span>
-              <span className="font-medium text-gray-800">₹{toRupees(totalPrice) * deliveryCount}</span>
+              <span className="font-medium text-gray-800">₹{toRupees(perDelivery) * deliveryCount}</span>
             </div>
           )}
           {discountPaise > 0 && (

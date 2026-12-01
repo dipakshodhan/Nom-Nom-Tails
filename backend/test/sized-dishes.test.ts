@@ -1,0 +1,209 @@
+// Dishes priced by the dog's weight (EasyBase): sizes, the one-time trial day, weekly/monthly
+// daily subscriptions and the kitchen sheet's ingredient totals.
+// Run with TEST_DATABASE_URL=postgres://... npm test (the database is wiped first).
+process.env.NODE_ENV = 'test'
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/nomnom_test'
+process.env.UPLOAD_DIR = '/tmp/nomnom-test-uploads'
+process.env.PUBLIC_URL = 'https://api.example.test'
+process.env.CORS_ORIGINS = 'https://nomnomtails.in'
+
+import assert from 'node:assert/strict'
+import { after, before, describe, test } from 'node:test'
+import request from 'supertest'
+
+const { pool } = await import('../src/db.js')
+const { migrate } = await import('../src/migrate.js')
+const { createApp } = await import('../src/app.js')
+const { hashPassword } = await import('../src/auth.js')
+const { addDays, todayIST } = await import('../src/dates.js')
+
+const app = createApp()
+const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
+let admin = ''
+let customer = ''
+let easybase = ''
+let addressId = ''
+const classicsRice = { sizeId: 'up-to-20kg', style: 'GRAVY_RICE' }
+
+before(async () => {
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
+  await migrate(() => {})
+  await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Owner', 'owner@example.com', $1, 'ADMIN')`, [
+    await hashPassword('owner-password'),
+  ])
+  admin = (await request(app).post('/api/auth/login').send({ email: 'owner@example.com', password: 'owner-password' })).body.data.token
+  customer = (await request(app).post('/api/auth/register').send({ name: 'Asha', email: 'asha@example.com', password: 'kindness123' })).body.data
+    .token
+})
+
+after(() => pool.end())
+
+describe('EasyBase: dish priced by dog weight', () => {
+  test('is preloaded hidden from the sheet, with 7 sizes, both styles and the recipe for admins only', async () => {
+    const list = (await request(app).get('/api/admin/products').set(auth(admin))).body.data
+    const eb = list.find((p: any) => p.name === 'EasyBase Daily Fresh Dog Food')
+    assert.ok(eb)
+    easybase = eb.id
+    assert.equal(eb.isActive, false)
+    assert.equal(eb.sizing.sizes.length, 7)
+    assert.equal(eb.sizing.deliveryFeePerDay, 1000)
+    assert.equal(eb.sizing.recipe.length, 7)
+    // Menu price is the cheapest day: Minis gravy only, 2 × ₹54.03.
+    assert.equal(eb.price, 10806)
+
+    assert.equal((await request(app).get(`/api/products/${easybase}`)).status, 404)
+    const on = await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
+    assert.equal(on.status, 200)
+    const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
+    assert.equal(pub.sizing.sizes[2].name, 'The Classics')
+    assert.equal(pub.sizing.recipe, undefined, 'recipe ratios stay private')
+    assert.deepEqual(pub.sizing.styles.map((s: any) => s.id), ['GRAVY_RICE', 'GRAVY'])
+    assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 0], ['MONTH', 30, 5]])
+  })
+
+  test('admin validation: sizes need a price, and duplicate weights are refused', async () => {
+    const bad = await request(app)
+      .patch(`/api/admin/products/${easybase}`)
+      .set(auth(admin))
+      .send({ sizing: { sizes: [{ name: 'Tiny', maxWeightKg: 5, baseGrams: 100, options: {} }] } })
+    assert.equal(bad.status, 400)
+    const dup = await request(app)
+      .patch(`/api/admin/products/${easybase}`)
+      .set(auth(admin))
+      .send({
+        sizing: {
+          sizes: [
+            { name: 'A', maxWeightKg: 5, baseGrams: 100, options: { GRAVY: { grams: 110, mealPrice: 2000 } } },
+            { name: 'B', maxWeightKg: 5, baseGrams: 120, options: { GRAVY: { grams: 130, mealPrice: 2500 } } },
+          ],
+        },
+      })
+    assert.equal(dup.status, 400)
+  })
+
+  test('cart keeps the chosen size as one trial day', async () => {
+    const noSize = await request(app).post('/api/me/cart/items').set(auth(customer)).send({ dishId: easybase, quantity: 1 })
+    assert.equal(noSize.status, 400)
+    const cart = await request(app)
+      .post('/api/me/cart/items')
+      .set(auth(customer))
+      .send({ dishId: easybase, quantity: 3, portion: classicsRice })
+    assert.equal(cart.status, 200)
+    assert.equal(cart.body.data[0].quantity, 1)
+    assert.equal(cart.body.data[0].portion.sizeName, 'The Classics')
+    assert.equal(cart.body.data[0].portion.dayPrice, 2 * 9519)
+    await request(app).delete('/api/me/cart').set(auth(customer))
+  })
+
+  test('trial day: priced by size plus ₹10 delivery, only once', async () => {
+    addressId = (
+      await request(app).post('/api/me/addresses').set(auth(customer)).send({
+        fullName: 'Asha',
+        phone: '9999999999',
+        line1: '1 Main Rd',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        pin: '560092',
+      })
+    ).body.data.id
+    const order = (body: any) => request(app).post('/api/customer/orders').set(auth(customer)).send(body)
+    const deliveryDate = addDays(todayIST(), 2)
+
+    assert.equal((await order({ items: [{ dishId: easybase, quantity: 1 }], deliveryDate, addressId })).status, 400, 'size is required')
+    assert.equal((await order({ items: [{ dishId: easybase, quantity: 2, portion: classicsRice }], deliveryDate, addressId })).status, 400)
+
+    const placed = await order({ items: [{ dishId: easybase, quantity: 1, portion: classicsRice }], deliveryDate, addressId })
+    assert.equal(placed.status, 201)
+    const o = placed.body.data
+    assert.equal(o.deliveryFee, 1000)
+    assert.equal(o.settlement.totalAmount, 2 * 9519 + 1000)
+    assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 505 g/)
+    assert.equal(o.items[0].portion.trial, true)
+
+    const again = await order({ items: [{ dishId: easybase, quantity: 1, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' } }], deliveryDate, addressId })
+    assert.equal(again.status, 409)
+    assert.equal(again.body.error.code, 'TRIAL_USED')
+    assert.deepEqual((await request(app).get('/api/customer/trials').set(auth(customer))).body.data.usedProductIds, [easybase])
+
+    // A cancelled trial frees it up again.
+    await request(app).patch(`/api/admin/orders/${o.id}`).set(auth(admin)).send({ status: 'CANCELLED' })
+    assert.deepEqual((await request(app).get('/api/customer/trials').set(auth(customer))).body.data.usedProductIds, [])
+    assert.equal((await order({ items: [{ dishId: easybase, quantity: 1, portion: classicsRice }], deliveryDate, addressId })).status, 201)
+  })
+
+  test('monthly subscription: 30 daily deliveries, 5% off the food, delivery per day', async () => {
+    const start = addDays(todayIST(), 3)
+    const res = await request(app)
+      .post('/api/customer/subscriptions/dish')
+      .set(auth(customer))
+      .send({ dishId: easybase, portion: classicsRice, term: 'MONTH', startDate: start })
+    assert.equal(res.status, 201)
+    const s = res.body.data
+    assert.equal(s.deliveryDay, 'DAILY')
+    assert.equal(s.term, 'MONTH')
+    assert.equal(s.endDate, addDays(start, 29))
+    // 30 × 2 × ₹95.19 = ₹5,711.40, −5% = ₹5,425.83, + 30 × ₹10 = ₹5,725.83 → ₹5,726
+    assert.equal(s.price, 572600)
+    assert.equal(s.mealPlanName, 'EasyBase Daily Fresh Dog Food · The Classics · Gravy + rice')
+
+    const weekly = await request(app)
+      .post('/api/customer/subscriptions/dish')
+      .set(auth(customer))
+      .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' }, term: 'WEEK', startDate: start })
+    // 7 × 2 × ₹54.03 + 7 × ₹10 = ₹826.42 → ₹826
+    assert.equal(weekly.body.data.price, 82600)
+
+    // Skipping a day adds a day at the end, not a week; changing plan is refused.
+    const skip = await request(app).patch(`/api/customer/subscriptions/${s.id}`).set(auth(customer)).send({ action: 'skip', date: addDays(start, 1) })
+    assert.equal(skip.status, 200)
+    assert.equal(skip.body.data.endDate, addDays(start, 30))
+    const change = await request(app).patch(`/api/customer/subscriptions/${s.id}`).set(auth(customer)).send({ action: 'change', deliveryDay: 'MONDAY' })
+    assert.equal(change.status, 400)
+  })
+
+  test('kitchen sheet adds up meals per size and raw ingredients', async () => {
+    const start = addDays(todayIST(), 3)
+    const k = (await request(app).get(`/api/admin/kitchen?date=${start}`).set(auth(admin))).body.data
+    assert.equal(k.totals.subscriptionDeliveries, 2)
+    const classics = k.sized.find((r: any) => r.size.startsWith('The Classics'))
+    assert.equal(classics.meals, 2)
+    assert.equal(classics.mealGrams, 505)
+    // Chicken cubes: 24% of the base. Classics 460 g × 2 meals + Minis 275 g × 2 meals.
+    const chicken = k.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
+    assert.equal(chicken.grams, Math.round(0.24 * (460 * 2 + 275 * 2)))
+    // Rice only for the gravy + rice size.
+    assert.equal(k.ingredients.find((i: any) => i.name === 'Cooked broken rice').grams, Math.round(0.35 * 460 * 2))
+    assert.ok(k.packing.some((p: any) => /The Classics · Gravy \+ rice · 2 × 505 g/.test(p.items[0])))
+    // A recipe card per bag: The Classics with rice, 2 meals, chicken 24% of 460 g per meal.
+    const card = k.batches.find((b: any) => b.size.startsWith('The Classics'))
+    assert.equal(card.customer, 'Asha')
+    assert.equal(card.meals, 2)
+    const cubes = card.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
+    assert.equal(cubes.perMeal, 110.4)
+    assert.equal(cubes.total, 221)
+    const minis = k.batches.find((b: any) => b.size.startsWith('The Minis'))
+    assert.ok(!minis.ingredients.some((i: any) => i.name === 'Cooked broken rice'), 'gravy only has no rice')
+
+    // Skipped day: nothing for that subscription.
+    const skipped = (await request(app).get(`/api/admin/kitchen?date=${addDays(start, 1)}`).set(auth(admin))).body.data
+    assert.equal(skipped.totals.subscriptionDeliveries, 1)
+
+    const cal = (await request(app).get(`/api/admin/subscription-calendar?from=${start}&days=3`).set(auth(admin))).body.data
+    assert.equal(cal.calendar[0].deliveries.length, 2)
+    assert.equal(cal.calendar[1].skipped.length, 1)
+  })
+
+  test('after subscribing, no trial; dish with subscriptions is hidden, not deleted', async () => {
+    const other = (await request(app).post('/api/auth/register').send({ name: 'B', email: 'b@example.com', password: 'kindness123' })).body.data.token
+    const noAddr = await request(app)
+      .post('/api/customer/subscriptions/dish')
+      .set(auth(other))
+      .send({ dishId: easybase, portion: classicsRice, term: 'WEEK', startDate: addDays(todayIST(), 2) })
+    assert.equal(noAddr.status, 400)
+    assert.equal(noAddr.body.error.code, 'NO_ADDRESS')
+
+    assert.equal((await request(app).delete(`/api/admin/products/${easybase}`).set(auth(admin))).status, 204)
+    const still = (await request(app).get('/api/admin/products').set(auth(admin))).body.data.find((p: any) => p.id === easybase)
+    assert.equal(still.isActive, false)
+  })
+})

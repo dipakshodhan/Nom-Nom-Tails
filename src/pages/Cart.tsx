@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import PincodeChecker from '../components/PincodeChecker'
 import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
-import { useCart } from '../context/CartContext'
+import { itemPrice, useCart } from '../context/CartContext'
 import { toRupees } from '../lib/money'
 
 export default function Cart() {
-  const { items, updateQuantity, removeItem, totalItems, totalPrice } = useCart()
+  const { items, updateQuantity, removeItem, totalItems, totalPrice, deliveryFee } = useCart()
+  const payable = totalPrice + deliveryFee
   const { user } = useAuth()
   const navigate = useNavigate()
 
@@ -58,9 +59,15 @@ export default function Cart() {
               )}
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-gray-800 text-sm truncate">{thing.name}</h3>
-                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(thing.price * quantity)}</p>
+                {item.portion && (
+                  <p className="text-xs text-gray-500 leading-snug">
+                    Trial day · {item.portion.sizeName} · {item.portion.styleLabel} · {item.portion.mealsPerDay} × {Math.round(item.portion.mealGrams)} g
+                  </p>
+                )}
+                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(itemPrice(item) * quantity)}</p>
               </div>
               <div className="flex items-center gap-2">
+                {!item.portion && (
                 <div className="flex items-center gap-1.5 bg-gray-50 rounded-full px-2 py-1 border border-gray-100">
                   <button
                     onClick={() => updateQuantity(thing.id, quantity - 1)}
@@ -76,6 +83,7 @@ export default function Cart() {
                     <FiPlus size={13} />
                   </button>
                 </div>
+                )}
                 <button onClick={() => removeItem(thing.id)} className="text-red-400 hover:text-red-500 transition-colors p-1">
                   <FiTrash2 size={15} />
                 </button>
@@ -97,9 +105,15 @@ export default function Cart() {
             <span>Subtotal</span>
             <span>₹{toRupees(totalPrice)}</span>
           </div>
+          {deliveryFee > 0 && (
+            <div className="flex justify-between text-gray-600">
+              <span>Delivery</span>
+              <span>₹{toRupees(deliveryFee)}</span>
+            </div>
+          )}
           <div className="border-t border-gray-100 pt-2 mt-1 flex justify-between font-bold text-gray-900">
             <span>Total</span>
-            <span>₹{toRupees(totalPrice)}</span>
+            <span>₹{toRupees(payable)}</span>
           </div>
         </div>
       </div>
@@ -114,7 +128,7 @@ export default function Cart() {
         className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         <FiShoppingBag size={18} />
-        Proceed to Checkout · ₹{toRupees(totalPrice)}
+        Proceed to Checkout · ₹{toRupees(payable)}
       </button>
       </div>
       </div>

@@ -1,5 +1,6 @@
 import { config } from './config.js'
 import { query, type Queryable } from './db.js'
+import { publicSizing, readSizing } from './sizing.js'
 
 /** Stored image paths like /storage/x.jpg become full links; full URLs pass through unchanged. */
 export function imageUrl(value: string | null | undefined): string | null {
@@ -8,7 +9,9 @@ export function imageUrl(value: string | null | undefined): string | null {
   return `${config.publicUrl}${value.startsWith('/') ? '' : '/'}${value}`
 }
 
-export function product(r: any) {
+/** A dish for the menu. Sized dishes (priced by the dog's weight) carry their sizes; admins also get the recipe. */
+export function product(r: any, opts: { admin?: boolean } = {}) {
+  const sizing = readSizing(r.sizing)
   return {
     id: r.id,
     name: r.name,
@@ -24,6 +27,8 @@ export function product(r: any) {
     isCommunityMeal: r.is_community_meal ?? false,
     /** Portions that can be cooked per delivery date; null = no limit. */
     dailyCapacity: r.daily_capacity ?? null,
+    /** null for a dish with one price. */
+    sizing: opts.admin ? sizing : publicSizing(sizing),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }
@@ -90,6 +95,8 @@ export function address(r: any) {
     pin: r.pin,
     lat: r.lat,
     lng: r.lng,
+    /** Daily subscriptions deliver to the most recently updated address. */
+    updatedAt: r.updated_at,
   }
 }
 
@@ -137,7 +144,8 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
           imageUrl: imageUrl(l.image_url),
           isActive: true,
         }
-        return l.kind === 'product' ? { product: subject, quantity: l.quantity } : { dish: subject, quantity: l.quantity }
+        const portion = l.portion ?? undefined
+        return l.kind === 'product' ? { product: subject, quantity: l.quantity, portion } : { dish: subject, quantity: l.quantity, portion }
       }),
     contributions: gifts
       .filter((g) => g.order_id === o.id)
@@ -147,6 +155,7 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
       ? { amount: o.discount_amount, label: o.discount_label ?? o.coupon_code ?? 'Discount', couponCode: o.coupon_code ?? null }
       : null,
     creditUsed: o.credit_used ?? 0,
+    deliveryFee: o.delivery_fee ?? 0,
   }))
 }
 
@@ -154,7 +163,11 @@ export function subscription(r: any) {
   return {
     id: r.id,
     mealPlanId: r.meal_plan_id,
-    mealPlanName: r.meal_plan_name ?? undefined,
+    mealPlanName: r.plan_name ?? r.meal_plan_name ?? undefined,
+    /** Set for a weekly or monthly subscription to one sized dish, delivered every day. */
+    productId: r.product_id ?? null,
+    term: r.term ?? null,
+    portion: r.portion ?? null,
     deliveryDay: r.delivery_day,
     timeSlotId: r.time_slot_id,
     slot: r.slot_label,

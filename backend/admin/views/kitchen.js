@@ -3,6 +3,9 @@ import { addDays, api, bindDatePicker, datePicker, empty, esc, fmtDay, icon, pag
 
 let date = ''
 
+/** 1234 g → 1.23 kg; under a kilo stays in grams. */
+const kg = (g) => (g >= 1000 ? `${(g / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${g} g`)
+
 export async function kitchen() {
   date ||= addDays(todayIST(), 1)
   const k = await api(`/admin/kitchen?date=${date}`)
@@ -27,9 +30,32 @@ export async function kitchen() {
         ${k.plans.length ? `<div class="dish-list">${k.plans.map((p) => `<div class="dish-row"><div class="dish-qty">${p.deliveries}</div><div><h3>${esc(p.name)}</h3>
           <span class="muted">${p.dishes.length ? `Includes ${esc(p.dishes.join(', '))}` : 'No dishes set on this plan'}</span></div></div>`).join('')}</div>`
           : empty('No subscription deliveries this day.', '📅')}
-        <p class="muted" style="margin:10px 0 0">Portion size per plan delivery is up to the kitchen, so plan deliveries aren't added to the dish totals.</p>
+        <p class="muted" style="margin:10px 0 0">Portion size per meal plan delivery is up to the kitchen, so plan deliveries aren't added to the dish totals. Sized dishes are worked out below.</p>
       </div>
     </div>
+    ${k.sized?.length ? `<div class="section-title"><h2>Sized meals</h2><span class="muted">${plural(k.sized.reduce((n, r) => n + r.meals, 0), 'meal')} by dog weight</span></div>
+    <div class="grid-2">
+      <div class="card"><h2>Meals to portion</h2>
+        <div class="table-wrap"><table class="sized-table"><thead><tr><th>Size</th><th>Style</th><th>Meals</th><th>g each</th><th>Total</th></tr></thead><tbody>
+        ${k.sized.map((r) => `<tr><td><b>${esc(r.size)}</b><div class="muted">${esc(r.dish)}</div></td><td>${esc(r.style)}</td><td class="num">${r.meals}</td><td class="num">${r.mealGrams} g</td><td class="num">${kg(r.totalGrams)}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="muted" style="margin:10px 0 0">Trial days and daily subscriptions together. Each delivery is all of that day's meals.</p>
+      </div>
+      <div class="card"><h2>Raw ingredients to weigh</h2>
+        ${k.ingredients.length ? `<div class="table-wrap"><table class="sized-table"><tbody>${k.ingredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num"><b>${kg(i.grams)}</b></td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="muted">Add the recipe under Dishes → Sizes &amp; prices to see quantities here.</p>'}
+        <p class="muted" style="margin:10px 0 0">From the recipe percentages. Rice only counts for gravy + rice meals.</p>
+      </div>
+    </div>` : ''}
+    ${k.batches?.length ? `<div class="section-title"><h2>Recipe for each order</h2><span class="muted">${plural(k.batches.length, 'bag')} to cook</span></div>
+    <div class="batch-grid">${k.batches.map((b) => `<div class="card batch">
+      <div class="batch-head"><div><h3>${esc(b.customer)} ${b.kind === 'subscription' ? '<span class="pill">Plan</span>' : b.trial ? '<span class="pill orange">Trial</span>' : ''}</h3>
+        <span class="muted">${b.dogs.length ? `${esc(b.dogs.join(', '))} · ` : ''}${esc(b.dish)}</span></div>
+        <div class="batch-size"><b>${esc(b.size)}</b><span>${esc(b.style)} · ${b.meals} × ${b.mealGrams} g</span></div></div>
+      ${b.hasRecipe ? `<table class="sized-table"><thead><tr><th>Ingredient (raw)</th><th class="num">Per meal</th><th class="num">Total</th></tr></thead><tbody>
+        ${b.ingredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.perMeal} g</td><td class="num"><b>${kg(i.total)}</b></td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">No recipe set for this dish. Add it under Dishes → Sizes &amp; prices.</p>'}
+    </div>`).join('')}</div>` : ''}
     <div class="section-title"><h2>Packing list</h2><span class="muted">${plural(k.packing.length, 'bag')}</span></div>
     ${k.packing.length ? `<div class="table-wrap stack"><table><thead><tr><th>Customer</th><th>Pincode</th><th>What goes in the bag</th><th>Note</th></tr></thead><tbody>
       ${k.packing.map((p) => `<tr><td data-label="Customer"><b>${esc(p.customer)}</b>${p.kind === 'subscription' ? ' <span class="pill">Plan</span>' : ''}</td>

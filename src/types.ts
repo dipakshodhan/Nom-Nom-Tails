@@ -26,13 +26,65 @@ export interface FoodDetails {
   isCommunityMeal?: boolean
 }
 
+/** Gravy only or gravy + rice, for dishes priced by the dog's weight. */
+export type PortionStyle = 'GRAVY_RICE' | 'GRAVY'
+export type PlanTerm = 'WEEK' | 'MONTH'
+
+export interface SizeOption {
+  grams: number
+  mealPrice: number // paise
+}
+
+/** A weight band of a sized dish, e.g. The Classics, up to 20 kg. */
+export interface DishSize {
+  id: string
+  name: string
+  maxWeightKg: number
+  baseGrams: number
+  options: Partial<Record<PortionStyle, SizeOption>>
+}
+
+/** Sizes, styles and plan terms of a dish priced by the dog's weight. */
+export interface Sizing {
+  mealsPerDay: number
+  deliveryFeePerDay: number // paise
+  trial: boolean
+  weeklyDiscountPct: number
+  monthlyDiscountPct: number
+  sizes: DishSize[]
+  styles: { id: PortionStyle; label: string }[]
+  terms: { id: PlanTerm; label: string; days: number; discountPct: number }[]
+}
+
+export interface PortionChoice {
+  sizeId: string
+  style: PortionStyle
+}
+
+/** A chosen size, worked out by the server (cart lines, order lines, subscriptions). */
+export interface Portion extends PortionChoice {
+  sizeName: string
+  maxWeightKg: number
+  styleLabel: string
+  mealGrams: number
+  mealsPerDay: number
+  mealPrice: number
+  /** One day's food, without delivery (paise). */
+  dayPrice: number
+  deliveryFeePerDay: number
+  label: string
+  trial?: boolean
+}
+
 export interface Product extends FoodDetails {
   id: string
   name: string
   description: string
-  price: number // paise
+  price: number // paise; for a sized dish, its cheapest day
   imageUrl: string | null
   isActive: boolean
+  /** Set when the dish is portioned and priced by the dog's weight. */
+  sizing?: Sizing | null
   createdAt?: string
   updatedAt?: string
 }
@@ -44,6 +96,7 @@ export interface Dish extends FoodDetails {
   price: number // paise
   imageUrl: string
   isActive: boolean
+  sizing?: Sizing | null
 }
 
 export interface MealPlanDish {
@@ -67,9 +120,10 @@ export interface MealPlan {
   dishes: MealPlanDish[]
 }
 
+/** portion is set for a sized dish's trial day (always quantity 1). */
 export type CartItem =
-  | { dish: Dish; product?: undefined; quantity: number }
-  | { product: Product; dish?: undefined; quantity: number }
+  | { dish: Dish; product?: undefined; quantity: number; portion?: Portion }
+  | { product: Product; dish?: undefined; quantity: number; portion?: Portion }
 
 export type AddressType = 'HOME' | 'WORK' | 'OTHER'
 
@@ -89,6 +143,7 @@ export interface AddressInput {
 export interface Address extends Omit<AddressInput, 'line2'> {
   id: string
   line2?: string | null
+  updatedAt?: string
 }
 
 export type Day = 'SUNDAY' | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY'
@@ -105,6 +160,7 @@ export interface OrderItem {
   dish?: Dish | null
   product?: Product | null
   quantity: number
+  portion?: Portion | null
 }
 
 /** The dish or product an order line is for. */
@@ -126,6 +182,8 @@ export interface Order {
   discount?: { amount: number; label: string; couponCode: string | null } | null
   /** Referral credit spent on this order (paise). */
   creditUsed?: number
+  /** Delivery charge (paise), for orders with a sized dish. */
+  deliveryFee?: number
 }
 
 /** Invite code, referral credit and what referrals give (amounts in paise). */
@@ -165,10 +223,15 @@ export interface Campaign {
 
 export interface Subscription {
   id: string
-  mealPlanId: string
+  mealPlanId: string | null
   status: string
   mealPlanName?: string
-  deliveryDay?: Day | null
+  /** DAILY for a sized dish delivered every day. */
+  deliveryDay?: Day | 'DAILY' | null
+  /** Set for a weekly or monthly plan of one sized dish. */
+  productId?: string | null
+  term?: PlanTerm | null
+  portion?: Portion | null
   startDate?: string
   endDate?: string
   isAutoRenew?: boolean

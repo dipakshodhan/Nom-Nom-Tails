@@ -39,7 +39,8 @@ test('imports the old database and old passwords still work', async () => {
   assert.equal((await q('SELECT COUNT(*)::int n FROM users'))[0].n, 3)
   assert.equal((await q(`SELECT role FROM users WHERE email = 'boss@example.com'`))[0].role, 'ADMIN')
   assert.equal((await q(`SELECT email FROM users WHERE id = 'cuidcust1'`))[0].email, 'priya@example.com')
-  assert.equal((await q('SELECT COUNT(*)::int n FROM products'))[0].n, 2)
+  // Migration 008 adds EasyBase (the only sized dish); the import brings the other two.
+  assert.equal((await q('SELECT COUNT(*)::int n FROM products WHERE sizing IS NULL'))[0].n, 2)
   assert.equal((await q(`SELECT image_url FROM products WHERE id = 'dish1'`))[0].image_url, '/storage/dog-dash/products/dish1/a.avif')
   const o1 = (await q(`SELECT * FROM orders WHERE id = 'ord1'`))[0]
   assert.equal(o1.total_amount, 26900)

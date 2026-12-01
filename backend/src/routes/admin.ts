@@ -15,6 +15,7 @@ import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
+import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 
@@ -95,22 +96,24 @@ const productSchema = z.object({
   benefits: z.string().max(2000).default(''),
   isCommunityMeal: z.boolean().default(false),
   dailyCapacity: z.number().int().min(1).max(100000).nullable().default(null),
+  /** Sizes by dog weight, with prices and the recipe; null = one price for everyone. */
+  sizing: sizingSchema.nullable().default(null),
 })
 
 adminRouter.get('/products', async (_req, res) => {
-  ok(res, (await query('SELECT * FROM products ORDER BY sort_order, created_at')).map(product))
+  ok(res, (await query('SELECT * FROM products ORDER BY sort_order, created_at')).map((r) => product(r, { admin: true })))
 })
 
 adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
   const row = await one(
     `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal,
-                           daily_capacity)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens, p.nutrition, p.benefits, p.isCommunityMeal,
-      p.dailyCapacity],
+                           daily_capacity, sizing)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+    [p.name, p.description, p.sizing ? fromPrice(p.sizing) : p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens,
+      p.nutrition, p.benefits, p.isCommunityMeal, p.dailyCapacity, p.sizing],
   )
-  ok(res, product(row), 201)
+  ok(res, product(row, { admin: true }), 201)
 })
 
 adminRouter.patch('/products/:id', async (req, res) => {
@@ -119,15 +122,17 @@ adminRouter.patch('/products/:id', async (req, res) => {
   // .partial() keeps the defaults, so drop keys the request didn't send before merging.
   const sent = parse(productSchema.partial(), req.body)
   const p = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
+  const sizing = p.sizing === undefined ? readSizing(current.sizing) : p.sizing
   const row = await one(
     `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
-            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, updated_at=now()
+            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, sizing=$14, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
       p.name ?? current.name,
       p.description ?? current.description,
-      p.price ?? current.price,
+      // A sized dish's menu price is always its cheapest day.
+      sizing ? fromPrice(sizing) : (p.price ?? current.price),
       p.imageUrl === undefined ? current.image_url : storedImage(p.imageUrl),
       p.isActive ?? current.is_active,
       p.sortOrder ?? current.sort_order,
@@ -137,15 +142,17 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.benefits ?? current.benefits,
       p.isCommunityMeal ?? current.is_community_meal,
       p.dailyCapacity === undefined ? current.daily_capacity : p.dailyCapacity,
+      sizing,
     ],
   )
-  ok(res, product(row))
+  ok(res, product(row, { admin: true }))
 })
 
 /** Products that were ordered or are part of a meal plan are hidden instead of deleted, so history and plans stay intact. */
 adminRouter.delete('/products/:id', async (req, res) => {
   const used = await one(
-    'SELECT 1 FROM order_items WHERE product_id = $1 UNION ALL SELECT 1 FROM meal_plan_items WHERE product_id = $1 LIMIT 1',
+    `SELECT 1 FROM order_items WHERE product_id = $1 UNION ALL SELECT 1 FROM meal_plan_items WHERE product_id = $1
+     UNION ALL SELECT 1 FROM subscriptions WHERE product_id = $1 LIMIT 1`,
     [req.params.id],
   )
   if (used) {
@@ -327,8 +334,8 @@ adminRouter.get('/subscriptions', async (req, res) => {
   await resumeDuePauses()
   const status = typeof req.query.status === 'string' ? req.query.status : undefined
   const rows = await query(
-    `SELECT s.*, m.name AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
-       FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
+    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+       FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
       ${status ? 'WHERE s.status = $1' : ''} ORDER BY s.created_at DESC LIMIT 500`,
     status ? [status] : [],
   )

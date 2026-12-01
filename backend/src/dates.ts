@@ -35,9 +35,23 @@ export function addDays(date: string, days: number) {
   return d.toISOString().slice(0, 10)
 }
 
-/** Dates in [from, to) that fall on the given weekday. */
+/** Days between two deliveries: 1 for daily subscriptions (sized dishes), 7 for a weekday. */
+export function deliveryStep(day: string) {
+  return day === 'DAILY' ? 1 : 7
+}
+
+/** True when a subscription with this delivery day delivers on the date. */
+export function deliversOn(day: string, date: string) {
+  return day === 'DAILY' || weekdayOf(date) === day
+}
+
+/** Dates in [from, to) that fall on the given weekday (every date for DAILY). */
 export function weekdayDates(day: string, from: string, to: string) {
   const out: string[] = []
+  if (day === 'DAILY') {
+    for (let d = from; d < to; d = addDays(d, 1)) out.push(d)
+    return out
+  }
   let d = from
   while (d < to && weekdayOf(d) !== day) d = addDays(d, 1)
   for (; d < to; d = addDays(d, 7)) out.push(d)

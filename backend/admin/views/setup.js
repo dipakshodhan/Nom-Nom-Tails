@@ -1,6 +1,6 @@
 // Menu and setup: dishes (with daily capacity), meal plans, delivery areas, kindness campaigns,
 // announcements and CSV exports.
-import { addDays, api, download, empty, esc, icon, openForm, pageHead, pill, refresh, rupees, save, toast, toPaise, todayIST, view } from '../lib.js'
+import { $, $$, addDays, api, download, empty, esc, icon, openForm, pageHead, pill, refresh, rupees, save, toast, toPaise, todayIST, view } from '../lib.js'
 
 const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy']
 const NUTRITION = [
@@ -48,8 +48,8 @@ export async function products() {
   view().innerHTML = `${pageHead('Dishes', 'What customers can order. Set a daily limit to stop orders once the kitchen is full.', `<button id="add">${icon('plus')} Add dish</button>`)}
     <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Daily limit</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
-      <td data-label="Price">${rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
-      <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
+      <td data-label="Price">${p.sizing ? `from ${rupees(p.price)}/day<div class="muted">${p.sizing.sizes.length} sizes by dog weight</div>` : rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
+      <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
     </tbody></table></div>`
   document.getElementById('add').onclick = async () => { const v = await openForm('Add dish', fields()); if (v) save(() => api('/admin/products', { method: 'POST', body: toBody(v) })) }
   view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
@@ -60,6 +60,137 @@ export async function products() {
   view().querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
     if (confirm('Remove this dish? If it was ever ordered it is hidden instead, so order history stays.')) save(() => api(`/admin/products/${b.dataset.del}`, { method: 'DELETE' }), 'Removed')
   }))
+  view().querySelectorAll('[data-sizes]').forEach((b) => (b.onclick = () => editSizing(list.find((x) => x.id === b.dataset.sizes))))
+}
+
+// ---- Sizes by dog weight ----
+
+const STYLES = [['GRAVY_RICE', 'Gravy + rice'], ['GRAVY', 'Gravy only']]
+const SHORT = { GRAVY_RICE: 'With rice', GRAVY: 'Gravy only' }
+const num = (v) => (v === '' || v == null ? null : Number(v))
+
+/**
+ * Editor for a dish priced by the dog's weight: weight bands with grams and price per meal for each
+ * style, the recipe as percentages of the base grams (the kitchen sheet scales it), the delivery
+ * charge and the weekly/monthly discounts. "Stop pricing by weight" turns it back into a normal dish.
+ */
+function editSizing(p) {
+  const s = p.sizing || {
+    mealsPerDay: 2, deliveryFeePerDay: 1000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5,
+    sizes: [{ name: '', maxWeightKg: '', baseGrams: '', options: {} }], recipe: [{ ingredient: '', percent: '' }],
+  }
+  const dialog = $('#dialog')
+  const form = $('#dialog-form')
+  dialog.classList.add('wide')
+  const sizeCard = (z = {}) => `<div class="size-card" data-id="${esc(z.id || '')}">
+      <div class="size-fields">
+        <label>Size name<input name="name" value="${esc(z.name)}" placeholder="The Classics" required></label>
+        <label>Up to (kg)<input name="maxWeightKg" type="number" step="0.1" min="0.1" value="${esc(z.maxWeightKg)}" required inputmode="decimal"></label>
+        <label>Base meal (g)<input name="baseGrams" type="number" step="0.01" min="1" value="${esc(z.baseGrams)}" required inputmode="decimal" title="Target meal weight the recipe percentages apply to"></label>
+        ${STYLES.map(([k]) => `<label>${SHORT[k]}: g/meal<input name="${k}-grams" type="number" step="0.01" min="0" value="${esc(z.options?.[k]?.grams ?? '')}" inputmode="decimal"></label>
+        <label>${SHORT[k]}: ₹/meal<input name="${k}-price" type="number" step="0.01" min="0" value="${z.options?.[k] ? z.options[k].mealPrice / 100 : ''}" inputmode="decimal"></label>`).join('')}
+      </div>
+      <div class="size-foot"><span class="muted" data-preview></span><button type="button" class="small ghost" data-remove>Remove size</button></div>
+    </div>`
+  const recipeRow = (r = {}) => `<div class="recipe-row">
+      <input name="ingredient" value="${esc(r.ingredient)}" placeholder="Ingredient">
+      <label class="pct"><input name="percent" type="number" step="0.01" min="0" value="${esc(r.percent)}" inputmode="decimal"> %</label>
+      <label class="check"><input type="checkbox" name="riceOnly" ${r.onlyStyle === 'GRAVY_RICE' ? 'checked' : ''}> <span>Only with rice</span></label>
+      <button type="button" class="icon-btn" data-remove aria-label="Remove ingredient">${icon('x')}</button>
+    </div>`
+  form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: sizes &amp; prices</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
+    <div class="dialog-body">
+      <p class="muted">Customers pick their dog's size and gravy only or gravy + rice. They can order one trial day, then subscribe weekly or monthly, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
+      <div class="size-grid">
+        <label>Meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required></label>
+        <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="0.01" min="0" value="${s.deliveryFeePerDay / 100}" required inputmode="decimal"></label>
+        <label>Weekly discount on food (%)<input name="weeklyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.weeklyDiscountPct}"></label>
+        <label>Monthly discount on food (%)<input name="monthlyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.monthlyDiscountPct}"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="trial" ${s.trial ? 'checked' : ''}> <span>Allow one trial day per customer</span></label>
+      <div class="section-title"><h2>Sizes</h2><button type="button" class="small ghost" id="add-size">${icon('plus')} Add size</button></div>
+      <div id="sizes">${s.sizes.map(sizeCard).join('')}</div>
+      <div class="section-title"><h2>Recipe</h2><button type="button" class="small ghost" id="add-ing">${icon('plus')} Add ingredient</button></div>
+      <p class="muted">Raw weight as a % of each size's base meal. The kitchen sheet multiplies these by the meals ordered. <b id="recipe-total"></b></p>
+      <div id="recipe">${(s.recipe.length ? s.recipe : [{}]).map(recipeRow).join('')}</div>
+    </div>
+    <p class="error" id="dialog-error"></p>
+    <div class="dialog-actions">${p.sizing ? '<button type="button" class="danger danger-text" id="unsize">Stop pricing by weight</button>' : ''}<button value="cancel" class="ghost" formnovalidate>Cancel</button><button value="ok">Save</button></div>`
+
+  const read = () => {
+    const v = (name) => form.querySelector(`[name="${name}"]`).value
+    const settings = {
+      mealsPerDay: Number(v('mealsPerDay')),
+      deliveryFeePerDay: toPaise(v('deliveryFeePerDay')),
+      trial: form.querySelector('[name="trial"]').checked,
+      weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
+      monthlyDiscountPct: Number(v('monthlyDiscountPct') || 0),
+    }
+    const sizes = $$('.size-card', form).map((card) => {
+      const f = (n) => card.querySelector(`[name="${n}"]`).value
+      const options = {}
+      for (const [k] of STYLES) {
+        if (f(`${k}-grams`) !== '' && f(`${k}-price`) !== '') options[k] = { grams: Number(f(`${k}-grams`)), mealPrice: toPaise(f(`${k}-price`)) }
+      }
+      return { ...(card.dataset.id ? { id: card.dataset.id } : {}), name: f('name').trim(), maxWeightKg: num(f('maxWeightKg')), baseGrams: num(f('baseGrams')), options }
+    })
+    const recipe = $$('.recipe-row', form)
+      .map((row) => ({
+        ingredient: row.querySelector('[name="ingredient"]').value.trim(),
+        percent: Number(row.querySelector('[name="percent"]').value || 0),
+        ...(row.querySelector('[name="riceOnly"]').checked ? { onlyStyle: 'GRAVY_RICE' } : {}),
+      }))
+      .filter((r) => r.ingredient)
+    return { ...settings, sizes, recipe }
+  }
+  // Live price check under each size: one day and a month, as customers will see them.
+  const preview = () => {
+    let sz
+    try { sz = read() } catch { return }
+    $$('.size-card', form).forEach((card, i) => {
+      const z = sz.sizes[i]
+      card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k]).map(([k, label]) => {
+        const day = z.options[k].mealPrice * sz.mealsPerDay
+        const month = Math.round((day * 30 * (1 - sz.monthlyDiscountPct / 100) + sz.deliveryFeePerDay * 30) / 100) * 100
+        return `${label}: ${rupees(day)}/day + delivery · ${rupees(month)}/month`
+      }).join(' · ') || 'Add grams and a price for at least one style'
+    })
+    const pct = (style) => sz.recipe.filter((r) => !r.onlyStyle || r.onlyStyle === style).reduce((n, r) => n + r.percent, 0)
+    $('#recipe-total', form).textContent = `Adds up to ${pct('GRAVY_RICE')}% with rice, ${pct('GRAVY')}% gravy only.`
+  }
+  form.addEventListener('input', preview)
+  form.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-remove]')
+    if (rm) { rm.closest('.size-card, .recipe-row').remove(); preview() }
+  })
+  $('#add-size', form).onclick = () => { $('#sizes', form).insertAdjacentHTML('beforeend', sizeCard()); preview() }
+  $('#add-ing', form).onclick = () => { $('#recipe', form).insertAdjacentHTML('beforeend', recipeRow()); preview() }
+  const unsize = $('#unsize', form)
+  if (unsize) unsize.onclick = () => {
+    if (!confirm(`Stop pricing ${p.name} by weight? It goes back to one price (${rupees(p.price)}). Orders and subscriptions already placed keep their sizes.`)) return
+    dialog.close('cancel')
+    save(() => api(`/admin/products/${p.id}`, { method: 'PATCH', body: { sizing: null } }))
+  }
+  // Save without closing, so a mistake can be fixed without retyping the table.
+  form.onsubmit = async (e) => {
+    if (e.submitter?.value !== 'ok') return
+    e.preventDefault()
+    try {
+      await api(`/admin/products/${p.id}`, { method: 'PATCH', body: { sizing: read() } })
+      dialog.close('saved')
+      toast('Sizes saved')
+      refresh()
+    } catch (err) {
+      $('#dialog-error', form).textContent = err.message
+    }
+  }
+  dialog.addEventListener('close', function onClose() {
+    dialog.removeEventListener('close', onClose)
+    dialog.classList.remove('wide')
+    form.onsubmit = null
+  })
+  preview()
+  dialog.showModal()
 }
 
 // ---- Meal plans ----

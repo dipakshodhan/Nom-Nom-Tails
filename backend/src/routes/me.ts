@@ -6,6 +6,7 @@ import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js
 import { allergenList } from '../petFood.js'
 import { address, pet, product } from '../serializers.js'
 import { ensureReferralCode, referralSettings, welcomeDiscount } from '../offers.js'
+import { portionChoice, readSizing, resolvePortion, type Portion, type PortionChoice } from '../sizing.js'
 
 export const meRouter = Router()
 meRouter.use(requireUser)
@@ -52,25 +53,52 @@ meRouter.patch('/', async (req, res) => {
 // The app sends either dishId or productId; both refer to rows in products.
 
 const cartRef = z
-  .object({ dishId: z.string().min(1).optional(), productId: z.string().min(1).optional() })
+  .object({
+    dishId: z.string().min(1).optional(),
+    productId: z.string().min(1).optional(),
+    /** Size and style for a dish priced by the dog's weight (its one trial day). */
+    portion: portionChoice.optional(),
+  })
   .refine((v) => !!(v.dishId ?? v.productId), { message: 'dishId or productId is required' })
 
+/**
+ * The saved cart. A sized dish's line carries its resolved portion (size, grams, day price); one
+ * whose size no longer exists is dropped, so the customer picks the size again.
+ */
 async function cartView(userId: string, db?: Queryable) {
   const rows = await query(
-    `SELECT c.kind, c.quantity, p.* FROM cart_items c JOIN products p ON p.id = c.product_id
+    `SELECT c.kind, c.quantity, c.portion AS cart_portion, p.* FROM cart_items c JOIN products p ON p.id = c.product_id
       WHERE c.user_id = $1 AND p.is_active ORDER BY c.created_at`,
     [userId],
     db,
   )
-  return rows.map((r) => {
+  const out = []
+  for (const r of rows) {
     const p = product(r)
-    return r.kind === 'product' ? { product: p, quantity: r.quantity } : { dish: p, quantity: r.quantity }
-  })
+    const sizing = readSizing(r.sizing)
+    let portion: Portion | undefined
+    if (sizing) {
+      try {
+        portion = resolvePortion(sizing, r.cart_portion, r.name)
+      } catch {
+        await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [userId, r.id], db)
+        continue
+      }
+    }
+    out.push(r.kind === 'product' ? { product: p, quantity: r.quantity, portion } : { dish: p, quantity: r.quantity, portion })
+  }
+  return out
 }
 
-async function assertProduct(id: string, db?: Queryable) {
-  const p = await one('SELECT id FROM products WHERE id = $1 AND is_active', [id], db)
+/** Checks the item is on the menu; for a sized dish also the size, and returns what to store. */
+async function cartLine(id: string, choice: PortionChoice | undefined, quantity: number, db?: Queryable) {
+  const p = await one('SELECT id, name, sizing FROM products WHERE id = $1 AND is_active', [id], db)
   if (!p) throw notFound('This item is no longer available.')
+  const sizing = readSizing(p.sizing)
+  if (!sizing) return { portion: null, quantity }
+  resolvePortion(sizing, choice, p.name)
+  // A sized dish goes in the cart only as its one trial day.
+  return { portion: choice, quantity: 1 }
 }
 
 meRouter.get('/cart', async (req, res) => ok(res, await cartView(req.user!.id)))
@@ -82,11 +110,11 @@ meRouter.post('/cart/items', async (req, res) => {
   if (body.quantity === 0) {
     await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [req.user!.id, id])
   } else {
-    await assertProduct(id)
+    const line = await cartLine(id, body.portion, body.quantity)
     await query(
-      `INSERT INTO cart_items (user_id, product_id, kind, quantity) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity, kind = EXCLUDED.kind`,
-      [req.user!.id, id, kind, body.quantity],
+      `INSERT INTO cart_items (user_id, product_id, kind, quantity, portion) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity, kind = EXCLUDED.kind, portion = EXCLUDED.portion`,
+      [req.user!.id, id, kind, line.quantity, line.portion],
     )
   }
   ok(res, await cartView(req.user!.id))
@@ -111,12 +139,19 @@ meRouter.put('/cart/sync', async (req, res) => {
   const view = await tx(async (db) => {
     for (const item of body.items) {
       const id = (item.dishId ?? item.productId)!
-      const exists = await one('SELECT id FROM products WHERE id = $1 AND is_active', [id], db)
-      if (!exists) continue
+      let line
+      try {
+        line = await cartLine(id, item.portion, item.quantity, db)
+      } catch {
+        continue
+      }
+      // A sized dish's trial day replaces any saved one instead of adding up.
       await query(
-        `INSERT INTO cart_items (user_id, product_id, kind, quantity) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = LEAST(cart_items.quantity + EXCLUDED.quantity, 99)`,
-        [req.user!.id, id, item.dishId ? 'dish' : 'product', item.quantity],
+        `INSERT INTO cart_items (user_id, product_id, kind, quantity, portion) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (user_id, product_id) DO UPDATE SET
+           quantity = CASE WHEN EXCLUDED.portion IS NULL THEN LEAST(cart_items.quantity + EXCLUDED.quantity, 99) ELSE 1 END,
+           portion = EXCLUDED.portion`,
+        [req.user!.id, id, item.dishId ? 'dish' : 'product', line.quantity, line.portion],
         db,
       )
     }

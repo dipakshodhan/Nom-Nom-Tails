@@ -14,6 +14,8 @@ const mealPlansApi = new MealPlansApi()
 const WEEKDAYS: Day[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
 const JS_DAYS: Day[] = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
 const dayName = (d: Day) => d.charAt(0) + d.slice(1).toLowerCase()
+/** Daily plans (sized dishes) deliver every day; meal plans on one weekday. */
+const isDaily = (s: Subscription) => s.deliveryDay === 'DAILY'
 
 /** YYYY-MM-DD in India, where the kitchen is. */
 function todayIST() {
@@ -36,11 +38,12 @@ const fmt = (date: string, withDay = false) =>
 /** The next few delivery dates from tomorrow, marked skipped or paused. */
 function upcoming(s: Subscription, count = 4) {
   if (!s.deliveryDay || !s.endDate || !s.startDate) return []
+  const daily = isDaily(s)
   let d = addDays(todayIST(), 1)
   if (s.startDate > d) d = s.startDate
-  while (weekdayOf(d) !== s.deliveryDay) d = addDays(d, 1)
+  while (!daily && weekdayOf(d) !== s.deliveryDay) d = addDays(d, 1)
   const out: { date: string; state: 'on' | 'skipped' | 'paused' }[] = []
-  for (; d <= s.endDate && out.length < count; d = addDays(d, 7)) {
+  for (; d <= s.endDate && out.length < count; d = addDays(d, daily ? 1 : 7)) {
     const paused = s.status === 'PAUSED' && !!s.pausedFrom && d >= s.pausedFrom && (!s.pausedUntil || d < s.pausedUntil)
     out.push({ date: d, state: paused ? 'paused' : s.skippedDates?.includes(d) ? 'skipped' : 'on' })
   }
@@ -135,6 +138,8 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
   const paused = sub.status === 'PAUSED'
   const next = upcoming(sub)
   const plan = plans.find((p) => p.id === sub.mealPlanId)
+  const daily = isDaily(sub)
+  const unit = daily ? 'day' : 'week'
 
   const run = async (key: string, change: SubscriptionChange, done: string) => {
     setBusy(key)
@@ -168,8 +173,13 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
         )}
         <div className="flex-1 min-w-0">
           <p className="font-display text-lg leading-tight text-gray-900">{sub.mealPlanName ?? plan?.name ?? 'Meal plan'}</p>
+          {sub.portion && (
+            <p className="text-xs text-gray-500 mt-0.5">
+              {sub.portion.mealsPerDay} meals of {Math.round(sub.portion.mealGrams)} g a day
+            </p>
+          )}
           <p className="text-xs text-gray-500 mt-0.5">
-            {sub.deliveryDay ? `Every ${dayName(sub.deliveryDay)}` : 'Weekly'}
+            {daily ? `Every day · ${sub.term === 'WEEK' ? 'weekly' : 'monthly'} plan` : sub.deliveryDay ? `Every ${dayName(sub.deliveryDay as Day)}` : 'Weekly'}
             {sub.endDate ? ` · until ${fmt(sub.endDate)}` : ''}
             {typeof sub.price === 'number' ? ` · ₹${toRupees(sub.price)}` : ''}
           </p>
@@ -224,7 +234,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
                   </button>
                 ) : (
                   <button
-                    onClick={() => run(date, { action: 'skip', date }, `Skipped ${fmt(date, true)}. We've added a week at the end.`)}
+                    onClick={() => run(date, { action: 'skip', date }, `Skipped ${fmt(date, true)}. We've added a ${unit} at the end.`)}
                     disabled={!!busy || paused}
                     className="flex items-center gap-1 text-xs font-semibold text-gray-600 hover:text-orange-700 disabled:opacity-40"
                   >
@@ -248,20 +258,24 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
         </p>
       )}
 
-      <div className="grid grid-cols-3 border-t border-gray-100">
+      <div className={`grid ${daily ? 'grid-cols-1' : 'grid-cols-3'} border-t border-gray-100`}>
         {!paused ? (
           <ActionButton icon={<FiPause size={16} />} label="Pause" active={panel === 'pause'} onClick={() => setPanel(panel === 'pause' ? null : 'pause')} />
         ) : (
           <ActionButton icon={<FiPlay size={16} />} label="Resume" onClick={() => run('resume', { action: 'resume' }, 'Resumed. Deliveries restart tomorrow.')} />
         )}
-        <ActionButton icon={<FiRepeat size={16} />} label="Change plan" active={panel === 'plan'} onClick={() => setPanel(panel === 'plan' ? null : 'plan')} />
-        <ActionButton
-          icon={<FiCalendar size={16} />}
-          label="Change day"
-          active={panel === 'day'}
-          disabled={paused}
-          onClick={() => setPanel(panel === 'day' ? null : 'day')}
-        />
+        {!daily && (
+          <>
+            <ActionButton icon={<FiRepeat size={16} />} label="Change plan" active={panel === 'plan'} onClick={() => setPanel(panel === 'plan' ? null : 'plan')} />
+            <ActionButton
+              icon={<FiCalendar size={16} />}
+              label="Change day"
+              active={panel === 'day'}
+              disabled={paused}
+              onClick={() => setPanel(panel === 'day' ? null : 'day')}
+            />
+          </>
+        )}
       </div>
 
       {panel === 'pause' && (

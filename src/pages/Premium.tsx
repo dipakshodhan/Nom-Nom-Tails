@@ -32,7 +32,7 @@ export default function Premium() {
     if (!token) return
     subscriptionsApi
       .listMine(token)
-      .then((subs) => setSubscribed(new Set(subs.filter((s) => s.status === 'ACTIVE' || s.status === 'PAUSED').map((s) => s.mealPlanId))))
+      .then((subs) => setSubscribed(new Set(subs.filter((s) => s.status === 'ACTIVE' || s.status === 'PAUSED').flatMap((s) => (s.mealPlanId ? [s.mealPlanId] : [])))))
       .catch(() => {})
   }, [token])
 

@@ -9,6 +9,7 @@ import { PetsApi, ProductsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
 import { ALLERGEN_LABELS } from '../lib/petPlan'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
+import SizedDishPicker from '../components/SizedDishPicker'
 import type { Dish, Nutrition, Pet, Product } from '../types'
 
 const productsApi = new ProductsApi()
@@ -107,7 +108,15 @@ export default function DishDetail() {
         <div className="bg-white rounded-t-3xl -mt-5 relative z-10 px-5 pt-6 pb-32">
           <div className="flex items-start justify-between gap-3 mb-3">
             <h1 className="text-2xl font-black text-gray-900 leading-tight flex-1">{item.name}</h1>
-            <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(item.price)}</span>
+            {item.sizing ? (
+              <span className="text-right flex-shrink-0">
+                <span className="block text-[11px] text-gray-500">from</span>
+                <span className="text-2xl font-black text-orange-700">₹{Math.round(toRupees(item.price))}</span>
+                <span className="text-xs text-gray-500">/day</span>
+              </span>
+            ) : (
+              <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(item.price)}</span>
+            )}
           </div>
           <p className="text-gray-500 text-sm leading-relaxed mb-4">{item.description}</p>
           <div className="flex flex-wrap gap-2 mb-5">
@@ -128,6 +137,8 @@ export default function DishDetail() {
               </span>
             )}
           </div>
+
+          {item.sizing && <SizedDishPicker product={item as Product} pets={pets} />}
 
           {petWarnings.map(({ pet, hits }) => (
             <div key={pet.id} className="flex items-start gap-2 bg-red-50 border border-red-100 text-red-700 rounded-2xl px-3 py-2.5 mb-4 text-sm">
@@ -199,6 +210,7 @@ export default function DishDetail() {
             </div>
           )}
         </div>
+        {!item.sizing && (
         <div
           className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-5 py-4 z-20"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
@@ -240,6 +252,7 @@ export default function DishDetail() {
             )}
           </div>
         </div>
+        )}
       </div>
     </div>
   )
