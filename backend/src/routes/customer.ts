@@ -5,6 +5,7 @@ import { one, query, tx } from '../db.js'
 import { isValidDate, monthsBetween, slotLabel, todayIST, weekdayOf } from '../dates.js'
 import { badRequest, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
+import { assertDeliverable } from '../pincodes.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
 
 export const customerRouter = Router()
@@ -51,6 +52,8 @@ customerRouter.post('/orders', async (req, res) => {
   const created = await tx(async (db) => {
     const addr = await one('SELECT * FROM addresses WHERE id = $1 AND user_id = $2', [body.addressId, userId], db)
     if (!addr) throw badRequest('Choose a delivery address.', [{ path: 'addressId', message: 'Address not found' }])
+    // Never accept an order outside our delivery area, even if the app's own check is bypassed.
+    await assertDeliverable(addr.pin, db)
     const slot = await one('SELECT * FROM time_slots WHERE id = $1 AND is_active', [body.timeSlotId], db)
     if (!slot) throw badRequest('That delivery time is no longer available.', [{ path: 'timeSlotId', message: 'Slot not available' }])
     if (slot.day !== weekdayOf(body.deliveryDate)) {

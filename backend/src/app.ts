@@ -13,6 +13,7 @@ import { catalogRouter } from './routes/catalog.js'
 import { customerRouter } from './routes/customer.js'
 import { meRouter } from './routes/me.js'
 import { notificationsRouter } from './routes/notifications.js'
+import { serviceabilityRouter } from './routes/serviceability.js'
 
 import { existsSync } from 'node:fs'
 
@@ -54,6 +55,7 @@ export function createApp() {
   app.use('/api/auth', authRouter)
   app.use('/api/me', meRouter)
   app.use('/api', catalogRouter)
+  app.use('/api', serviceabilityRouter)
   app.use('/api/customer', customerRouter)
   app.use('/api/notifications', notificationsRouter)
   app.use('/api/admin', adminRouter)

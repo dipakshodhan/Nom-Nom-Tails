@@ -10,10 +10,14 @@ import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
+import { adminPincodesRouter } from './adminPincodes.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription, timeSlot } from '../serializers.js'
 
 export const adminRouter = Router()
 adminRouter.use(requireUser, requireAdmin)
+
+// Delivery areas / serviceable pincodes
+adminRouter.use('/pincodes', adminPincodesRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()

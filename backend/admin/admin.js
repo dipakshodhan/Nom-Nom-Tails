@@ -105,7 +105,9 @@ function fieldHtml(f) {
   if (f.type === 'checkbox') return `<label class="checks" style="border:0;padding:0"><label><input type="checkbox" name="${f.name}" ${f.value ? 'checked' : ''}/> ${esc(f.label)}</label></label>`
   if (f.type === 'checks') return `<label>${esc(f.label)}<div class="checks">${f.options.map((o) => `<label><input type="checkbox" name="${f.name}" value="${esc(o.value)}" ${f.value?.includes(o.value) ? 'checked' : ''}/> ${esc(o.label)}</label>`).join('') || '<span class="muted">Nothing to choose yet</span>'}</div></label>`
   if (f.type === 'image') return `<label>${esc(f.label)}<input name="${f.name}" value="${v}" placeholder="https://… or upload below" /></label><label>Upload image<input type="file" accept="image/*" data-target="${f.name}" /></label>`
-  return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''}/>${help}</label>`
+  const extra = [f.pattern && `pattern="${esc(f.pattern)}"`, f.inputmode && `inputmode="${esc(f.inputmode)}"`, f.list && `list="${f.name}-options"`].filter(Boolean).join(' ')
+  const datalist = f.list ? `<datalist id="${f.name}-options">${f.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : ''
+  return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''} ${extra}/>${datalist}${help}</label>`
 }
 
 async function save(fn, msg = 'Saved') {
@@ -251,6 +253,62 @@ const views = {
     }))
     view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
       if (confirm('Delete this slot? Past orders keep their time.')) save(() => api(`/admin/timeslots/${b.dataset.del}`, { method: 'DELETE' }), 'Deleted')
+    }))
+  },
+
+  async pincodes() {
+    const f = views.pincodes.filter ??= { q: '', zone: '', status: '' }
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
+    const [list, all] = await Promise.all([api(`/admin/pincodes${qs ? '?' + qs : ''}`), qs ? api('/admin/pincodes') : null])
+    const zones = [...new Set((all ?? list).map((p) => p.zone))].sort()
+    const fields = (p = {}) => [
+      { name: 'pincode', label: 'Pincode (6 digits)', value: p.pincode, required: true, pattern: '[1-9][0-9]{5}', inputmode: 'numeric' },
+      { name: 'areaName', label: 'Area name (shown to customers)', value: p.areaName, required: true, help: 'e.g. Sahakar Nagar & Amruthahalli' },
+      { name: 'localities', label: 'Localities covered', type: 'textarea', value: (p.localities || []).join(', '), help: 'Separate with commas' },
+      { name: 'zone', label: 'Zone', value: p.zone, required: true, list: zones, help: 'Pick an existing zone or type a new one' },
+      { name: 'latitude', label: 'Latitude (map centre)', type: 'number', step: 'any', value: p.latitude ?? '', help: 'Right-click the spot in Google Maps to copy its coordinates' },
+      { name: 'longitude', label: 'Longitude (map centre)', type: 'number', step: 'any', value: p.longitude ?? '' },
+      { name: 'isActive', label: 'We deliver here now', type: 'checkbox', value: p.isActive ?? true },
+    ]
+    const num = (v) => (v === '' || v == null ? null : Number(v))
+    const toBody = (v) => ({ ...v, latitude: num(v.latitude), longitude: num(v.longitude) })
+    const activeCount = (all ?? list).filter((p) => p.isActive).length
+    view.innerHTML = `<div class="row"><h2>Delivery areas / Pincodes</h2><span class="muted">${activeCount} active of ${(all ?? list).length}</span><button id="add">Add pincode</button></div>
+      <p class="muted" style="margin-top:-6px">Orders are only accepted for these pincodes when active. Changes show on the website's checker and coverage map straight away.</p>
+      <div class="row">
+        <input id="f-q" placeholder="Search pincode, area or locality" value="${esc(f.q)}" style="max-width:260px">
+        <select id="f-zone" style="max-width:240px"><option value="">All zones</option>${zones.map((z) => `<option ${z === f.zone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+        <select id="f-status" style="max-width:160px">${[['', 'Any status'], ['active', 'Active'], ['inactive', 'Paused']].map(([v, l]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button id="f-go" class="ghost">Filter</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Pincode</th><th>Area</th><th>Zone</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map((p) => `<tr><td><b>${esc(p.pincode)}</b>${p.latitude == null ? '<div class="muted">No map point</div>' : ''}</td>
+        <td>${esc(p.areaName)}<div class="muted">${esc(p.localities.join(', '))}</div></td>
+        <td class="muted">${esc(p.zone)}</td>
+        <td>${pill(p.isActive, 'Active', 'Paused')}</td>
+        <td style="white-space:nowrap"><button class="small ghost" data-toggle="${p.id}">${p.isActive ? 'Pause' : 'Resume'}</button>
+          <button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small danger" data-del="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No pincodes match.</td></tr>'}
+      </tbody></table></div>`
+    const apply = () => { Object.assign(f, { q: $('#f-q').value.trim(), zone: $('#f-zone').value, status: $('#f-status').value }); render() }
+    $('#f-go').onclick = apply
+    $('#f-zone').onchange = apply
+    $('#f-status').onchange = apply
+    $('#f-q').onkeydown = (e) => { if (e.key === 'Enter') apply() }
+    $('#add').onclick = async () => { const v = await openForm('Add pincode', fields()); if (v) save(() => api('/admin/pincodes', { method: 'POST', body: toBody(v) }), 'Pincode added') }
+    view.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = () => {
+      const p = list.find((x) => x.id === b.dataset.toggle)
+      save(() => api(`/admin/pincodes/${p.id}`, { method: 'PATCH', body: { isActive: !p.isActive } }), p.isActive ? `Paused ${p.pincode}` : `Resumed ${p.pincode}`)
+    }))
+    view.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
+      const p = list.find((x) => x.id === b.dataset.edit)
+      const v = await openForm(`Edit ${p.pincode}`, fields(p))
+      if (v) save(() => api(`/admin/pincodes/${p.id}`, { method: 'PATCH', body: toBody(v) }))
+    }))
+    view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+      const p = list.find((x) => x.id === b.dataset.del)
+      if (confirm(`Delete ${p.pincode} (${p.areaName})? Customers there won't be able to order. To stop deliveries for a while, use Pause instead.`)) {
+        save(() => api(`/admin/pincodes/${p.id}`, { method: 'DELETE' }), 'Deleted')
+      }
     }))
   },
 

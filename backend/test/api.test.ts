@@ -280,6 +280,105 @@ describe('Nom Nom Tails API', () => {
     assert.equal(missing.status, 404)
   })
 
+  test('serviceable pincodes: seeded, public check and coverage list', async () => {
+    const areas = await request(app).get('/api/serviceable-areas')
+    assert.equal(areas.status, 200)
+    assert.equal(areas.body.data.length, 26)
+    const sahakar = areas.body.data.find((a: any) => a.pincode === '560092')
+    assert.equal(sahakar.zone, 'Core North & Northwest')
+    assert.ok(sahakar.localities.includes('Amruthahalli'))
+    assert.equal(typeof sahakar.latitude, 'number')
+
+    const yes = await request(app).get('/api/check-pincode?pincode=560092')
+    assert.equal(yes.status, 200)
+    assert.equal(yes.body.data.serviceable, true)
+    assert.equal(yes.body.data.area_name, 'Sahakar Nagar & Amruthahalli')
+
+    for (const pin of ['560001', '560100']) {
+      const no = await request(app).get(`/api/check-pincode?pincode=${pin}`)
+      assert.equal(no.status, 200)
+      assert.deepEqual(no.body.data, { pincode: pin, serviceable: false })
+    }
+    for (const bad of ['', '12345', 'abcdef', '056009', '5600921']) {
+      const res = await request(app).get(`/api/check-pincode?pincode=${bad}`)
+      assert.equal(res.status, 400, bad)
+    }
+
+    // Re-running the migration's seed adds nothing.
+    const { readFile } = await import('node:fs/promises')
+    const sql = await readFile(new URL('../migrations/004_serviceable_pincodes.sql', import.meta.url), 'utf8')
+    await pool.query(sql.slice(sql.indexOf('INSERT INTO serviceable_pincodes')))
+    const count = await pool.query('SELECT COUNT(*)::int AS n FROM serviceable_pincodes')
+    assert.equal(count.rows[0].n, 26)
+  })
+
+  test('orders outside the delivery area are rejected with OUT_OF_DELIVERY_ZONE', async () => {
+    const outside = await request(app).post('/api/me/addresses').set(auth(customer)).send({
+      type: 'WORK', fullName: 'Asha', phone: '+919876543210', line1: '1 MG Road', city: 'Bengaluru', state: 'Karnataka', pin: '560001',
+    })
+    assert.equal(outside.status, 201)
+    const dish = await pool.query("INSERT INTO products (name, price) VALUES ('Zone test dish', 10000) RETURNING id")
+    const body = { items: [{ dishId: dish.rows[0].id, quantity: 1 }], deliveryDate: nextDateFor('MONDAY'), addressId: outside.body.data.id, timeSlotId: slotId }
+    const before = await pool.query('SELECT COUNT(*)::int AS n FROM orders')
+    const res = await request(app).post('/api/customer/orders').set(auth(customer)).send(body)
+    assert.equal(res.status, 400)
+    assert.equal(res.body.error.code, 'OUT_OF_DELIVERY_ZONE')
+    const after = await pool.query('SELECT COUNT(*)::int AS n FROM orders')
+    assert.equal(after.rows[0].n, before.rows[0].n)
+
+    // A paused pincode blocks orders too.
+    await pool.query("UPDATE serviceable_pincodes SET is_active = false WHERE pincode = '560092'")
+    const paused = await request(app).post('/api/customer/orders').set(auth(customer)).send({ ...body, addressId })
+    assert.equal(paused.status, 400)
+    assert.equal(paused.body.error.code, 'OUT_OF_DELIVERY_ZONE')
+    await pool.query("UPDATE serviceable_pincodes SET is_active = true WHERE pincode = '560092'")
+    const okRes = await request(app).post('/api/customer/orders').set(auth(customer)).send({ ...body, addressId })
+    assert.equal(okRes.status, 201, JSON.stringify(okRes.body))
+  })
+
+  test('admin manages delivery pincodes', async () => {
+    const denied = await request(app).post('/api/admin/pincodes').set(auth(customer)).send({ pincode: '560001', areaName: 'x', zone: 'y' })
+    assert.equal(denied.status, 403)
+    const anon = await request(app).get('/api/admin/pincodes')
+    assert.equal(anon.status, 401)
+
+    const created = await request(app).post('/api/admin/pincodes').set(auth(admin)).send({
+      pincode: '560001', areaName: 'MG Road', localities: 'MG Road, Brigade Road ,  Church Street', zone: 'Central', latitude: 12.975, longitude: 77.606,
+    })
+    assert.equal(created.status, 201, JSON.stringify(created.body))
+    assert.deepEqual(created.body.data.localities, ['MG Road', 'Brigade Road', 'Church Street'])
+    const id = created.body.data.id
+
+    const dup = await request(app).post('/api/admin/pincodes').set(auth(admin)).send({ pincode: '560001', areaName: 'MG Road', zone: 'Central' })
+    assert.equal(dup.status, 409)
+    const badPin = await request(app).post('/api/admin/pincodes').set(auth(admin)).send({ pincode: '5600', areaName: 'x', zone: 'y' })
+    assert.equal(badPin.status, 400)
+
+    // Immediately serviceable and on the map
+    assert.equal((await request(app).get('/api/check-pincode?pincode=560001')).body.data.serviceable, true)
+    assert.ok((await request(app).get('/api/serviceable-areas')).body.data.some((a: any) => a.pincode === '560001'))
+
+    // Search and filters
+    assert.equal((await request(app).get('/api/admin/pincodes?q=brigade').set(auth(admin))).body.data.length, 1)
+    assert.equal((await request(app).get('/api/admin/pincodes?zone=Central').set(auth(admin))).body.data.length, 1)
+
+    // Pause it
+    const off = await request(app).patch(`/api/admin/pincodes/${id}`).set(auth(admin)).send({ isActive: false })
+    assert.equal(off.status, 200)
+    assert.equal(off.body.data.isActive, false)
+    assert.equal(off.body.data.areaName, 'MG Road')
+    assert.equal((await request(app).get('/api/check-pincode?pincode=560001')).body.data.serviceable, false)
+    assert.equal((await request(app).get('/api/admin/pincodes?status=inactive').set(auth(admin))).body.data.length, 1)
+    assert.ok(!(await request(app).get('/api/serviceable-areas')).body.data.some((a: any) => a.pincode === '560001'))
+
+    const halfCoords = await request(app).patch(`/api/admin/pincodes/${id}`).set(auth(admin)).send({ latitude: null })
+    assert.equal(halfCoords.status, 400)
+
+    const del = await request(app).delete(`/api/admin/pincodes/${id}`).set(auth(admin))
+    assert.equal(del.status, 204)
+    assert.equal((await request(app).delete(`/api/admin/pincodes/${id}`).set(auth(admin))).status, 404)
+  })
+
   test('unknown endpoints return JSON errors', async () => {
     const res = await request(app).get('/api/nope')
     assert.equal(res.status, 404)
