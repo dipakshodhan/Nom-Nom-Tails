@@ -211,6 +211,19 @@ describe('UX features', () => {
     res = await patch({ action: 'autoRenew', isAutoRenew: true })
     assert.equal(res.body.data.isAutoRenew, true)
 
+    // An open-ended pause that runs past the original end date can still be resumed, and the
+    // missed deliveries are added on.
+    await pool.query(`UPDATE subscriptions SET status='PAUSED', start_date=$2, paused_from=$3, paused_until=NULL, end_date=$4 WHERE id=$1`, [
+      sub.id,
+      addDays(todayIST(), -60),
+      addDays(todayIST(), -21),
+      addDays(todayIST(), -1),
+    ])
+    res = await patch({ action: 'resume' })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.status, 'ACTIVE')
+    assert.ok(res.body.data.endDate > todayIST())
+
     // Someone else's subscription and ended subscriptions can't be changed.
     const other = (await request(app).post('/api/auth/login').send({ email: 'o@example.com', password: 'kindness123' })).body.data.token
     assert.equal((await request(app).patch(`/api/customer/subscriptions/${sub.id}`).set(auth(other)).send({ action: 'resume' })).status, 404)

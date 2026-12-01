@@ -47,7 +47,8 @@ function upcoming(s: Subscription, count = 4) {
   return out
 }
 
-const isLive = (s: Subscription) => (s.status === 'ACTIVE' || s.status === 'PAUSED') && !!s.endDate && s.endDate > todayIST()
+// A paused plan stays here even past its end date: an open-ended pause only moves the end date on resume.
+const isLive = (s: Subscription) => s.status === 'PAUSED' || (s.status === 'ACTIVE' && !!s.endDate && s.endDate > todayIST())
 
 /** Self-serve subscription controls: pause, skip a week, change plan or day, auto-renewal. */
 export default function Subscriptions() {

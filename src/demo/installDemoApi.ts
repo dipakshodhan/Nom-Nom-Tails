@@ -346,7 +346,7 @@ function changeSubscription(s: Subscription, body: any): string {
   const tomorrow = addDays(today(), 1)
   const skipped = s.skippedDates ?? []
   const day = s.deliveryDay ?? 'MONDAY'
-  if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.endDate ?? '') < tomorrow) throw new Error('This subscription has ended.')
+  if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.status === 'ACTIVE' && (s.endDate ?? '') < tomorrow)) throw new Error('This subscription has ended.')
   switch (body.action) {
     case 'pause': {
       if (s.status !== 'ACTIVE') throw new Error('This subscription is already paused.')

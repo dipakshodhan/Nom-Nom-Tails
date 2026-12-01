@@ -172,7 +172,9 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
     const s = await one('SELECT * FROM subscriptions WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, req.user!.id], db)
     if (!s) throw notFound('Subscription not found')
     const tomorrow = addDays(todayIST(), 1)
-    if (!['ACTIVE', 'PAUSED'].includes(s.status) || s.end_date < tomorrow) {
+    // An open-ended pause doesn't move the end date until it's resumed, so a paused subscription
+    // stays changeable (resumable) even after its original end date.
+    if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.status === 'ACTIVE' && s.end_date < tomorrow)) {
       throw badRequest('This subscription has ended, so it can no longer be changed.')
     }
     const skipped: string[] = s.skipped_dates ?? []
