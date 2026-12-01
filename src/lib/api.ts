@@ -17,7 +17,7 @@ import type {
   User,
 } from '../types'
 
-export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'https://api.nomnomtails.com'
+export const API_BASE: string = import.meta.env.VITE_API_URL ?? 'https://api.nomnomtails.in'
 
 export class ApiError extends Error {
   fields?: { path: string; message: string }[]
