@@ -13,6 +13,8 @@ import {
   FiMapPin,
   FiNavigation,
   FiPlus,
+  FiTag,
+  FiX,
 } from 'react-icons/fi'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
 import PincodeStatus from '../components/PincodeStatus'
@@ -21,13 +23,13 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useAddresses } from '../hooks/useAddresses'
 import { formatAddress } from '../lib/addressStore'
-import { CampaignsApi, OrdersApi } from '../lib/api'
+import { ApiError, CampaignsApi, MeApi, OrdersApi } from '../lib/api'
 import { reverseGeocode } from '../lib/geocode'
 import { kindnessFromOrders } from '../lib/kindness'
 import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
-import type { AddressInput, AddressType, Campaign } from '../types'
+import type { AddressInput, AddressType, Campaign, CouponCheck, DishAvailability, Rewards } from '../types'
 
 /** Earliest delivery is this many days from today. */
 const MIN_LEAD_DAYS = 2
@@ -35,6 +37,7 @@ const MONTHLY_GOAL = 5000
 
 const ordersApi = new OrdersApi()
 const campaignsApi = new CampaignsApi()
+const meApi = new MeApi()
 
 const ADDRESS_TYPES: Record<AddressType, { label: string; icon: ReactNode }> = {
   HOME: { label: 'Home', icon: <FiHome size={12} /> },
@@ -67,10 +70,23 @@ export default function Checkout() {
   const [pastKindness, setPastKindness] = useState(0)
   const [pastOrderCount, setPastOrderCount] = useState(0)
   const [thisOrderKindness, setThisOrderKindness] = useState(0)
+  const [couponInput, setCouponInput] = useState('')
+  const [coupon, setCoupon] = useState<CouponCheck | null>(null)
+  const [couponError, setCouponError] = useState('')
+  const [checkingCoupon, setCheckingCoupon] = useState(false)
+  const [rewards, setRewards] = useState<Rewards | null>(null)
+  const [useCredit, setUseCredit] = useState(true)
+  const [availability, setAvailability] = useState<DishAvailability[]>([])
 
   const campaign = campaigns.find((c) => c.id === campaignId) ?? null
   const deliveryCount = Math.max(1, selections.length)
-  const grandTotal = toRupees(totalPrice) * deliveryCount + (campaign ? toRupees(campaign.costAmount) : 0)
+  // One discount, on the first order: a coupon, or else a friend's welcome gift. Credit then covers what it can.
+  const discountPaise = placedDates.length > 0 ? 0 : coupon ? coupon.discount : Math.min(rewards?.welcomeDiscount ?? 0, totalPrice)
+  const discountLabel = coupon ? `Coupon ${coupon.code}` : 'Welcome gift from a friend'
+  const creditBalance = rewards?.creditBalance ?? 0
+  const creditPaise = useCredit ? Math.min(creditBalance, totalPrice * deliveryCount - discountPaise) : 0
+  const grandTotal =
+    toRupees(totalPrice * deliveryCount - discountPaise - creditPaise) + (campaign ? toRupees(campaign.costAmount) : 0)
   const kindness = Math.round(toRupees(totalPrice) * 0.05)
   const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
@@ -88,9 +104,46 @@ export default function Checkout() {
     })
   }, [cursor])
 
+  /** Dates where a dish in the cart has fewer portions left than the cart needs. */
+  const soldOut = (dateStr: string) =>
+    items.some((item) => {
+      const thing = item.dish ?? item.product
+      const a = thing && availability.find((x) => x.productId === thing.id)
+      return !!a && a.dailyCapacity - (a.booked[dateStr] ?? 0) < item.quantity
+    })
+
+  useEffect(() => {
+    ordersApi.availability().then(setAvailability).catch(() => {})
+  }, [])
+
+  // Drop picked dates that turn out to be sold out.
+  useEffect(() => {
+    if (availability.length) setSelections((sel) => sel.filter((d) => !soldOut(d)))
+  }, [availability, items])
+
+  const applyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase()
+    if (!code) return
+    if (!token) {
+      navigate('/login')
+      return
+    }
+    setCheckingCoupon(true)
+    setCouponError('')
+    try {
+      setCoupon(await ordersApi.checkCoupon(token, code, totalPrice))
+    } catch (err) {
+      setCoupon(null)
+      setCouponError(err instanceof Error ? err.message : 'This coupon code is not valid.')
+    } finally {
+      setCheckingCoupon(false)
+    }
+  }
+
   useEffect(() => {
     if (!token) return
     campaignsApi.list(token).then(setCampaigns).catch(() => {})
+    meApi.rewards(token).then(setRewards).catch(() => {})
     ordersApi
       .listMine(token)
       .then((orders) => {
@@ -181,6 +234,9 @@ export default function Checkout() {
           items: items.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity })),
           deliveryDate,
           addressId: address.id,
+          // The coupon goes on the first order only; credit is used up order by order.
+          ...(coupon && dates.length === 0 ? { couponCode: coupon.code } : {}),
+          ...(useCredit && creditBalance > 0 ? { useCredit: true } : {}),
         })
         firstId ||= order.id
         dates.push(deliveryDate)
@@ -203,6 +259,11 @@ export default function Checkout() {
       clearCart()
       setStep('success')
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'INVALID_COUPON') {
+        setCoupon(null)
+        setCouponError(err.message)
+      }
+      if (err instanceof ApiError && err.code === 'SOLD_OUT') ordersApi.availability().then(setAvailability).catch(() => {})
       setError(err instanceof Error ? err.message : 'Failed to place order. Try again.')
     } finally {
       setPlacing(false)
@@ -515,12 +576,14 @@ export default function Checkout() {
                 if (!cell) return <div key={ci} />
                 const { date, dateStr, isPast } = cell
                 const selected = selections.includes(dateStr)
-                const disabled = isPast
+                const full = !isPast && soldOut(dateStr)
+                const disabled = isPast || full
                 return (
                   <button
                     key={ci}
                     disabled={disabled}
                     aria-pressed={selected}
+                    title={full ? 'Sold out for this day' : undefined}
                     onClick={() =>
                       setSelections((s) => (s.includes(dateStr) ? s.filter((d) => d !== dateStr) : [...s, dateStr].sort()))
                     }
@@ -534,6 +597,7 @@ export default function Checkout() {
                         }`}
                   >
                     {date.getDate()}
+                    {full && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-red-400" />}
                     {selected && (
                       <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-white border-2 border-orange-500 rounded-full" />
                     )}
@@ -543,6 +607,11 @@ export default function Checkout() {
             </div>
           ))}
           <CalendarLegend lastLabel="Unavailable" />
+          {availability.length > 0 && items.some((i) => availability.some((a) => a.productId === (i.dish ?? i.product)?.id)) && (
+            <p className="text-[11px] text-gray-400 mt-2 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-400 inline-block" /> Days marked red are sold out for a dish in your cart.
+            </p>
+          )}
         </div>
       </div>
 
@@ -567,6 +636,18 @@ export default function Checkout() {
               <span className="font-medium text-gray-800">₹{toRupees(totalPrice) * deliveryCount}</span>
             </div>
           )}
+          {discountPaise > 0 && (
+            <div className="flex justify-between text-sm text-green-700">
+              <span>{discountLabel}</span>
+              <span className="font-medium">−₹{toRupees(discountPaise)}</span>
+            </div>
+          )}
+          {creditPaise > 0 && (
+            <div className="flex justify-between text-sm text-green-700">
+              <span>Referral credit</span>
+              <span className="font-medium">−₹{toRupees(creditPaise)}</span>
+            </div>
+          )}
           {campaign && (
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">{campaign.name} (kindness)</span>
@@ -578,6 +659,73 @@ export default function Checkout() {
             <span>₹{grandTotal}</span>
           </div>
         </div>
+      </div>
+
+      {/* Coupon and credit */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm mb-4">
+        <h3 className="font-semibold text-gray-800 mb-3 text-sm flex items-center gap-2">
+          <FiTag size={15} className="text-orange-700" /> Coupon
+        </h3>
+        {coupon ? (
+          <div className="flex items-center justify-between gap-3 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5">
+            <div>
+              <p className="text-sm font-black tracking-wider text-green-800">{coupon.code}</p>
+              <p className="text-xs text-green-700">
+                {coupon.label} · −₹{toRupees(coupon.discount)}
+                {selections.length > 1 ? ' on your first delivery' : ''}
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setCoupon(null)
+                setCouponInput('')
+              }}
+              className="p-1.5 rounded-full hover:bg-green-100 text-green-800"
+              aria-label="Remove coupon"
+            >
+              <FiX size={16} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              value={couponInput}
+              onChange={(e) => {
+                setCouponInput(e.target.value.toUpperCase().replace(/\s/g, ''))
+                setCouponError('')
+              }}
+              onKeyDown={(e) => e.key === 'Enter' && applyCoupon()}
+              placeholder="Enter code"
+              maxLength={30}
+              autoCapitalize="characters"
+              className="flex-1 min-w-0 px-3 py-2.5 border border-gray-200 rounded-xl text-sm uppercase tracking-wider outline-none focus:border-orange-400"
+            />
+            <button
+              onClick={applyCoupon}
+              disabled={!couponInput.trim() || checkingCoupon}
+              className="px-4 rounded-xl bg-cocoa text-white text-sm font-bold disabled:opacity-50"
+            >
+              {checkingCoupon ? '…' : 'Apply'}
+            </button>
+          </div>
+        )}
+        {couponError && <p className="text-xs text-red-600 mt-2">{couponError}</p>}
+        {!coupon && (rewards?.welcomeDiscount ?? 0) > 0 && placedDates.length === 0 && (
+          <p className="text-xs text-green-700 mt-2">🎁 A friend invited you: ₹{toRupees(Math.min(rewards!.welcomeDiscount, totalPrice))} off this order.</p>
+        )}
+        {creditBalance > 0 && (
+          <label className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100 cursor-pointer">
+            <span className="text-sm text-gray-700">
+              Use my referral credit <span className="text-xs text-gray-400">(₹{toRupees(creditBalance)} available)</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={useCredit}
+              onChange={(e) => setUseCredit(e.target.checked)}
+              className="toggle toggle-sm toggle-warning"
+            />
+          </label>
+        )}
       </div>
 
       {/* Kindness contribution */}

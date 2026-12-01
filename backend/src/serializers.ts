@@ -22,6 +22,8 @@ export function product(r: any) {
     nutrition: r.nutrition ?? null,
     benefits: r.benefits ?? '',
     isCommunityMeal: r.is_community_meal ?? false,
+    /** Portions that can be cooked per delivery date; null = no limit. */
+    dailyCapacity: r.daily_capacity ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }
@@ -141,6 +143,10 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
       .filter((g) => g.order_id === o.id)
       .map((g) => ({ campaign: g.name, amount: g.amount, status: g.status })),
     settlement: { totalAmount: o.total_amount, paidAmount: o.paid_amount, status: o.payment_status, method: o.payment_method },
+    discount: o.discount_amount
+      ? { amount: o.discount_amount, label: o.discount_label ?? o.coupon_code ?? 'Discount', couponCode: o.coupon_code ?? null }
+      : null,
+    creditUsed: o.credit_used ?? 0,
   }))
 }
 
@@ -160,6 +166,7 @@ export function subscription(r: any) {
     pausedFrom: r.paused_from ?? null,
     pausedUntil: r.paused_until ?? null,
     skippedDates: r.skipped_dates ?? [],
+    settlement: { totalAmount: r.price, paidAmount: r.paid_amount ?? 0, status: r.payment_status ?? 'UNSETTLED', method: r.payment_method ?? null },
     createdAt: r.created_at,
     ...(r.user_name ? { customer: { id: r.user_id, name: r.user_name, email: r.user_email, phone: r.user_phone } } : {}),
   }

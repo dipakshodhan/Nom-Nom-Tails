@@ -67,7 +67,18 @@ export function createApp() {
   app.use('/storage', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false }))
 
   // Admin page
-  if (adminDir) app.use('/admin', express.static(adminDir, { index: 'index.html' }))
+  // Admin page (also installable as an app). no-cache makes phones check for a new version on every open.
+  if (adminDir) {
+    app.use(
+      '/admin',
+      express.static(adminDir, {
+        index: 'index.html',
+        setHeaders: (res, file) => {
+          if (/\.(html|js|css|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache')
+        },
+      }),
+    )
+  }
   app.get('/', (_req, res) => res.redirect('/admin/'))
 
   app.use(errorHandler)

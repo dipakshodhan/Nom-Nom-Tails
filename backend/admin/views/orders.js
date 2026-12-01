@@ -1,0 +1,94 @@
+// Orders: filter, confirm, update status, record payments, export.
+import {
+  addressText, api, contactButtons, download, esc, fmtDay, icon, mapsLink, openForm, pageHead, refresh, rupees, save, statusLabel, statusPill, toast, toPaise, view,
+} from '../lib.js'
+
+export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'READY_FOR_DELIVERY', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED']
+
+/** Dialog to record cash/UPI received. kind: 'order' | 'subscription'. */
+export async function recordPayment(kind, id, total, paid, method) {
+  const v = await openForm('Record payment', [
+    { name: 'paid', label: `Total received so far (₹), of ${rupees(total)}`, type: 'number', step: '0.01', value: ((paid || total) / 100).toString(), required: true, inputmode: 'decimal', help: 'Enter the full amount received, not just today’s part.' },
+    { name: 'method', label: 'Paid by', type: 'select', options: [{ value: 'UPI', label: 'UPI' }, { value: 'CASH', label: 'Cash' }, { value: 'ONLINE', label: 'Online' }], value: method || 'UPI' },
+  ])
+  if (!v) return
+  const path = kind === 'order' ? `/admin/orders/${id}` : `/admin/subscriptions/${id}`
+  save(() => api(path, { method: 'PATCH', body: { paidAmount: toPaise(v.paid), paymentMethod: v.method } }), 'Payment recorded')
+}
+
+export function orderCard(o, { showDate = true } = {}) {
+  const s = o.settlement
+  const due = Math.max(0, s.totalAmount - s.paidAmount)
+  const phone = o.customer.phone || o.address?.phone
+  return `<div class="item ${o.status === 'CANCELLED' ? 'done' : ''}">
+    <div class="item-top"><div>
+      <h3><a href="#/customer/${o.customer.id}">${esc(o.customer.name)}</a></h3>
+      <span class="item-sub">${showDate ? `${esc(fmtDay(o.deliveryDate))} · ` : ''}#${esc(o.id.slice(-6))}</span></div>
+      <div style="text-align:right"><div class="amount">${rupees(s.totalAmount)}</div>${statusPill(s.status || 'UNSETTLED')}</div></div>
+    <ul class="item-lines">${o.items.map((i) => `<li><span>${i.quantity} × ${esc((i.dish || i.product).name)}</span><span class="muted">${rupees((i.dish || i.product).price * i.quantity)}</span></li>`).join('')}
+      ${o.discount ? `<li><span>🏷️ ${esc(o.discount.label)}${o.discount.couponCode ? ` (${esc(o.discount.couponCode)})` : ''}</span><span class="muted">−${rupees(o.discount.amount)}</span></li>` : ''}
+      ${o.creditUsed ? `<li><span>🎁 Referral credit</span><span class="muted">−${rupees(o.creditUsed)}</span></li>` : ''}
+      ${(o.contributions || []).map((c) => `<li><span>❤️ ${esc(c.campaign)}</span><span class="muted">${rupees(c.amount)}</span></li>`).join('')}</ul>
+    <span class="item-sub">${icon('pin')} ${esc(addressText(o.address))}${o.adminNote ? `<br>📝 ${esc(o.adminNote)}` : ''}</span>
+    ${due && s.paidAmount ? `<span class="item-sub">${rupees(s.paidAmount)} paid${s.method ? ` by ${esc(s.method)}` : ''}, ${rupees(due)} due</span>` : ''}
+    <div class="item-actions">
+      <select data-status="${o.id}" aria-label="Order status">${ORDER_STATUSES.map((x) => `<option value="${x}" ${x === o.status ? 'selected' : ''}>${statusLabel(x)}</option>`).join('')}</select>
+      <button class="small ghost" data-pay="${o.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
+      ${contactButtons(phone, `Hi ${o.customer.name.split(' ')[0]}, this is Nom Nom Tails about your order for ${fmtDay(o.deliveryDate)}.`)}
+      ${mapsLink(o.address) ? `<a class="btn small ghost" href="${mapsLink(o.address)}" target="_blank" rel="noopener">${icon('nav')} Map</a>` : ''}
+      <button class="small ghost" data-note="${o.id}">📝 Note</button>
+    </div></div>`
+}
+
+/** Wires the buttons rendered by orderCard. */
+export function bindOrderCards(list, root = view()) {
+  root.querySelectorAll('select[data-status]').forEach((sel) =>
+    sel.addEventListener('change', () => {
+      if (sel.value === 'CANCELLED' && !confirm('Cancel this order? The customer is told, and any credit they used is returned.')) {
+        sel.value = list.find((o) => o.id === sel.dataset.status).status
+        return
+      }
+      save(() => api(`/admin/orders/${sel.dataset.status}`, { method: 'PATCH', body: { status: sel.value } }), `${statusLabel(sel.value)}, customer notified`)
+    }),
+  )
+  root.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => {
+    const o = list.find((x) => x.id === b.dataset.pay)
+    recordPayment('order', o.id, o.settlement.totalAmount, o.settlement.paidAmount, o.settlement.method)
+  }))
+  root.querySelectorAll('[data-note]').forEach((b) => (b.onclick = async () => {
+    const o = list.find((x) => x.id === b.dataset.note)
+    const v = await openForm('Note for this order', [{ name: 'note', label: 'Only you see this (e.g. "leave at gate")', type: 'textarea', value: o.adminNote || '' }])
+    if (v) save(() => api(`/admin/orders/${o.id}`, { method: 'PATCH', body: { adminNote: v.note || null } }), 'Note saved')
+  }))
+}
+
+const filter = { status: '', from: '', to: '', search: '' }
+
+export async function orders() {
+  const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
+  const list = await api(`/admin/orders${qs ? '?' + qs : ''}`)
+  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, statusLabel(s)])]
+  view().innerHTML = `${pageHead('Orders', 'Newest first. Tap a name to see the customer.', `<button class="ghost" id="csv">${icon('download')} CSV</button>`)}
+    <div class="chips">${chips.map(([v, l]) => `<button class="chip ${v === filter.status ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
+    <div class="toolbar">
+      <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
+      <input type="date" id="f-from" value="${filter.from}" aria-label="Delivery from">
+      <input type="date" id="f-to" value="${filter.to}" aria-label="Delivery to">
+      <button id="f-go" class="ghost">${icon('search')} Filter</button>
+    </div>
+    <div class="list">${list.map((o) => orderCard(o)).join('') || '<div class="empty"><span>🐾</span><p>No orders match.</p></div>'}</div>`
+  view().querySelectorAll('[data-chip]').forEach((c) => (c.onclick = () => { filter.status = c.dataset.chip; refresh() }))
+  const apply = () => {
+    Object.assign(filter, { search: document.getElementById('f-search').value.trim(), from: document.getElementById('f-from').value, to: document.getElementById('f-to').value })
+    refresh()
+  }
+  document.getElementById('f-go').onclick = apply
+  document.getElementById('f-search').onkeydown = (e) => e.key === 'Enter' && apply()
+  document.getElementById('csv').onclick = () => {
+    const p = new URLSearchParams()
+    if (filter.from) p.set('from', filter.from)
+    if (filter.to) p.set('to', filter.to)
+    download(`/admin/export/orders.csv?${p}`, 'orders.csv').catch((e) => toast(e.message))
+  }
+  bindOrderCards(list)
+}

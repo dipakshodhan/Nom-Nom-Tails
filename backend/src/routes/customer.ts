@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
-import { one, query, tx } from '../db.js'
+import { one, query, tx, type Queryable } from '../db.js'
 import { addDays, isValidDate, monthsBetween, todayIST, weekdayDates, weekdayOf } from '../dates.js'
-import { badRequest, notFound, ok, parse } from '../http.js'
+import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
+import { addCredit, couponDiscount, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
@@ -48,6 +49,9 @@ customerRouter.post('/orders', async (req, res) => {
       deliveryDate: date,
       addressId: z.string().min(1, 'Choose a delivery address'),
       timeSlotId: z.string().optional(), // ignored: slots are switched off
+      couponCode: z.string().trim().max(40).optional(),
+      /** Spend the customer's referral credit on this order. */
+      useCredit: z.boolean().default(false),
     }),
     req.body,
   )
@@ -69,7 +73,18 @@ customerRouter.post('/orders', async (req, res) => {
       if (!p) throw badRequest('An item in your cart is no longer available. Please review your cart.')
       return { p, kind: i.dishId ? 'dish' : 'product', quantity: i.quantity }
     })
-    const total = lines.reduce((sum, l) => sum + l.p.price * l.quantity, 0)
+    await checkCapacity(lines, body.deliveryDate, db)
+    const subtotal = lines.reduce((sum, l) => sum + l.p.price * l.quantity, 0)
+
+    // One discount per order: a coupon if one was entered, otherwise a referred friend's first-order gift.
+    let discount: Discount | null = body.couponCode
+      ? await couponDiscount(body.couponCode, userId, subtotal, db, true)
+      : await welcomeDiscount(userId, subtotal, db)
+    if (discount && discount.amount <= 0) discount = null
+    const afterDiscount = subtotal - (discount?.amount ?? 0)
+    const me = await one('SELECT credit_balance FROM users WHERE id = $1 FOR UPDATE', [userId], db)
+    const credit = body.useCredit ? Math.min(me!.credit_balance, afterDiscount) : 0
+    const total = afterDiscount - credit
 
     const addressCopy = {
       type: addr.type,
@@ -84,11 +99,24 @@ customerRouter.post('/orders', async (req, res) => {
       lng: addr.lng,
     }
     const order = await one(
-      `INSERT INTO orders (user_id, delivery_date, address_id, address, total_amount)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [userId, body.deliveryDate, addr.id, addressCopy, total],
+      `INSERT INTO orders (user_id, delivery_date, address_id, address, total_amount, coupon_code, discount_amount, discount_label,
+                           credit_used, payment_status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [
+        userId,
+        body.deliveryDate,
+        addr.id,
+        addressCopy,
+        total,
+        discount?.couponCode ?? null,
+        discount?.amount ?? 0,
+        discount?.label ?? null,
+        credit,
+        total === 0 ? 'SETTLED' : 'UNSETTLED',
+      ],
       db,
     )
+    if (credit > 0) await addCredit(userId, -credit, 'Used at checkout', order!.id, db)
     for (const l of lines) {
       await query(
         `INSERT INTO order_items (order_id, product_id, kind, name, description, price, image_url, quantity)
@@ -102,6 +130,46 @@ customerRouter.post('/orders', async (req, res) => {
     return (await orders('WHERE o.id = $1', [order!.id], '', db))[0]
   })
   ok(res, created, 201)
+})
+
+/**
+ * Dishes with a daily capacity can only be booked up to it for one delivery date (cancelled orders
+ * don't count). Locks those dishes so two customers can't take the last portions at the same moment.
+ */
+async function checkCapacity(lines: { p: any; quantity: number }[], deliveryDate: string, db: Queryable) {
+  const wanted = new Map<string, { p: any; quantity: number }>()
+  for (const l of lines) {
+    if (l.p.daily_capacity == null) continue
+    const w = wanted.get(l.p.id)
+    wanted.set(l.p.id, { p: l.p, quantity: (w?.quantity ?? 0) + l.quantity })
+  }
+  if (wanted.size === 0) return
+  const ids = [...wanted.keys()].sort()
+  await query('SELECT id FROM products WHERE id = ANY($1) ORDER BY id FOR UPDATE', [ids], db)
+  const booked = await query(
+    `SELECT oi.product_id, SUM(oi.quantity)::int AS qty FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.product_id = ANY($2) GROUP BY oi.product_id`,
+    [deliveryDate, ids],
+    db,
+  )
+  const when = new Date(`${deliveryDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  for (const { p, quantity } of wanted.values()) {
+    const left = Math.max(0, p.daily_capacity - (booked.find((b) => b.product_id === p.id)?.qty ?? 0))
+    if (quantity > left) {
+      const message =
+        left === 0 ? `${p.name} is fully booked for ${when}. Please pick another date.` : `Only ${left} × ${p.name} left for ${when}.`
+      throw new HttpError(409, message, [{ path: 'deliveryDate', message }], 'SOLD_OUT')
+    }
+  }
+}
+
+// ---- Coupons ----
+
+/** Checks a coupon code at checkout and says how much it takes off this subtotal. */
+customerRouter.post('/coupons/check', async (req, res) => {
+  const body = parse(z.object({ code: z.string().trim().min(1, 'Enter a coupon code').max(40), subtotal: z.number().int().min(0) }), req.body)
+  const d = await couponDiscount(body.code, req.user!.id, body.subtotal)
+  ok(res, { code: d.couponCode, discount: d.amount, label: d.label })
 })
 
 // ---- Subscriptions ----

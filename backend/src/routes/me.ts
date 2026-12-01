@@ -5,6 +5,7 @@ import { one, query, tx, type Queryable } from '../db.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { allergenList } from '../petFood.js'
 import { address, pet, product } from '../serializers.js'
+import { ensureReferralCode, referralSettings, welcomeDiscount } from '../offers.js'
 
 export const meRouter = Router()
 meRouter.use(requireUser)
@@ -274,4 +275,35 @@ meRouter.get('/impact', async (req, res) => {
     communityBowls += r.community_bowls
   }
   ok(res, { paidOrders: rows.length, communityDogsFed: communityBowls, kindnessRupees })
+})
+
+// ---- Invite friends and credit ----
+
+/** The customer's invite code, credit balance, and what referrals give right now. */
+meRouter.get('/rewards', async (req, res) => {
+  const user = req.user!
+  const [code, settings, counts, me, ledger, welcome] = await Promise.all([
+    ensureReferralCode(user),
+    referralSettings(),
+    one(
+      `SELECT COUNT(*)::int AS joined, COUNT(*) FILTER (WHERE referral_rewarded_at IS NOT NULL)::int AS rewarded
+         FROM users WHERE referred_by = $1`,
+      [user.id],
+    ),
+    one('SELECT credit_balance FROM users WHERE id = $1', [user.id]),
+    query('SELECT amount, reason, created_at FROM credit_ledger WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20', [user.id]),
+    welcomeDiscount(user.id, Number.MAX_SAFE_INTEGER),
+  ])
+  ok(res, {
+    referralCode: code,
+    creditBalance: me?.credit_balance ?? 0,
+    referralsEnabled: settings.enabled,
+    rewardAmount: settings.rewardAmount,
+    friendDiscount: settings.friendDiscount,
+    friendsJoined: counts?.joined ?? 0,
+    friendsRewarded: counts?.rewarded ?? 0,
+    /** Money off this customer's first order because a friend invited them, if they still have it. */
+    welcomeDiscount: welcome?.amount ?? 0,
+    history: ledger.map((l) => ({ amount: l.amount, reason: l.reason, createdAt: l.created_at })),
+  })
 })

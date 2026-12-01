@@ -2,14 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Nom Nom Tails Admin</title>
+  <meta name="description" content="Run Nom Nom Tails: orders, kitchen, deliveries, payments and customers." />
+  <meta name="theme-color" content="#3b2a22" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NNT Admin" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" />
   <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
   <section id="login" class="login" hidden>
-    <form id="login-form" class="card narrow">
-      <h1>🐾 Nom Nom Tails Admin</h1>
+    <form id="login-form" class="login-card">
+      <img src="icons/logo-horizontal-brown.svg" alt="Nom Nom Tails" class="login-logo" />
+      <h1>Admin</h1>
+      <p class="muted">Orders, kitchen, deliveries and payments in one place.</p>
       <label>Email <input name="email" type="email" required autocomplete="username" /></label>
       <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
       <button type="submit">Sign in</button>
@@ -17,27 +31,33 @@
     </form>
   </section>
 
-  <div id="app" hidden>
-    <header>
-      <strong>🐾 Nom Nom Tails Admin</strong>
-      <nav id="tabs">
-        <button data-tab="dashboard">Dashboard</button>
-        <button data-tab="orders">Orders</button>
-        <button data-tab="products">Products</button>
-        <button data-tab="plans">Meal plans</button>
-        <button data-tab="pincodes">Delivery areas</button>
-        <button data-tab="subs">Subscriptions</button>
-        <button data-tab="campaigns">Kindness</button>
-        <button data-tab="users">Customers</button>
-        <button data-tab="notify">Announce</button>
-      </nav>
-      <button id="logout" class="ghost">Sign out</button>
+  <div id="app" class="shell" hidden>
+    <aside class="sidebar" aria-label="Main menu">
+      <a class="brand" href="#/today"><img src="icons/icon-paw-orange.svg" alt="" /><span>Nom Nom Tails<small>Admin</small></span></a>
+      <nav id="side-nav"></nav>
+      <div class="side-foot">
+        <button id="install-side" class="ghost install-btn" hidden>Install app</button>
+        <button id="logout" class="ghost">Sign out</button>
+      </div>
+    </aside>
+
+    <header class="topbar">
+      <a class="brand" href="#/today"><img src="icons/icon-paw-orange.svg" alt="" /><span>Nom Nom Tails <small>Admin</small></span></a>
+      <button id="install-top" class="small install-btn" hidden>Install app</button>
     </header>
-    <main id="view"></main>
+
+    <main id="view" tabindex="-1"></main>
+
+    <nav id="tabbar" class="tabbar" aria-label="Quick menu"></nav>
   </div>
 
+  <dialog id="more" class="sheet" aria-label="More">
+    <div class="sheet-handle"></div>
+    <div id="more-grid" class="more-grid"></div>
+  </dialog>
+
   <dialog id="dialog"><form method="dialog" id="dialog-form"></form></dialog>
-  <div id="toast" role="status"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <script src="admin.js" type="module"></script>
 </body>
 </html>

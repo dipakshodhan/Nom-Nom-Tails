@@ -122,6 +122,36 @@ export interface Order {
   settlement?: { totalAmount: number | null; status?: 'UNSETTLED' | 'PARTIAL' | 'SETTLED' | null } | null
   /** Kindness contributions added to this order at checkout. */
   contributions?: { campaign: string; amount: number; status: 'PENDING' | 'SUCCESS' | 'FAILED' }[]
+  /** Money off from a coupon or a friend's invite (paise). */
+  discount?: { amount: number; label: string; couponCode: string | null } | null
+  /** Referral credit spent on this order (paise). */
+  creditUsed?: number
+}
+
+/** Invite code, referral credit and what referrals give (amounts in paise). */
+export interface Rewards {
+  referralCode: string
+  creditBalance: number
+  referralsEnabled: boolean
+  rewardAmount: number
+  friendDiscount: number
+  friendsJoined: number
+  friendsRewarded: number
+  welcomeDiscount: number
+  history: { amount: number; reason: string; createdAt: string }[]
+}
+
+/** A dish with a daily limit and how many are booked per delivery date (YYYY-MM-DD). */
+export interface DishAvailability {
+  productId: string
+  dailyCapacity: number
+  booked: Record<string, number>
+}
+
+export interface CouponCheck {
+  code: string
+  discount: number
+  label: string
 }
 
 export interface Campaign {

@@ -3,6 +3,9 @@ import type {
   AddressInput,
   AppNotification,
   Campaign,
+  CouponCheck,
+  DishAvailability,
+  Rewards,
   MealPlan,
   Order,
   PincodeCheck,
@@ -69,7 +72,7 @@ export class AuthApi {
       await fetch(`${this.baseUrl}/api/auth/login`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
     )
   }
-  async register(body: { name: string; email: string; password: string }) {
+  async register(body: { name: string; email: string; password: string; referralCode?: string }) {
     return handle<AuthResponse>(
       await fetch(`${this.baseUrl}/api/auth/register`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
     )
@@ -85,6 +88,10 @@ export class MeApi {
     return handle<User>(
       await fetch(`${this.baseUrl}/api/me`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
+  }
+  /** Invite code, referral credit and the friend's welcome discount. */
+  async rewards(token: string) {
+    return handle<Rewards>(await fetch(`${this.baseUrl}/api/me/rewards`, { headers: authHeaders(token) }))
   }
   /** Community dogs fed and kindness raised, from paid, non-cancelled orders. */
   async impact(token: string) {
@@ -255,11 +262,27 @@ export class OrdersApi {
       items: { dishId?: string; productId?: string; quantity: number }[]
       deliveryDate: string
       addressId: string
+      couponCode?: string
+      useCredit?: boolean
     },
   ) {
     return handle<Order>(
       await fetch(`${this.baseUrl}/api/customer/orders`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
+  }
+  /** How much a coupon takes off an items subtotal (paise); throws with code INVALID_COUPON if it can't be used. */
+  async checkCoupon(token: string, code: string, subtotal: number) {
+    return handle<CouponCheck>(
+      await fetch(`${this.baseUrl}/api/customer/coupons/check`, {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({ code, subtotal }),
+      }),
+    )
+  }
+  /** Dishes with a daily limit and what's booked per date, so sold-out dates can be greyed out. */
+  async availability() {
+    return handle<DishAvailability[]>(await fetch(`${this.baseUrl}/api/availability`, { headers: jsonHeaders() }))
   }
   async listMine(token: string) {
     return handle<Order[]>(await fetch(`${this.baseUrl}/api/customer/orders`, { headers: authHeaders(token) }))
