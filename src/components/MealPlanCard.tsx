@@ -17,7 +17,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
     <div className="lift group bg-white rounded-2xl md:rounded-3xl shadow-sm overflow-hidden">
       <div className="relative overflow-hidden">
         <FadeImage
-          src={plan.imageUrl}
+          src={plan.imageUrl || 'https://placehold.co/400x200/f97316/white?text=🐾'}
           alt={plan.name}
           className="w-full h-44 md:h-52 object-cover group-hover:scale-105"
           onError={(e) => {

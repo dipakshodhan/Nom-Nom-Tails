@@ -65,6 +65,7 @@ export default function Checkout() {
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState('')
   const [orderId, setOrderId] = useState('')
+  const [placedDates, setPlacedDates] = useState<string[]>([])
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [campaignId, setCampaignId] = useState<string | null>(null)
   const [pastKindness, setPastKindness] = useState(0)
@@ -75,6 +76,7 @@ export default function Checkout() {
   const deliveryCount = Math.max(1, Object.keys(selections).length)
   const grandTotal = toRupees(totalPrice) * deliveryCount + (campaign ? toRupees(campaign.costAmount) : 0)
   const kindness = Math.round(toRupees(totalPrice) * 0.05)
+  const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
   const weeks = useMemo(() => {
     const today = new Date()
@@ -146,7 +148,14 @@ export default function Checkout() {
     const errors = validateAddress(form)
     setFormErrors(errors)
     if (Object.keys(errors).length > 0) return
-    const created = await addAddress(form)
+    let created
+    try {
+      created = await addAddress(form)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save this address. Please try again.')
+      return
+    }
+    setError('')
     setSelectedAddressId(created.id)
     setAddingAddress(false)
     setForm(emptyAddress())
@@ -170,7 +179,8 @@ export default function Checkout() {
     setError('')
     setPlacing(true)
     try {
-      let firstId = ''
+      let firstId = orderId
+      const dates = [...placedDates]
       for (const [deliveryDate, timeSlotId] of Object.entries(selections)) {
         const order = await ordersApi.create(token, {
           items: items.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity })),
@@ -179,6 +189,15 @@ export default function Checkout() {
           timeSlotId,
         })
         firstId ||= order.id
+        dates.push(deliveryDate)
+        // Remember placed orders, so trying again after an error doesn't place them twice.
+        setOrderId(firstId)
+        setPlacedDates([...dates])
+        setSelections((s) => {
+          const next = { ...s }
+          delete next[deliveryDate]
+          return next
+        })
       }
       if (campaignId) {
         try {
@@ -188,7 +207,7 @@ export default function Checkout() {
         }
       }
       setOrderId(firstId)
-      setThisOrderKindness(kindness)
+      setThisOrderKindness(kindness * dates.length + campaignRupees)
       clearCart()
       setStep('success')
     } catch (err) {
@@ -243,7 +262,14 @@ export default function Checkout() {
               <FiCheck size={36} className="text-white" strokeWidth={3} />
             </div>
             <h2 className="text-2xl font-black text-gray-900 mb-1">Order Placed! 🎉</h2>
-            <p className="text-gray-500 text-sm mb-0.5">Estimated delivery: 30–45 mins</p>
+            <p className="text-gray-500 text-sm mb-0.5 text-center">
+              Delivery on{' '}
+              {placedDates
+                .slice()
+                .sort()
+                .map((d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }))
+                .join(', ')}
+            </p>
             <p className="text-gray-400 text-xs font-mono">Order ID: {orderId.slice(0, 12)}…</p>
           </div>
           <div
@@ -534,6 +560,18 @@ export default function Checkout() {
               </div>
             )
           })}
+          {deliveryCount > 1 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">× {deliveryCount} deliveries</span>
+              <span className="font-medium text-gray-800">₹{toRupees(totalPrice) * deliveryCount}</span>
+            </div>
+          )}
+          {campaign && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">{campaign.name} (kindness)</span>
+              <span className="font-medium text-gray-800">₹{campaignRupees}</span>
+            </div>
+          )}
           <div className="flex justify-between font-bold text-gray-900">
             <span>Total</span>
             <span>₹{grandTotal}</span>

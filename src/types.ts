@@ -107,6 +107,8 @@ export interface Order {
   /** Lines can reference a dish or a product, mirroring the cart. */
   items: OrderItem[]
   settlement?: { totalAmount: number | null } | null
+  /** Kindness contributions added to this order at checkout. */
+  contributions?: { campaign: string; amount: number; status: 'PENDING' | 'SUCCESS' | 'FAILED' }[]
 }
 
 export interface Campaign {

@@ -82,7 +82,7 @@ export default function Login() {
           </button>
           <p className="text-center text-sm text-gray-500">
             Don't have an account?{' '}
-            <Link to="/signup" className="text-orange-700 font-semibold">
+            <Link to="/signup" state={{ from }} className="text-orange-700 font-semibold">
               Sign up
             </Link>
           </p>

@@ -106,13 +106,19 @@ export default function SubscriptionCheckout() {
     setError('')
     setSubmitting(true)
     try {
-      for (const timeSlotId of Object.values(selections)) {
+      for (const [day, timeSlotId] of Object.entries(selections)) {
         await subscriptionsApi.create(token, {
           mealPlanId: plan!.id,
           timeSlotId: timeSlotId!,
           startDate,
           endDate,
           isAutoRenew: autoRenew,
+        })
+        // Drop days that went through, so trying again after an error doesn't subscribe them twice.
+        setSelections((s) => {
+          const next = { ...s }
+          delete next[day as Day]
+          return next
         })
       }
       setStep('success')
@@ -158,7 +164,7 @@ export default function SubscriptionCheckout() {
 
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
         <img
-          src={plan.imageUrl}
+          src={plan.imageUrl || 'https://placehold.co/400x150/f97316/white?text=🐾'}
           alt={plan.name}
           className="w-full h-36 object-cover"
           onError={(e) => {

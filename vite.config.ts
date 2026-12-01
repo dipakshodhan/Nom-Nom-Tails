@@ -66,10 +66,11 @@ export default defineConfig(({ mode }) => {
             options: { cacheName: 'images', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 } },
           },
           {
-            // Public menu data: show the last copy instantly, refresh in the background
+            // Public menu data: always try for the latest dishes and prices, fall back to the
+            // last copy when offline or slow (a stale copy showed old prices and hid new dishes).
             urlPattern: menuPattern,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'menu' },
+            handler: 'NetworkFirst',
+            options: { cacheName: 'menu', networkTimeoutSeconds: 4 },
           },
           {
             urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com',
