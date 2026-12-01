@@ -53,6 +53,10 @@ export default defineConfig(({ mode }) => {
         ],
       },
       workbox: {
+        // Take over as soon as a new version is installed, so phones never stay on an old build
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
         runtimeCaching: [
           {

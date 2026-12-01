@@ -16,4 +16,14 @@ async function start() {
   )
 }
 
+// When a new version of the app takes over (after a deploy), reload once so the page matches it.
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloaded = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return
+    reloaded = true
+    window.location.reload()
+  })
+}
+
 start()
