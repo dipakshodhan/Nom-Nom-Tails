@@ -199,15 +199,17 @@ export default function Checkout() {
           return next
         })
       }
+      let gave = 0
       if (campaignId) {
         try {
           await campaignsApi.contribute(token, campaignId)
+          gave = campaignRupees
         } catch {
           /* contribution failures don't block the order */
         }
       }
       setOrderId(firstId)
-      setThisOrderKindness(kindness * dates.length + campaignRupees)
+      setThisOrderKindness(kindness * dates.length + gave)
       clearCart()
       setStep('success')
     } catch (err) {
