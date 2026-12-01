@@ -123,15 +123,20 @@ export default function Home() {
           <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
         </div>
 
-        <div className="flex gap-2 md:gap-3 overflow-x-auto scrollbar-hide -mx-4 px-4 md:mx-0 md:px-0 mb-5 md:mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-5 md:mb-8">
           {PROMISES.map((p, i) => (
             <div
               key={p.text}
-              className="stagger shrink-0 flex items-center gap-2 bg-white border border-orange-100 rounded-full pl-2 pr-3.5 py-1.5 md:py-2 shadow-sm"
+              className="stagger flex flex-col md:flex-row items-start md:items-center gap-2.5 md:gap-3 bg-white border border-orange-100 rounded-2xl p-3.5 md:p-4 shadow-sm"
               style={{ '--i': i + 2 } as React.CSSProperties}
             >
-              <span className="w-7 h-7 rounded-full bg-orange-50 flex items-center justify-center text-sm">{p.emoji}</span>
-              <span className="text-xs md:text-sm font-semibold text-gray-700 whitespace-nowrap">{p.text}</span>
+              <span
+                aria-hidden="true"
+                className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-full bg-orange-50 ring-1 ring-orange-100 flex items-center justify-center text-2xl md:text-3xl"
+              >
+                {p.emoji}
+              </span>
+              <span className="font-label text-[13px] md:text-sm font-semibold leading-snug text-cocoa">{p.text}</span>
             </div>
           ))}
         </div>
