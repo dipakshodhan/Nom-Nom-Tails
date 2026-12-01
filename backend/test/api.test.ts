@@ -19,7 +19,6 @@ const app = createApp()
 let customer = ''
 let admin = ''
 let productId = ''
-let slotId = ''
 let addressId = ''
 
 function nextDateFor(day: string) {
@@ -85,7 +84,7 @@ describe('Nom Nom Tails API', () => {
     assert.equal(anon.status, 401)
   })
 
-  test('admin manages catalogue, slots and campaigns', async () => {
+  test('admin manages catalogue and campaigns', async () => {
     const p = await request(app)
       .post('/api/admin/products')
       .set(auth(admin))
@@ -104,12 +103,9 @@ describe('Nom Nom Tails API', () => {
     assert.equal(plan.status, 201)
     assert.equal(plan.body.data.dishes[0].dishId, productId)
 
+    // Delivery slots are switched off: there is no admin endpoint for them any more.
     const slot = await request(app).post('/api/admin/timeslots').set(auth(admin)).send({ day: 'MONDAY', startTime: '07:00', endTime: '09:00' })
-    assert.equal(slot.status, 201)
-    slotId = slot.body.data.id
-
-    const badSlot = await request(app).post('/api/admin/timeslots').set(auth(admin)).send({ day: 'MONDAY', startTime: '09:00', endTime: '07:00' })
-    assert.equal(badSlot.status, 400)
+    assert.equal(slot.status, 404)
 
     const c = await request(app).post('/api/admin/campaigns').set(auth(admin)).send({ name: 'Vaccinate a Streetie', costAmount: 25000 })
     assert.equal(c.status, 201)
@@ -165,19 +161,13 @@ describe('Nom Nom Tails API', () => {
   })
 
   test('place an order, see it, admin updates status, customer is notified', async () => {
-    const slots = await request(app).get('/api/customer/timeslots').set(auth(customer))
-    assert.equal(slots.body.data.length, 1)
-
-    const wrongDay = await request(app).post('/api/customer/orders').set(auth(customer)).send({
-      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: slotId,
-    })
-    assert.equal(wrongDay.status, 400)
-
+    // No delivery slot needed: any upcoming date works.
     const res = await request(app).post('/api/customer/orders').set(auth(customer)).send({
-      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('MONDAY'), addressId, timeSlotId: slotId,
+      items: [{ dishId: productId, quantity: 2 }], deliveryDate: nextDateFor('MONDAY'), addressId,
     })
     assert.equal(res.status, 201, JSON.stringify(res.body))
     const order = res.body.data
+    assert.equal(order.timeSlotId, null)
     assert.equal(order.status, 'PENDING')
     assert.equal(order.settlement.totalAmount, 7000)
     assert.equal(order.items[0].dish.name, 'Classic Chicken Bowl')
@@ -200,22 +190,36 @@ describe('Nom Nom Tails API', () => {
     const list = await request(app).get('/api/admin/orders?status=CONFIRMED').set(auth(admin))
     assert.equal(list.body.data.length, 1)
     assert.equal(list.body.data[0].customer.email, 'asha@example.com')
+
+    // A timeSlotId from an older app build is ignored, even one that doesn't exist.
+    const legacy = await request(app).post('/api/customer/orders').set(auth(customer)).send({
+      items: [{ dishId: productId, quantity: 1 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: 'no-such-slot',
+    })
+    assert.equal(legacy.status, 201, JSON.stringify(legacy.body))
+    // Remove it again so later counts are unaffected.
+    await pool.query('DELETE FROM orders WHERE id = $1', [legacy.body.data.id])
+    await request(app).patch('/api/notifications/mark-read').set(auth(customer))
   })
 
   test('subscriptions', async () => {
     const plans = await request(app).get('/api/meal-plans')
     const start = nextDateFor('MONDAY')
     const res = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
-      mealPlanId: plans.body.data[0].id, timeSlotId: slotId, startDate: start, endDate: start, isAutoRenew: true,
+      mealPlanId: plans.body.data[0].id, deliveryDay: 'MONDAY', startDate: start, endDate: start, isAutoRenew: true,
     })
-    assert.equal(res.status, 201)
+    assert.equal(res.status, 201, JSON.stringify(res.body))
     assert.equal(res.body.data.status, 'ACTIVE')
+    assert.equal(res.body.data.deliveryDay, 'MONDAY')
+    const noDay = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
+      mealPlanId: plans.body.data[0].id, startDate: start, endDate: start,
+    })
+    assert.equal(noDay.status, 400)
     assert.equal(res.body.data.price, 105000) // at least one month
     // Meal plan prices are per month, so a 3-month subscription costs 3 months
     const end = new Date(`${start}T00:00:00Z`)
     end.setUTCMonth(end.getUTCMonth() + 3)
     const three = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
-      mealPlanId: plans.body.data[0].id, timeSlotId: slotId, startDate: start, endDate: end.toISOString().slice(0, 10), isAutoRenew: false,
+      mealPlanId: plans.body.data[0].id, deliveryDay: 'THURSDAY', startDate: start, endDate: end.toISOString().slice(0, 10), isAutoRenew: false,
     })
     assert.equal(three.status, 201)
     assert.equal(three.body.data.price, 315000)
@@ -318,7 +322,7 @@ describe('Nom Nom Tails API', () => {
     })
     assert.equal(outside.status, 201)
     const dish = await pool.query("INSERT INTO products (name, price) VALUES ('Zone test dish', 10000) RETURNING id")
-    const body = { items: [{ dishId: dish.rows[0].id, quantity: 1 }], deliveryDate: nextDateFor('MONDAY'), addressId: outside.body.data.id, timeSlotId: slotId }
+    const body = { items: [{ dishId: dish.rows[0].id, quantity: 1 }], deliveryDate: nextDateFor('MONDAY'), addressId: outside.body.data.id }
     const before = await pool.query('SELECT COUNT(*)::int AS n FROM orders')
     const res = await request(app).post('/api/customer/orders').set(auth(customer)).send(body)
     assert.equal(res.status, 400)

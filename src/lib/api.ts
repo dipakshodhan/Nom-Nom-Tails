@@ -9,7 +9,7 @@ import type {
   Product,
   ServiceableArea,
   Subscription,
-  TimeSlot,
+  Day,
   User,
 } from '../types'
 
@@ -195,7 +195,7 @@ export class SubscriptionsApi {
   constructor(private baseUrl = API_BASE) {}
   async create(
     token: string,
-    body: { mealPlanId: string; timeSlotId: string; startDate: string; endDate: string; isAutoRenew: boolean },
+    body: { mealPlanId: string; deliveryDay: Day; startDate: string; endDate: string; isAutoRenew: boolean },
   ) {
     return handle<Subscription>(
       await fetch(`${this.baseUrl}/api/customer/subscriptions`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
@@ -214,7 +214,6 @@ export class OrdersApi {
       items: { dishId?: string; productId?: string; quantity: number }[]
       deliveryDate: string
       addressId: string
-      timeSlotId: string
     },
   ) {
     return handle<Order>(
@@ -236,13 +235,6 @@ export class ServiceabilityApi {
     return handle<PincodeCheck>(
       await fetch(`${this.baseUrl}/api/check-pincode?pincode=${encodeURIComponent(pincode)}`, { headers: jsonHeaders() }),
     )
-  }
-}
-
-export class TimeSlotsApi {
-  constructor(private baseUrl = API_BASE) {}
-  async listActive(token: string) {
-    return handle<TimeSlot[]>(await fetch(`${this.baseUrl}/api/customer/timeslots`, { headers: authHeaders(token) }))
   }
 }
 

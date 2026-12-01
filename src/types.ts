@@ -72,14 +72,6 @@ export interface Address extends Omit<AddressInput, 'line2'> {
 
 export type Day = 'SUNDAY' | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY'
 
-export interface TimeSlot {
-  id: string
-  day: Day
-  startTime: string
-  endTime: string
-  isActive: boolean
-}
-
 export type OrderStatus =
   | 'PENDING'
   | 'CONFIRMED'

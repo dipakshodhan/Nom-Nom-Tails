@@ -1,6 +1,6 @@
 import { API_BASE } from '../lib/api'
 import type { Address, AppNotification, CartItem, Order, Subscription, User } from '../types'
-import { campaigns, mealPlans, products, serviceableAreas, timeSlots } from './data'
+import { campaigns, mealPlans, products, serviceableAreas } from './data'
 
 /**
  * Demo mode: answers every request to the API from sample data kept in localStorage,
@@ -190,7 +190,6 @@ async function handle(method: string, path: string, headers: Headers, body: any,
   }
 
   // Ordering
-  if (path === '/api/customer/timeslots') return ok(timeSlots)
   if (path === '/api/customer/campaigns' && method === 'GET') return ok(campaigns)
   if (path.startsWith('/api/customer/campaigns/') && method === 'POST') return ok({ id: id('ctb') }, 201)
 

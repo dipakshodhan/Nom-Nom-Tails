@@ -32,7 +32,7 @@ Branding follows the Nom Nom Tails Care Collective brand kit: logos in `public/b
 
 ### Demo mode
 
-`VITE_DEMO=true npm run dev` (or `npm run build:demo`) runs the whole app without the backend. Requests to the API are answered from `src/demo/`, and state (account, cart, addresses, orders, subscriptions) is kept in `localStorage`. Any email and an 8+ character password signs in. Products and meal plans are real data copied from the live API; delivery slots and the sample campaign are made up because the API only returns those to signed-in users.
+`VITE_DEMO=true npm run dev` (or `npm run build:demo`) runs the whole app without the backend. Requests to the API are answered from `src/demo/`, and state (account, cart, addresses, orders, subscriptions) is kept in `localStorage`. Any email and an 8+ character password signs in. Products and meal plans are real data copied from the live API; the sample campaign is made up because the API only returns it to signed-in users.
 
 ## Screens
 

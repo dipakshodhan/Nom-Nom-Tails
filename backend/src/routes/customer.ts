@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx } from '../db.js'
-import { isValidDate, monthsBetween, slotLabel, todayIST, weekdayOf } from '../dates.js'
+import { isValidDate, monthsBetween, todayIST } from '../dates.js'
 import { badRequest, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { assertDeliverable } from '../pincodes.js'
@@ -12,7 +12,11 @@ export const customerRouter = Router()
 customerRouter.use(requireUser)
 
 const date = z.string().refine(isValidDate, 'Use a date like 2026-12-01')
+const weekday = z.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'])
 
+// Delivery time slots are switched off: customers pick only a delivery date (orders) or weekday
+// (subscriptions). The current app no longer calls this. It stays, read-only, only so app builds
+// from before the change can still check out; the timeSlotId they send is accepted and ignored.
 customerRouter.get('/timeslots', async (_req, res) => {
   const rows = await query(
     `SELECT * FROM time_slots WHERE is_active
@@ -42,7 +46,7 @@ customerRouter.post('/orders', async (req, res) => {
         .max(50),
       deliveryDate: date,
       addressId: z.string().min(1, 'Choose a delivery address'),
-      timeSlotId: z.string().min(1, 'Choose a delivery time'),
+      timeSlotId: z.string().optional(), // ignored: slots are switched off
     }),
     req.body,
   )
@@ -54,11 +58,6 @@ customerRouter.post('/orders', async (req, res) => {
     if (!addr) throw badRequest('Choose a delivery address.', [{ path: 'addressId', message: 'Address not found' }])
     // Never accept an order outside our delivery area, even if the app's own check is bypassed.
     await assertDeliverable(addr.pin, db)
-    const slot = await one('SELECT * FROM time_slots WHERE id = $1 AND is_active', [body.timeSlotId], db)
-    if (!slot) throw badRequest('That delivery time is no longer available.', [{ path: 'timeSlotId', message: 'Slot not available' }])
-    if (slot.day !== weekdayOf(body.deliveryDate)) {
-      throw badRequest('That delivery time is not offered on the chosen day.', [{ path: 'timeSlotId', message: 'Slot does not match the date' }])
-    }
 
     const ids = body.items.map((i) => i.dishId ?? i.productId)
     if (ids.some((id) => !id)) throw badRequest('Each item needs a dishId or productId')
@@ -84,9 +83,9 @@ customerRouter.post('/orders', async (req, res) => {
       lng: addr.lng,
     }
     const order = await one(
-      `INSERT INTO orders (user_id, delivery_date, time_slot_id, slot_label, address_id, address, total_amount)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [userId, body.deliveryDate, slot.id, slotLabel(slot), addr.id, addressCopy, total],
+      `INSERT INTO orders (user_id, delivery_date, address_id, address, total_amount)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [userId, body.deliveryDate, addr.id, addressCopy, total],
       db,
     )
     for (const l of lines) {
@@ -119,7 +118,8 @@ customerRouter.post('/subscriptions', async (req, res) => {
   const body = parse(
     z.object({
       mealPlanId: z.string().min(1),
-      timeSlotId: z.string().min(1),
+      deliveryDay: weekday.optional(),
+      timeSlotId: z.string().optional(), // older app builds: only used to work out the weekday
       startDate: date,
       endDate: date,
       isAutoRenew: z.boolean().default(false),
@@ -130,13 +130,16 @@ customerRouter.post('/subscriptions', async (req, res) => {
   if (body.startDate < todayIST()) throw badRequest('The start date is in the past.')
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')
-  const slot = await one('SELECT * FROM time_slots WHERE id = $1 AND is_active', [body.timeSlotId])
-  if (!slot) throw badRequest('That delivery time is no longer available.')
+  let deliveryDay = body.deliveryDay ?? null
+  if (!deliveryDay && body.timeSlotId) {
+    deliveryDay = (await one('SELECT day FROM time_slots WHERE id = $1', [body.timeSlotId]))?.day ?? null
+  }
+  if (!deliveryDay) throw badRequest('Choose a delivery day.', [{ path: 'deliveryDay', message: 'Choose a delivery day' }])
   const row = await tx(async (db) => {
     const s = await one(
-      `INSERT INTO subscriptions (user_id, meal_plan_id, time_slot_id, slot_label, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'ACTIVE') RETURNING *`,
-      [req.user!.id, plan.id, slot.id, slotLabel(slot), body.startDate, body.endDate, body.isAutoRenew, plan.price * monthsBetween(body.startDate, body.endDate)],
+      `INSERT INTO subscriptions (user_id, meal_plan_id, delivery_day, start_date, end_date, is_auto_renew, price, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE') RETURNING *`,
+      [req.user!.id, plan.id, deliveryDay, body.startDate, body.endDate, body.isAutoRenew, plan.price * monthsBetween(body.startDate, body.endDate)],
       db,
     )
     await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${plan.name} subscription starts on ${body.startDate}.`, db)

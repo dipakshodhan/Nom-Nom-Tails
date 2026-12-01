@@ -114,6 +114,8 @@ async function save(fn, msg = 'Saved') {
   try { await fn(); toast(msg); render() } catch (err) { toast(err.message) }
 }
 
+const dayName = (d) => (d ? d.charAt(0) + d.slice(1).toLowerCase() + 's' : '')
+
 // ---- Tabs ----
 
 let tab = 'dashboard'
@@ -231,31 +233,6 @@ const views = {
     }))
   },
 
-  async slots() {
-    const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
-    const list = await api('/admin/timeslots')
-    const fields = (s = {}) => [
-      { name: 'day', label: 'Day', type: 'select', options: days, value: s.day || 'MONDAY' },
-      { name: 'startTime', label: 'Start (24-hour)', type: 'time', value: s.startTime || '07:00', required: true },
-      { name: 'endTime', label: 'End (24-hour)', type: 'time', value: s.endTime || '09:00', required: true },
-      { name: 'isActive', label: 'Customers can pick this slot', type: 'checkbox', value: s.isActive ?? true },
-    ]
-    view.innerHTML = `<div class="row"><h2>Delivery slots</h2><button id="add">Add slot</button></div>
-      <div class="table-wrap"><table><thead><tr><th>Day</th><th>Time</th><th>Status</th><th></th></tr></thead><tbody>
-      ${list.map((s) => `<tr><td>${s.day}</td><td>${s.startTime} – ${s.endTime}</td><td>${pill(s.isActive, 'Open', 'Closed')}</td>
-        <td><button class="small ghost" data-edit="${s.id}">Edit</button> <button class="small danger" data-del="${s.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">No slots yet. Customers cannot check out until you add some.</td></tr>'}
-      </tbody></table></div>`
-    $('#add').onclick = async () => { const v = await openForm('Add delivery slot', fields()); if (v) save(() => api('/admin/timeslots', { method: 'POST', body: v })) }
-    view.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
-      const s = list.find((x) => x.id === b.dataset.edit)
-      const v = await openForm('Edit delivery slot', fields(s))
-      if (v) save(() => api(`/admin/timeslots/${s.id}`, { method: 'PATCH', body: v }))
-    }))
-    view.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
-      if (confirm('Delete this slot? Past orders keep their time.')) save(() => api(`/admin/timeslots/${b.dataset.del}`, { method: 'DELETE' }), 'Deleted')
-    }))
-  },
-
   async pincodes() {
     const f = views.pincodes.filter ??= { q: '', zone: '', status: '' }
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
@@ -316,10 +293,10 @@ const views = {
     const statuses = ['PENDING', 'ACTIVE', 'PAUSED', 'CANCELLED', 'EXPIRED']
     const list = await api('/admin/subscriptions')
     view.innerHTML = `<div class="row"><h2>Subscriptions</h2></div>
-      <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Dates</th><th>Slot</th><th>Price</th><th>Status</th></tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Dates</th><th>Delivery day</th><th>Price</th><th>Status</th></tr></thead><tbody>
       ${list.map((s) => `<tr><td>${esc(s.customer?.name)}<div class="muted">${esc(s.customer?.phone || '')} ${esc(s.customer?.email)}</div></td>
         <td>${esc(s.mealPlanName)}</td><td>${fmtDate(s.startDate)} – ${fmtDate(s.endDate)}${s.isAutoRenew ? '<div class="muted">Auto-renew</div>' : ''}</td>
-        <td class="muted">${esc(s.slot || '')}</td><td>${rupees(s.price)}</td>
+        <td class="muted">${esc(dayName(s.deliveryDay) || s.slot || '')}</td><td>${rupees(s.price)}</td>
         <td><select data-sub="${s.id}">${statuses.map((x) => `<option ${x === s.status ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No subscriptions yet.</td></tr>'}
       </tbody></table></div>`
     view.querySelectorAll('select[data-sub]').forEach((sel) =>

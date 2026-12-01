@@ -130,6 +130,7 @@ export function subscription(r: any) {
     id: r.id,
     mealPlanId: r.meal_plan_id,
     mealPlanName: r.meal_plan_name ?? undefined,
+    deliveryDay: r.delivery_day,
     timeSlotId: r.time_slot_id,
     slot: r.slot_label,
     startDate: r.start_date,

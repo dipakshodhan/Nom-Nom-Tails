@@ -1,8 +1,8 @@
-import type { Campaign, MealPlan, Product, ServiceableArea, TimeSlot } from '../types'
+import type { Campaign, MealPlan, Product, ServiceableArea } from '../types'
 
 // Sample data for demo mode. Products and meal plans were copied from the live API
 // (api.nomnomtails.com) on 28 Nov 2026; long dish descriptions are shortened.
-// Time slots and campaigns are made up, because the live API only returns them to signed-in users.
+// Campaigns are made up, because the live API only returns them to signed-in users.
 
 // Photos are bundled with the demo (copied from nomnomtails.com/storage/dog-dash) so the
 // preview works where outside images are blocked.
@@ -97,12 +97,6 @@ export const mealPlans: MealPlan[] = [
     ],
   },
 ]
-
-const days = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'] as const
-export const timeSlots: TimeSlot[] = days.flatMap((day) => [
-  { id: `slot-${day}-am`, day, startTime: '07:00', endTime: '09:00', isActive: true },
-  { id: `slot-${day}-pm`, day, startTime: '17:00', endTime: '19:00', isActive: true },
-])
 
 export const campaigns: Campaign[] = [
   {

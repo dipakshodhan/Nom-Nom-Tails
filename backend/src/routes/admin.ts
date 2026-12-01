@@ -11,7 +11,7 @@ import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
-import { campaigns, imageUrl, mealPlans, orders, product, subscription, timeSlot } from '../serializers.js'
+import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 
 export const adminRouter = Router()
 adminRouter.use(requireUser, requireAdmin)
@@ -204,61 +204,8 @@ adminRouter.delete('/meal-plans/:id', async (req, res) => {
   noContent(res)
 })
 
-// ---- Delivery time slots ----
-
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time like 07:30')
-const slotSchema = z.object({
-  day: z.enum(['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']),
-  startTime: time,
-  endTime: time,
-  isActive: z.boolean().default(true),
-})
-
-adminRouter.get('/timeslots', async (_req, res) => {
-  const rows = await query(
-    `SELECT * FROM time_slots ORDER BY array_position(ARRAY['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'], day), start_time`,
-  )
-  ok(res, rows.map(timeSlot))
-})
-
-adminRouter.post('/timeslots', async (req, res) => {
-  const s = parse(slotSchema, req.body)
-  if (s.endTime <= s.startTime) throw badRequest('The end time must be after the start time.')
-  const row = await one('INSERT INTO time_slots (day, start_time, end_time, is_active) VALUES ($1,$2,$3,$4) RETURNING *', [
-    s.day,
-    s.startTime,
-    s.endTime,
-    s.isActive,
-  ])
-  ok(res, timeSlot(row), 201)
-})
-
-adminRouter.patch('/timeslots/:id', async (req, res) => {
-  const current = await one('SELECT * FROM time_slots WHERE id = $1', [req.params.id])
-  if (!current) throw notFound('Time slot not found')
-  const s = parse(slotSchema.partial(), req.body)
-  const next = {
-    day: s.day ?? current.day,
-    start: s.startTime ?? current.start_time,
-    end: s.endTime ?? current.end_time,
-    active: s.isActive ?? current.is_active,
-  }
-  if (next.end <= next.start) throw badRequest('The end time must be after the start time.')
-  const row = await one('UPDATE time_slots SET day=$2, start_time=$3, end_time=$4, is_active=$5 WHERE id=$1 RETURNING *', [
-    current.id,
-    next.day,
-    next.start,
-    next.end,
-    next.active,
-  ])
-  ok(res, timeSlot(row))
-})
-
-adminRouter.delete('/timeslots/:id', async (req, res) => {
-  const row = await one('DELETE FROM time_slots WHERE id = $1 RETURNING id', [req.params.id])
-  if (!row) throw notFound('Time slot not found')
-  noContent(res)
-})
+// Delivery time slots are switched off, so there are no admin endpoints for them any more.
+// The time_slots rows are kept in the database untouched.
 
 // ---- Orders ----
 

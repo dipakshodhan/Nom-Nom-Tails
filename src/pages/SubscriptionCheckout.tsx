@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiCheck, FiClock, FiLoader, FiRefreshCw, FiX } from 'react-icons/fi'
-import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
+import { FiArrowLeft, FiCalendar, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi'
+import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
-import { SubscriptionsApi, TimeSlotsApi } from '../lib/api'
+import { SubscriptionsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
-import type { Day, MealPlan, TimeSlot } from '../types'
+import type { Day, MealPlan } from '../types'
 
 const SHORT_DAY: Record<Day, string> = {
   SUNDAY: 'Sun',
@@ -22,7 +22,6 @@ const DURATIONS = [
   { label: '6 Months', months: 6 },
 ]
 
-const timeSlotsApi = new TimeSlotsApi()
 const subscriptionsApi = new SubscriptionsApi()
 
 const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -33,18 +32,14 @@ export default function SubscriptionCheckout() {
   const { user, token } = useAuth()
   const plan = (location.state as { plan?: MealPlan } | null)?.plan
 
-  const [slots, setSlots] = useState<TimeSlot[]>([])
-  const [slotsLoading, setSlotsLoading] = useState(true)
-  /** day of week → timeSlotId */
-  const [selections, setSelections] = useState<Partial<Record<Day, string>>>({})
+  /** Weekdays to deliver on; each becomes its own subscription. */
+  const [selections, setSelections] = useState<Day[]>([])
   const [months, setMonths] = useState(1)
   const [autoRenew, setAutoRenew] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [step, setStep] = useState<'form' | 'success'>('form')
   const [cursor, setCursor] = useState(currentMonth)
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const [sheetDay, setSheetDay] = useState<Day | null>(null)
 
   useEffect(() => {
     if (!plan) {
@@ -57,16 +52,6 @@ export default function SubscriptionCheckout() {
     }
   }, [plan, user, navigate])
 
-  useEffect(() => {
-    if (!token) return
-    setSlotsLoading(true)
-    timeSlotsApi
-      .listActive(token)
-      .then((list) => setSlots(list.filter((s) => s.isActive)))
-      .catch(() => setError('Failed to load time slots.'))
-      .finally(() => setSlotsLoading(false))
-  }, [token])
-
   const start = new Date()
   start.setDate(start.getDate() + 1)
   start.setHours(0, 0, 0, 0)
@@ -75,11 +60,10 @@ export default function SubscriptionCheckout() {
   end.setMonth(end.getMonth() + months)
   const endDate = toDateString(end)
   const price = plan ? plan.price * months : 0
-  const daysPerWeek = Object.keys(selections).length
+  const daysPerWeek = selections.length
 
   const weeks = useMemo(() => {
-    const slotDays = new Set(slots.map((s) => s.day))
-    const chosen = new Set(Object.keys(selections))
+    const chosen = new Set(selections)
     return buildWeeks(cursor, (date) => {
       const dateStr = toDateString(date)
       const dayOfWeek = DAYS[date.getDay()]
@@ -87,12 +71,11 @@ export default function SubscriptionCheckout() {
       return {
         dayNum: date.getDate(),
         dayOfWeek,
-        hasSlots: slotDays.has(dayOfWeek),
         inRange,
         isSelected: inRange && chosen.has(dayOfWeek),
       }
     })
-  }, [cursor, slots, selections, startDate, endDate])
+  }, [cursor, selections, startDate, endDate])
 
   const subscribe = async () => {
     if (daysPerWeek === 0) {
@@ -106,20 +89,16 @@ export default function SubscriptionCheckout() {
     setError('')
     setSubmitting(true)
     try {
-      for (const [day, timeSlotId] of Object.entries(selections)) {
+      for (const day of selections) {
         await subscriptionsApi.create(token, {
           mealPlanId: plan!.id,
-          timeSlotId: timeSlotId!,
+          deliveryDay: day,
           startDate,
           endDate,
           isAutoRenew: autoRenew,
         })
         // Drop days that went through, so trying again after an error doesn't subscribe them twice.
-        setSelections((s) => {
-          const next = { ...s }
-          delete next[day as Day]
-          return next
-        })
+        setSelections((s) => s.filter((d) => d !== day))
       }
       setStep('success')
     } catch (err) {
@@ -218,86 +197,64 @@ export default function SubscriptionCheckout() {
 
       <div className="bg-white rounded-2xl shadow-sm pt-4 pb-4 mb-4">
         <p className="text-sm font-semibold text-gray-800 mb-1 px-4 flex items-center gap-1.5">
-          <FiClock size={14} className="text-orange-700" /> Delivery Days &amp; Times
+          <FiCalendar size={14} className="text-orange-700" /> Delivery Days
         </p>
-        <p className="text-xs text-gray-400 px-4 mb-3">Tap any available date to add a delivery day</p>
-        {slotsLoading ? (
-          <div className="flex items-center gap-2 text-gray-400 text-sm px-4 pb-2">
-            <FiLoader size={14} className="animate-spin" /> Loading…
-          </div>
-        ) : slots.length === 0 ? (
-          <p className="text-xs text-gray-400 px-4 pb-2">No slots available right now.</p>
-        ) : (
-          <>
-            {daysPerWeek > 0 && (
-              <div className="px-4 mb-3 flex flex-wrap gap-2">
-                {(Object.entries(selections) as [Day, string][]).map(([day, slotId]) => {
-                  const slot = slots.find((s) => s.id === slotId)
+        <p className="text-xs text-gray-400 px-4 mb-3">Tap a date to deliver on that weekday every week. Tap again to remove it.</p>
+          {daysPerWeek > 0 && (
+            <div className="px-4 mb-3 flex flex-wrap gap-2">
+              {selections.map((day) => {
+                return (
+                  <div key={day} className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-full px-3 py-1">
+                    <span className="text-xs font-semibold text-orange-700">Every {SHORT_DAY[day]}</span>
+                    <button
+                      aria-label={`Remove ${SHORT_DAY[day]}`}
+                      onClick={() => setSelections((s) => s.filter((d) => d !== day))}
+                      className="ml-0.5 hover:text-red-400 text-gray-400"
+                    >
+                      <FiX size={11} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <div className="px-4">
+            <MonthNav cursor={cursor} onChange={setCursor} />
+            {weeks.map((week, wi) => (
+              <div key={wi} className="grid grid-cols-7">
+                {week.map((cell, ci) => {
+                  if (!cell) return <div key={ci} />
+                  const { dayNum, dayOfWeek, inRange, isSelected } = cell
+                  const disabled = !inRange
                   return (
-                    <div key={day} className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-full px-3 py-1">
-                      <span className="text-xs font-semibold text-orange-700">{SHORT_DAY[day]}</span>
-                      {slot && (
-                        <span className="text-xs text-orange-700">
-                          {slot.startTime}–{slot.endTime}
-                        </span>
-                      )}
-                      <button
-                        onClick={() =>
-                          setSelections((s) => {
-                            const next = { ...s }
-                            delete next[day]
-                            return next
-                          })
-                        }
-                        className="ml-0.5 hover:text-red-400 text-gray-400"
-                      >
-                        <FiX size={11} />
-                      </button>
-                    </div>
+                    <button
+                      key={ci}
+                      disabled={disabled}
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setSelections((s) =>
+                          s.includes(dayOfWeek)
+                            ? s.filter((d) => d !== dayOfWeek)
+                            : DAYS.filter((d) => d === dayOfWeek || s.includes(d)),
+                        )
+                      }
+                      className={`flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
+                        ${
+                          isSelected
+                            ? 'bg-orange-500 text-cocoa'
+                            : disabled
+                              ? 'text-gray-200 cursor-not-allowed'
+                              : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
+                        }`}
+                    >
+                      {dayNum}
+                    </button>
                   )
                 })}
               </div>
-            )}
-            <div className="px-4">
-              <MonthNav cursor={cursor} onChange={setCursor} />
-              {weeks.map((week, wi) => (
-                <div key={wi} className="grid grid-cols-7">
-                  {week.map((cell, ci) => {
-                    if (!cell) return <div key={ci} />
-                    const { dayNum, dayOfWeek, hasSlots, inRange, isSelected } = cell
-                    const disabled = !inRange || !hasSlots
-                    return (
-                      <button
-                        key={ci}
-                        disabled={disabled}
-                        onClick={() => {
-                          const daySlots = slots.filter((s) => s.day === dayOfWeek && s.isActive)
-                          if (daySlots.length === 1) {
-                            setSelections((s) => ({ ...s, [dayOfWeek]: daySlots[0].id }))
-                          } else {
-                            setSheetDay(dayOfWeek)
-                            setSheetOpen(true)
-                          }
-                        }}
-                        className={`flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
-                          ${
-                            isSelected
-                              ? 'bg-orange-500 text-cocoa'
-                              : disabled
-                                ? 'text-gray-200 cursor-not-allowed'
-                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
-                          }`}
-                      >
-                        {dayNum}
-                      </button>
-                    )
-                  })}
-                </div>
-              ))}
-              <CalendarLegend lastLabel="Outside range" />
-            </div>
-          </>
-        )}
+            ))}
+            <CalendarLegend lastLabel="Outside range" />
+          </div>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
@@ -339,44 +296,6 @@ export default function SubscriptionCheckout() {
             : `Subscribe Now · ₹${toRupees(price)}`}
       </button>
 
-      {sheetOpen && sheetDay && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end md:items-center justify-center animate-fade-in" onClick={() => setSheetOpen(false)}>
-          <div
-            className="bg-white w-full max-w-lg rounded-t-3xl md:rounded-3xl px-5 pt-4 animate-sheet-up md:animate-pop"
-            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 80px)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-5" />
-            <h3 className="text-base font-bold text-gray-900 mb-0.5">Select Delivery Time</h3>
-            <p className="text-sm text-gray-500 mb-4">Every {sheetDay.charAt(0) + sheetDay.slice(1).toLowerCase()}</p>
-            <div className="flex flex-col gap-3 overflow-y-auto max-h-[45vh]">
-              {slots
-                .filter((s) => s.day === sheetDay)
-                .map((slot) => {
-                  const selected = selections[sheetDay] === slot.id
-                  return (
-                    <button
-                      key={slot.id}
-                      onClick={() => {
-                        setSelections((s) => ({ ...s, [sheetDay]: slot.id }))
-                        setSheetOpen(false)
-                      }}
-                      className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 transition-all ${
-                        selected ? 'border-orange-400 bg-orange-50' : 'border-gray-200 hover:border-orange-300'
-                      }`}
-                    >
-                      <RadioDot selected={selected} />
-                      <p className={`text-sm font-bold flex-1 text-left ${selected ? 'text-orange-700' : 'text-gray-800'}`}>
-                        {slot.startTime} – {slot.endTime}
-                      </p>
-                      {selected && <FiCheck size={16} className="text-orange-700 flex-shrink-0" />}
-                    </button>
-                  )
-                })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
