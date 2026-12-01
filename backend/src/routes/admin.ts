@@ -302,11 +302,12 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     }),
     req.body,
   )
-  const current = await one('SELECT * FROM orders WHERE id = $1', [req.params.id])
-  if (!current) throw notFound('Order not found')
-  const paid = body.paidAmount ?? current.paid_amount
-  const paymentStatus = paid <= 0 ? 'UNSETTLED' : paid >= current.total_amount ? 'SETTLED' : 'PARTIAL'
   await tx(async (db) => {
+    // Lock the order so a kindness contribution added at the same moment can't change its total under us.
+    const current = await one('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [req.params.id], db)
+    if (!current) throw notFound('Order not found')
+    const paid = body.paidAmount ?? current.paid_amount
+    const paymentStatus = paid <= 0 ? 'UNSETTLED' : paid >= current.total_amount ? 'SETTLED' : 'PARTIAL'
     await query(
       `UPDATE orders SET status = $2, admin_note = $3, paid_amount = $4, payment_status = $5, payment_method = $6, updated_at = now()
         WHERE id = $1`,
@@ -329,7 +330,7 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     const contribution = nextStatus === 'CANCELLED' ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'
     await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [current.id, contribution], db)
   })
-  ok(res, (await orders('WHERE o.id = $1', [current.id]))[0])
+  ok(res, (await orders('WHERE o.id = $1', [req.params.id]))[0])
 })
 
 // ---- Subscriptions ----

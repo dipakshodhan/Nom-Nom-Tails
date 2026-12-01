@@ -162,6 +162,7 @@ customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
   )
   if (!order) throw badRequest('Add a contribution while placing an order.')
   const row = await tx(async (db) => {
+    await query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order.id], db)
     const inserted = await one(
       `INSERT INTO campaign_contributions (campaign_id, user_id, order_id, amount, status) VALUES ($1, $2, $3, $4, 'PENDING')
        ON CONFLICT (order_id, campaign_id) WHERE order_id IS NOT NULL DO NOTHING
