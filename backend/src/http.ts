@@ -53,6 +53,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: { message: 'Invalid JSON body' } })
     return
   }
+  // Missing uploaded image (express.static with fallthrough off)
+  if (err?.status === 404 || err?.statusCode === 404) {
+    res.status(404).json({ error: { message: 'Not found' } })
+    return
+  }
   if (err?.code === 'LIMIT_FILE_SIZE') {
     res.status(413).json({ error: { message: 'File is too large (max 5 MB).' } })
     return

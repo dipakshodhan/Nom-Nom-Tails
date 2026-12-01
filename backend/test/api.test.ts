@@ -276,6 +276,8 @@ describe('Nom Nom Tails API', () => {
     assert.equal(up.status, 201)
     const img = await request(app).get(up.body.data.path)
     assert.equal(img.status, 200)
+    const missing = await request(app).get('/storage/uploads/does-not-exist.png')
+    assert.equal(missing.status, 404)
   })
 
   test('unknown endpoints return JSON errors', async () => {
