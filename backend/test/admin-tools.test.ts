@@ -185,10 +185,18 @@ describe('referrals and credit', () => {
     assert.equal(rewards.creditBalance, 7500)
     assert.equal(rewards.history[0].reason, 'Order cancelled, credit returned')
 
+    // A friend whose first order is fully covered (here by the welcome gift) rewards the referrer straight away.
+    const leela = (await signUp('Leela', 'leela@example.com', mine.referralCode)).body.data.token
+    const leelaAddress = await addAddress(leela)
+    const free = await order(leela, leelaAddress, [{ dishId: treat, quantity: 1 }])
+    assert.equal(free.body.data.settlement.totalAmount, 0)
+    assert.equal(free.body.data.settlement.status, 'SETTLED')
+    assert.equal((await request(app).get('/api/me/rewards').set(auth(asha))).body.data.creditBalance, 15000)
+
     const admin_ = (await request(app).get('/api/admin/referrals').set(auth(admin))).body.data
-    assert.equal(admin_.referrals.length, 1)
-    assert.equal(admin_.totals.earned, 7500)
-    assert.equal(admin_.totals.outstanding, 7500)
+    assert.equal(admin_.referrals.length, 2)
+    assert.equal(admin_.totals.earned, 15000)
+    assert.equal(admin_.totals.outstanding, 15000)
   })
 })
 
@@ -256,8 +264,8 @@ describe('running the business', () => {
     assert.equal(u.adminNote, 'Ring the bell twice')
     assert.deepEqual(u.allergies, ['chicken'])
     assert.equal(u.pets[0].name, 'Bruno')
-    assert.equal(u.creditBalance, 7500)
-    assert.equal(u.referrals[0].name, 'Kiran')
+    assert.equal(u.creditBalance, 15000)
+    assert.deepEqual(u.referrals.map((r: any) => r.name).sort(), ['Kiran', 'Leela'])
     assert.ok(u.orders.length >= 4)
     assert.equal(u.subscriptions.length, 1)
   })
@@ -267,9 +275,9 @@ describe('running the business', () => {
     assert.equal(s.daily.length, 7)
     assert.ok(s.totals.revenue > 0)
     assert.ok(s.topDishes.length >= 1)
-    assert.equal(s.totals.buyers, 2)
+    assert.equal(s.totals.buyers, 3)
     assert.equal(s.totals.repeatBuyers, 2)
-    assert.equal(s.totals.repeatRate, 100)
+    assert.equal(s.totals.repeatRate, 67)
     assert.ok(s.areas.some((a: any) => a.area === 'Sahakar Nagar & Amruthahalli'))
   })
 

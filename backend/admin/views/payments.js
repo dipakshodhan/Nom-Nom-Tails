@@ -54,7 +54,7 @@ export async function payments() {
   view().querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => {
     const [kind, id] = b.dataset.pay.split(':')
     const x = p.pending.find((y) => y.id === id)
-    recordPayment(kind, id, x.totalAmount, x.totalAmount, null)
+    recordPayment(kind, id, x.totalAmount, x.paidAmount, null)
   }))
   view().querySelectorAll('[data-remind]').forEach((b) => (b.onclick = () => {
     const [kind, id] = b.dataset.remind.split(':')

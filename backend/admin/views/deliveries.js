@@ -76,6 +76,6 @@ export async function deliveries() {
   view().querySelectorAll('[data-collect]').forEach((b) => (b.onclick = () => {
     const [kind, id] = b.dataset.collect.split(':')
     const s = stops.find((x) => x.id === id)
-    recordPayment(kind, id, s.totalAmount, s.totalAmount, s.paymentMethod)
+    recordPayment(kind, id, s.totalAmount, s.paidAmount, s.paymentMethod)
   }))
 }

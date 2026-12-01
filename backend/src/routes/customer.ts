@@ -5,7 +5,7 @@ import { one, query, tx, type Queryable } from '../db.js'
 import { addDays, isValidDate, monthsBetween, todayIST, weekdayDates, weekdayOf } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
-import { addCredit, couponDiscount, welcomeDiscount, type Discount } from '../offers.js'
+import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
@@ -76,13 +76,14 @@ customerRouter.post('/orders', async (req, res) => {
     await checkCapacity(lines, body.deliveryDate, db)
     const subtotal = lines.reduce((sum, l) => sum + l.p.price * l.quantity, 0)
 
+    // Lock the customer first, so two orders placed at once can't both get first-order discounts or spend the same credit.
+    const me = await one('SELECT credit_balance FROM users WHERE id = $1 FOR UPDATE', [userId], db)
     // One discount per order: a coupon if one was entered, otherwise a referred friend's first-order gift.
     let discount: Discount | null = body.couponCode
       ? await couponDiscount(body.couponCode, userId, subtotal, db, true)
       : await welcomeDiscount(userId, subtotal, db)
     if (discount && discount.amount <= 0) discount = null
     const afterDiscount = subtotal - (discount?.amount ?? 0)
-    const me = await one('SELECT credit_balance FROM users WHERE id = $1 FOR UPDATE', [userId], db)
     const credit = body.useCredit ? Math.min(me!.credit_balance, afterDiscount) : 0
     const total = afterDiscount - credit
 
@@ -117,6 +118,8 @@ customerRouter.post('/orders', async (req, res) => {
       db,
     )
     if (credit > 0) await addCredit(userId, -credit, 'Used at checkout', order!.id, db)
+    // Fully covered by discount and credit, so it's paid already: the friend who invited them earns their credit now.
+    if (total === 0) await rewardReferrer(userId, order!.id, db)
     for (const l of lines) {
       await query(
         `INSERT INTO order_items (order_id, product_id, kind, name, description, price, image_url, quantity)
