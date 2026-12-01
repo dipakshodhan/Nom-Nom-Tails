@@ -27,3 +27,19 @@ export function monthsBetween(start: string, end: string) {
   const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000
   return Math.max(1, Math.round(days / 30.44))
 }
+
+/** Adds whole days to a YYYY-MM-DD date. */
+export function addDays(date: string, days: number) {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Dates in [from, to) that fall on the given weekday. */
+export function weekdayDates(day: string, from: string, to: string) {
+  const out: string[] = []
+  let d = from
+  while (d < to && weekdayOf(d) !== day) d = addDays(d, 1)
+  for (; d < to; d = addDays(d, 7)) out.push(d)
+  return out
+}

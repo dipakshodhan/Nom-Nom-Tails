@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { checkPassword, hashPassword, publicUser, requireUser, type AuthUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
-import { address, product } from '../serializers.js'
+import { allergenList } from '../petFood.js'
+import { address, pet, product } from '../serializers.js'
 
 export const meRouter = Router()
 meRouter.use(requireUser)
@@ -200,4 +201,77 @@ meRouter.delete('/addresses/:id', async (req, res) => {
   const row = await one('DELETE FROM addresses WHERE id = $1 AND user_id = $2 RETURNING id', [req.params.id, req.user!.id])
   if (!row) throw notFound('Address not found')
   noContent(res)
+})
+
+// ---- Pets ----
+// Asked for at sign-up (name, age, weight, allergies) to suggest a meal plan and portion size.
+
+const petSchema = z.object({
+  name: z.string().trim().min(1, "Enter your pet's name").max(60),
+  ageMonths: z.number().int().min(1, 'Enter an age').max(360, 'Enter an age under 30 years'),
+  weightKg: z.number().min(0.5, 'Enter a weight of at least 0.5 kg').max(120, 'Enter a weight under 120 kg'),
+  activity: z.enum(['LOW', 'NORMAL', 'HIGH']).default('NORMAL'),
+  isNeutered: z.boolean().default(true),
+  allergies: allergenList.default([]),
+})
+
+meRouter.get('/pets', async (req, res) => {
+  ok(res, (await query('SELECT * FROM pets WHERE user_id = $1 ORDER BY created_at', [req.user!.id])).map(pet))
+})
+
+meRouter.post('/pets', async (req, res) => {
+  const p = parse(petSchema, req.body)
+  const count = await one<{ n: number }>('SELECT COUNT(*)::int AS n FROM pets WHERE user_id = $1', [req.user!.id])
+  if (count!.n >= 10) throw badRequest('You can save up to 10 pets.')
+  const row = await one(
+    `INSERT INTO pets (user_id, name, age_months, weight_kg, activity, is_neutered, allergies)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [req.user!.id, p.name, p.ageMonths, p.weightKg, p.activity, p.isNeutered, p.allergies],
+  )
+  ok(res, pet(row), 201)
+})
+
+meRouter.patch('/pets/:id', async (req, res) => {
+  const current = await one('SELECT * FROM pets WHERE id = $1 AND user_id = $2', [req.params.id, req.user!.id])
+  if (!current) throw notFound('Pet not found')
+  const merged = parse(petSchema, { ...pet(current), ...req.body })
+  const row = await one(
+    `UPDATE pets SET name=$3, age_months=$4, weight_kg=$5, activity=$6, is_neutered=$7, allergies=$8, updated_at=now()
+      WHERE id = $1 AND user_id = $2 RETURNING *`,
+    [current.id, req.user!.id, merged.name, merged.ageMonths, merged.weightKg, merged.activity, merged.isNeutered, merged.allergies],
+  )
+  ok(res, pet(row))
+})
+
+meRouter.delete('/pets/:id', async (req, res) => {
+  const row = await one('DELETE FROM pets WHERE id = $1 AND user_id = $2 RETURNING id', [req.params.id, req.user!.id])
+  if (!row) throw notFound('Pet not found')
+  noContent(res)
+})
+
+// ---- Kindness impact ----
+// Counts only orders that are paid in full and not cancelled.
+
+meRouter.get('/impact', async (req, res) => {
+  const rows = await query(
+    `SELECT o.id,
+            SUM(oi.price * oi.quantity)::bigint AS item_total,
+            COALESCE(SUM(oi.quantity) FILTER (WHERE p.is_community_meal), 0)::int AS community_bowls,
+            (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc
+              WHERE cc.order_id = o.id AND cc.status = 'SUCCESS')::bigint AS contributed
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       LEFT JOIN products p ON p.id = oi.product_id
+      WHERE o.user_id = $1 AND o.status <> 'CANCELLED' AND o.payment_status = 'SETTLED'
+      GROUP BY o.id`,
+    [req.user!.id],
+  )
+  let kindnessRupees = 0
+  let communityBowls = 0
+  for (const r of rows) {
+    // 5% of the item total in rupees, rounded per order (as the app has always shown it), plus contributions.
+    kindnessRupees += Math.round((r.item_total / 100) * 0.05) + Math.round(r.contributed / 100)
+    communityBowls += r.community_bowls
+  }
+  ok(res, { paidOrders: rows.length, communityDogsFed: communityBowls, kindnessRupees })
 })

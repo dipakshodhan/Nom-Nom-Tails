@@ -2,11 +2,12 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx } from '../db.js'
-import { isValidDate, monthsBetween, todayIST } from '../dates.js'
+import { addDays, isValidDate, monthsBetween, todayIST, weekdayDates, weekdayOf } from '../dates.js'
 import { badRequest, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { assertDeliverable } from '../pincodes.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
+import { resumeDuePauses } from '../subscriptions.js'
 
 export const customerRouter = Router()
 customerRouter.use(requireUser)
@@ -106,6 +107,7 @@ customerRouter.post('/orders', async (req, res) => {
 // ---- Subscriptions ----
 
 customerRouter.get('/subscriptions', async (req, res) => {
+  await resumeDuePauses()
   const rows = await query(
     `SELECT s.*, m.name AS meal_plan_name FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id
       WHERE s.user_id = $1 ORDER BY s.created_at DESC`,
@@ -146,6 +148,135 @@ customerRouter.post('/subscriptions', async (req, res) => {
     return s
   })
   ok(res, subscription({ ...row, meal_plan_name: plan.name }), 201)
+})
+
+/**
+ * Self-serve controls: pause (until a date, or until resumed), resume, skip or un-skip one delivery,
+ * change the meal plan or delivery day, and auto-renewal. Changes apply from tomorrow, because
+ * today's meals are already cooked. Each missed delivery moves the end date a week later.
+ */
+customerRouter.patch('/subscriptions/:id', async (req, res) => {
+  const body = parse(
+    z.discriminatedUnion('action', [
+      z.object({ action: z.literal('pause'), resumeOn: date.nullable().optional() }),
+      z.object({ action: z.literal('resume') }),
+      z.object({ action: z.literal('skip'), date }),
+      z.object({ action: z.literal('unskip'), date }),
+      z.object({ action: z.literal('change'), mealPlanId: z.string().min(1).optional(), deliveryDay: weekday.optional() }),
+      z.object({ action: z.literal('autoRenew'), isAutoRenew: z.boolean() }),
+    ]),
+    req.body,
+  )
+  await resumeDuePauses()
+  const result = await tx(async (db) => {
+    const s = await one('SELECT * FROM subscriptions WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, req.user!.id], db)
+    if (!s) throw notFound('Subscription not found')
+    const tomorrow = addDays(todayIST(), 1)
+    if (!['ACTIVE', 'PAUSED'].includes(s.status) || s.end_date < tomorrow) {
+      throw badRequest('This subscription has ended, so it can no longer be changed.')
+    }
+    const skipped: string[] = s.skipped_dates ?? []
+    // Deliveries in [from, to) that a pause misses, not counting ones already skipped.
+    const missed = (from: string, to: string) =>
+      weekdayDates(s.delivery_day, from, to).filter((d) => !skipped.includes(d)).length
+
+    const set: Record<string, unknown> = {}
+    let note = ''
+    switch (body.action) {
+      case 'pause': {
+        if (s.status !== 'ACTIVE') throw badRequest('This subscription is already paused.')
+        const until = body.resumeOn ?? null
+        if (until && (until <= tomorrow || until > addDays(tomorrow, 90))) {
+          throw badRequest('Pick a restart date between 2 days and 3 months from now.', [
+            { path: 'resumeOn', message: 'Pick a later date' },
+          ])
+        }
+        set.status = 'PAUSED'
+        set.paused_from = tomorrow
+        set.paused_until = until
+        if (until) set.end_date = addDays(s.end_date, 7 * missed(tomorrow, until))
+        note = until
+          ? `Paused until ${until}. Your end date moves later to make up for the missed deliveries.`
+          : 'Paused until you resume it.'
+        break
+      }
+      case 'resume': {
+        if (s.status !== 'PAUSED') throw badRequest('This subscription is not paused.')
+        // A dated pause already extended the end date for the whole pause; correct it to the part used.
+        const planned = s.paused_until ? missed(s.paused_from, s.paused_until) : 0
+        const actual = tomorrow > s.paused_from ? missed(s.paused_from, tomorrow) : 0
+        set.status = 'ACTIVE'
+        set.paused_from = null
+        set.paused_until = null
+        set.end_date = addDays(s.end_date, 7 * (actual - planned))
+        note = 'Resumed. Deliveries restart from tomorrow.'
+        break
+      }
+      case 'skip': {
+        if (s.status !== 'ACTIVE') throw badRequest('Resume this subscription before skipping a delivery.')
+        if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery.")
+        if (weekdayOf(body.date) !== s.delivery_day) throw badRequest('That date is not one of your delivery days.')
+        if (body.date < s.start_date || body.date > s.end_date) throw badRequest('That date is outside your subscription.')
+        if (skipped.includes(body.date)) throw badRequest('That delivery is already skipped.')
+        if (skipped.filter((d) => d >= tomorrow).length >= 8) {
+          throw badRequest('You can skip up to 8 upcoming deliveries. Try pausing instead.')
+        }
+        set.skipped_dates = [...skipped, body.date].sort()
+        set.end_date = addDays(s.end_date, 7)
+        note = `Skipped the delivery on ${body.date}. We've added a week at the end.`
+        break
+      }
+      case 'unskip': {
+        if (!skipped.includes(body.date)) throw badRequest('That delivery is not skipped.')
+        if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery.")
+        set.skipped_dates = skipped.filter((d) => d !== body.date)
+        set.end_date = addDays(s.end_date, -7)
+        note = `The delivery on ${body.date} is back on.`
+        break
+      }
+      case 'change': {
+        if (body.mealPlanId && body.mealPlanId !== s.meal_plan_id) {
+          const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId], db)
+          if (!plan) throw notFound('That meal plan is no longer available.')
+          const oldPlan = await one('SELECT price FROM meal_plans WHERE id = $1', [s.meal_plan_id], db)
+          set.meal_plan_id = plan.id
+          // Same term at the new plan's monthly rate; any difference is settled on delivery.
+          set.price =
+            oldPlan && oldPlan.price > 0
+              ? Math.round((s.price * plan.price) / oldPlan.price)
+              : plan.price * monthsBetween(s.start_date, s.end_date)
+          note = `Switched to ${plan.name} from your next delivery.`
+        }
+        if (body.deliveryDay && body.deliveryDay !== s.delivery_day) {
+          if (s.status === 'PAUSED') throw badRequest('Resume this subscription before changing the delivery day.')
+          // Upcoming skips were for the old weekday: drop them and the weeks they added.
+          const upcoming = skipped.filter((d) => d >= tomorrow)
+          set.delivery_day = body.deliveryDay
+          set.skipped_dates = skipped.filter((d) => d < tomorrow)
+          set.end_date = addDays(s.end_date, -7 * upcoming.length)
+          const dayName = body.deliveryDay.charAt(0) + body.deliveryDay.slice(1).toLowerCase()
+          note = `${note ? `${note} ` : ''}Deliveries move to ${dayName}s.`
+        }
+        if (!note) throw badRequest('Choose a different meal plan or delivery day.')
+        break
+      }
+      case 'autoRenew':
+        set.is_auto_renew = body.isAutoRenew
+        note = body.isAutoRenew ? 'Auto-renewal is on.' : 'Auto-renewal is off.'
+        break
+    }
+
+    const keys = Object.keys(set)
+    const row = await one(
+      `UPDATE subscriptions SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')}, updated_at = now() WHERE id = $1 RETURNING *`,
+      [s.id, ...keys.map((k) => set[k])],
+      db,
+    )
+    const plan = await one('SELECT name FROM meal_plans WHERE id = $1', [row!.meal_plan_id], db)
+    await notify(req.user!.id, 'SUBSCRIPTION_UPDATED', `${plan?.name ?? 'Subscription'} updated`, note, db)
+    return { ...row, meal_plan_name: plan?.name }
+  })
+  ok(res, subscription(result))
 })
 
 // ---- Kindness campaigns ----

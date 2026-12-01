@@ -11,6 +11,8 @@ import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
+import { allergenList, nutritionSchema } from '../petFood.js'
+import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 
 export const adminRouter = Router()
@@ -80,6 +82,11 @@ const productSchema = z.object({
   imageUrl: imagePath,
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
+  ingredients: z.array(z.string().trim().min(1).max(100)).max(40).default([]),
+  allergens: allergenList.default([]),
+  nutrition: nutritionSchema.default(null),
+  benefits: z.string().max(2000).default(''),
+  isCommunityMeal: z.boolean().default(false),
 })
 
 adminRouter.get('/products', async (_req, res) => {
@@ -89,8 +96,9 @@ adminRouter.get('/products', async (_req, res) => {
 adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
   const row = await one(
-    'INSERT INTO products (name, description, price, image_url, is_active, sort_order) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *',
-    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder],
+    `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [p.name, p.description, p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens, p.nutrition, p.benefits, p.isCommunityMeal],
   )
   ok(res, product(row), 201)
 })
@@ -98,9 +106,12 @@ adminRouter.post('/products', async (req, res) => {
 adminRouter.patch('/products/:id', async (req, res) => {
   const current = await one('SELECT * FROM products WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Product not found')
-  const p = parse(productSchema.partial(), req.body)
+  // .partial() keeps the defaults, so drop keys the request didn't send before merging.
+  const sent = parse(productSchema.partial(), req.body)
+  const p = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
   const row = await one(
-    `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7, updated_at=now()
+    `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
+            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
@@ -110,6 +121,11 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.imageUrl === undefined ? current.image_url : storedImage(p.imageUrl),
       p.isActive ?? current.is_active,
       p.sortOrder ?? current.sort_order,
+      p.ingredients ?? current.ingredients,
+      p.allergens ?? current.allergens,
+      p.nutrition === undefined ? current.nutrition : p.nutrition,
+      p.benefits ?? current.benefits,
+      p.isCommunityMeal ?? current.is_community_meal,
     ],
   )
   ok(res, product(row))
@@ -286,6 +302,7 @@ adminRouter.patch('/orders/:id', async (req, res) => {
 // ---- Subscriptions ----
 
 adminRouter.get('/subscriptions', async (req, res) => {
+  await resumeDuePauses()
   const status = typeof req.query.status === 'string' ? req.query.status : undefined
   const rows = await query(
     `SELECT s.*, m.name AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone

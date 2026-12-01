@@ -64,6 +64,15 @@ $('#logout').addEventListener('click', signOut)
 // ---- Dialog form helper ----
 
 /** fields: [{ name, label, type, value, options, help }] ; resolves with values or null */
+const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy']
+const NUTRITION = [
+  ['kcalPer100g', 'Calories per 100 g (kcal)'],
+  ['proteinPct', 'Protein %'],
+  ['fatPct', 'Fat %'],
+  ['fibrePct', 'Fibre %'],
+  ['moisturePct', 'Moisture %'],
+]
+
 function openForm(title, fields, submitLabel = 'Save') {
   const dialog = $('#dialog')
   const form = $('#dialog-form')
@@ -185,8 +194,27 @@ const views = {
       { name: 'imageUrl', label: 'Image link', type: 'image', value: p.imageUrl },
       { name: 'sortOrder', label: 'Display order (lower shows first)', type: 'number', value: p.sortOrder ?? 0 },
       { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: p.isActive ?? true },
+      { name: 'isCommunityMeal', label: 'Feeds community dogs (counts towards "dogs fed" on customer profiles)', type: 'checkbox', value: p.isCommunityMeal ?? false },
+      { name: 'ingredients', label: 'Ingredients, comma separated (shown on the dish page)', value: (p.ingredients || []).join(', ') },
+      { name: 'allergens', label: 'Contains (used to warn owners of pets with allergies)', type: 'checks', value: p.allergens || [], options: ALLERGENS.map((a) => ({ value: a, label: a })) },
+      { name: 'benefits', label: 'Why it is good for dogs', type: 'textarea', value: p.benefits },
+      ...NUTRITION.map(([key, label]) => ({ name: key, label, type: 'number', step: '0.1', value: p.nutrition?.[key] ?? '' })),
     ]
-    const toBody = (v) => ({ ...v, price: toPaise(v.price), sortOrder: Number(v.sortOrder || 0), imageUrl: v.imageUrl || null })
+    const toBody = (v) => {
+      const nutrition = {}
+      for (const [key] of NUTRITION) {
+        if (v[key] !== '' && v[key] != null) nutrition[key] = Number(v[key])
+        delete v[key]
+      }
+      return {
+        ...v,
+        price: toPaise(v.price),
+        sortOrder: Number(v.sortOrder || 0),
+        imageUrl: v.imageUrl || null,
+        ingredients: String(v.ingredients || '').split(',').map((x) => x.trim()).filter(Boolean),
+        nutrition: Object.keys(nutrition).length ? nutrition : null,
+      }
+    }
     view.innerHTML = `<div class="row"><h2>Products</h2><button id="add">Add product</button></div>
       <div class="table-wrap"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
       ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td>${esc(p.name)}<div class="muted">${esc(p.description.slice(0, 120))}</div></td>
@@ -296,7 +324,7 @@ const views = {
       <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Dates</th><th>Delivery day</th><th>Price</th><th>Status</th></tr></thead><tbody>
       ${list.map((s) => `<tr><td>${esc(s.customer?.name)}<div class="muted">${esc(s.customer?.phone || '')} ${esc(s.customer?.email)}</div></td>
         <td>${esc(s.mealPlanName)}</td><td>${fmtDate(s.startDate)} – ${fmtDate(s.endDate)}${s.isAutoRenew ? '<div class="muted">Auto-renew</div>' : ''}</td>
-        <td class="muted">${esc(dayName(s.deliveryDay) || s.slot || '')}</td><td>${rupees(s.price)}</td>
+        <td class="muted">${esc(dayName(s.deliveryDay) || s.slot || '')}${s.status === 'PAUSED' && s.pausedFrom ? `<div>Paused from ${fmtDate(s.pausedFrom)}${s.pausedUntil ? ` until ${fmtDate(s.pausedUntil)}` : ''}</div>` : ''}${(s.skippedDates || []).length ? `<div>Skipped: ${s.skippedDates.map(fmtDate).join(', ')}</div>` : ''}</td><td>${rupees(s.price)}</td>
         <td><select data-sub="${s.id}">${statuses.map((x) => `<option ${x === s.status ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No subscriptions yet.</td></tr>'}
       </tbody></table></div>`
     view.querySelectorAll('select[data-sub]').forEach((sel) =>
