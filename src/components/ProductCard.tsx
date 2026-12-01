@@ -52,8 +52,25 @@ export default function ProductCard({ product }: { product: Product }) {
         </Link>
         {product.description ? <p className="text-gray-400 text-xs line-clamp-2">{product.description}</p> : null}
         <div className="flex items-center justify-between mt-auto pt-2">
-          <span className="font-bold text-gray-900 text-sm">₹{toRupees(product.price)}</span>
-          {qty === 0 ? (
+          {product.sizing ? (
+            <span className="text-sm text-gray-900">
+              <span className="text-[11px] text-gray-500">from </span>
+              <span className="font-bold">₹{Math.round(toRupees(product.price))}</span>
+              <span className="text-[11px] text-gray-500">/day</span>
+            </span>
+          ) : (
+            <span className="font-bold text-gray-900 text-sm">₹{toRupees(product.price)}</span>
+          )}
+          {product.sizing ? (
+            // Priced by the dog's weight: the size is picked on the dish page.
+            <Link
+              to={`/dish/${product.id}`}
+              state={{ product }}
+              className="flex items-center gap-1 bg-orange-500 hover:bg-orange-600 text-cocoa text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"
+            >
+              Pick size
+            </Link>
+          ) : qty === 0 ? (
             <button
               onClick={add}
               className="flex items-center gap-1 bg-orange-500 hover:bg-orange-600 hover:shadow-md hover:shadow-orange-200 text-cocoa text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"

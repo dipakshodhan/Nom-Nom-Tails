@@ -16,6 +16,9 @@ import type {
   Impact,
   Pet,
   PetInput,
+  PlanTerm,
+  Portion,
+  PortionChoice,
   SubscriptionChange,
   User,
 } from '../types'
@@ -123,6 +126,7 @@ export interface ServerCartItem {
   dish?: (Omit<import('../types').Dish, 'imageUrl'> & { imageUrl?: string | null }) | null
   product?: Product | null
   quantity: number
+  portion?: Portion
 }
 
 export class CartApi {
@@ -130,8 +134,9 @@ export class CartApi {
   async getCart(token: string) {
     return handle<ServerCartItem[]>(await fetch(`${this.base}/api/me/cart`, { headers: authHeaders(token) }))
   }
-  async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish') {
-    const body = kind === 'dish' ? { dishId: id, quantity } : { productId: id, quantity }
+  async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish', portion?: PortionChoice) {
+    const choice = portion ? { portion: { sizeId: portion.sizeId, style: portion.style } } : {}
+    const body = kind === 'dish' ? { dishId: id, quantity, ...choice } : { productId: id, quantity, ...choice }
     return handle(
       await fetch(`${this.base}/api/me/cart/items`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
@@ -142,7 +147,7 @@ export class CartApi {
   async clearCart(token: string) {
     return handle(await fetch(`${this.base}/api/me/cart`, { method: 'DELETE', headers: authHeaders(token) }))
   }
-  async syncCart(token: string, items: { dishId?: string; productId?: string; quantity: number }[]) {
+  async syncCart(token: string, items: { dishId?: string; productId?: string; quantity: number; portion?: PortionChoice }[]) {
     return handle<ServerCartItem[]>(
       await fetch(`${this.base}/api/me/cart/sync`, { method: 'PUT', headers: authHeaders(token), body: JSON.stringify({ items }) }),
     )
@@ -150,8 +155,8 @@ export class CartApi {
   static toCartItems(items: ServerCartItem[]): import('../types').CartItem[] {
     return items.map((i) =>
       i.dish
-        ? { dish: { ...i.dish, imageUrl: i.dish.imageUrl ?? '' }, quantity: i.quantity }
-        : { product: i.product as Product, quantity: i.quantity },
+        ? { dish: { ...i.dish, imageUrl: i.dish.imageUrl ?? '' }, quantity: i.quantity, portion: i.portion }
+        : { product: i.product as Product, quantity: i.quantity, portion: i.portion },
     )
   }
 }
@@ -239,6 +244,19 @@ export class SubscriptionsApi {
       await fetch(`${this.baseUrl}/api/customer/subscriptions`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
   }
+  /** Weekly or monthly plan of a dish priced by the dog's weight, delivered every day. */
+  async createForDish(
+    token: string,
+    body: { dishId: string; portion: PortionChoice; term: PlanTerm; startDate: string; isAutoRenew: boolean },
+  ) {
+    return handle<Subscription>(
+      await fetch(`${this.baseUrl}/api/customer/subscriptions/dish`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  /** Sized dishes this customer has already had their one trial day of. */
+  async usedTrials(token: string) {
+    return handle<{ usedProductIds: string[] }>(await fetch(`${this.baseUrl}/api/customer/trials`, { headers: authHeaders(token) }))
+  }
   async listMine(token: string) {
     return handle<Subscription[]>(await fetch(`${this.baseUrl}/api/customer/subscriptions`, { headers: authHeaders(token) }))
   }
@@ -259,7 +277,7 @@ export class OrdersApi {
   async create(
     token: string,
     body: {
-      items: { dishId?: string; productId?: string; quantity: number }[]
+      items: { dishId?: string; productId?: string; quantity: number; portion?: PortionChoice }[]
       deliveryDate: string
       addressId: string
       couponCode?: string

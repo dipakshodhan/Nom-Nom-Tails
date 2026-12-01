@@ -1,12 +1,13 @@
 import { Router, type Response } from 'express'
 import { z } from 'zod'
 import { one, query } from '../db.js'
-import { addDays, isValidDate, todayIST, weekdayOf } from '../dates.js'
+import { addDays, deliversOn, isValidDate, todayIST, weekdayOf } from '../dates.js'
 import { notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedule.js'
 import { orders, pet, subscription } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
+import { ingredientGrams, readSizing } from '../sizing.js'
 
 /**
  * Day-to-day running of the business: kitchen sheet, delivery run, payment tracker, subscription
@@ -18,6 +19,10 @@ const dateOr = (v: unknown, fallback: string) => (typeof v === 'string' && isVal
 /** SQL for the India calendar day of a timestamp column. */
 const istDay = (col: string) => `(${col} AT TIME ZONE 'Asia/Kolkata')::date`
 
+/** What a subscription delivery holds; for a sized dish also the grams, so it's packed right. */
+const planLine = (s: any) =>
+  s.portion ? `${s.meal_plan_name} · ${s.portion.mealsPerDay} × ${Math.round(s.portion.mealGrams)} g` : s.meal_plan_name
+
 const customerOf = (r: any) => ({ id: r.user_id, name: r.user_name, email: r.user_email, phone: r.user_phone })
 
 // ---- 1. Kitchen sheet: what to cook for one delivery date ----
@@ -27,11 +32,12 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
   await resumeDuePauses()
   const [dishes, orderRows, subs] = await Promise.all([
     query(
-      `SELECT COALESCE(p.name, oi.name) AS name, SUM(oi.quantity)::int AS quantity, COUNT(DISTINCT o.id)::int AS orders,
-              MAX(p.daily_capacity) AS daily_capacity
+      // Sized dishes (trial days) are listed per size, since each size is cooked to its own weight.
+      `SELECT CASE WHEN oi.portion IS NULL THEN COALESCE(p.name, oi.name) ELSE oi.name END AS name,
+              SUM(oi.quantity)::int AS quantity, COUNT(DISTINCT o.id)::int AS orders, MAX(p.daily_capacity) AS daily_capacity
          FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
         WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED'
-        GROUP BY COALESCE(oi.product_id, oi.name), COALESCE(p.name, oi.name)
+        GROUP BY COALESCE(oi.product_id, oi.name), 1
         ORDER BY quantity DESC, name`,
       [date],
     ),
@@ -41,10 +47,14 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
   const dishesByPlan = await planDishes([...new Set(subs.map((s) => s.meal_plan_id))])
   const plans = new Map<string, { name: string; deliveries: number; dishes: string[] }>()
   for (const s of subs) {
-    const p = plans.get(s.meal_plan_id) ?? { name: s.meal_plan_name, deliveries: 0, dishes: dishesByPlan.get(s.meal_plan_id) ?? [] }
+    // Daily subscriptions to a sized dish are grouped by dish, size and style.
+    const key = s.meal_plan_id ?? `dish:${s.plan_name}`
+    const dishes = s.meal_plan_id ? (dishesByPlan.get(s.meal_plan_id) ?? []) : s.portion ? [s.portion.label] : []
+    const p = plans.get(key) ?? { name: s.meal_plan_name, deliveries: 0, dishes }
     p.deliveries++
-    plans.set(s.meal_plan_id, p)
+    plans.set(key, p)
   }
+  const cooking = await sizedCooking(date, subs)
   // Pets with allergies among the customers we cook for, so the kitchen can double-check.
   const customerIds = [...new Set([...orderRows.map((o) => o.customer.id), ...subs.map((s) => s.user_id)])]
   const allergyRows = customerIds.length
@@ -59,6 +69,9 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
     weekday: weekdayOf(date),
     dishes: dishes.map((d) => ({ name: d.name, quantity: d.quantity, orders: d.orders, dailyCapacity: d.daily_capacity })),
     plans: [...plans.values()].sort((a, b) => b.deliveries - a.deliveries),
+    /** Dishes priced by dog weight: meals per size and raw ingredients to weigh out. */
+    sized: cooking.portions,
+    ingredients: cooking.ingredients,
     totals: { orders: orderRows.length, portions: dishes.reduce((n, d) => n + d.quantity, 0), subscriptionDeliveries: subs.length },
     packing: [
       ...orderRows.map((o) => ({
@@ -74,13 +87,61 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
         id: s.id,
         customer: s.user_name,
         pincode: '',
-        items: [s.meal_plan_name],
+        items: [planLine(s)],
         note: '',
       })),
     ],
     allergies: allergyRows.map((p) => ({ owner: p.owner, pet: p.name, allergies: p.allergies })),
   })
 })
+
+/**
+ * For dishes priced by dog weight: how many meals of each size and style to cook (trial orders plus
+ * daily subscriptions), and the raw ingredients that takes, from each dish's recipe percentages.
+ */
+async function sizedCooking(date: string, subs: any[]) {
+  const trialLines = await query(
+    `SELECT oi.product_id, oi.quantity, oi.portion FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.portion IS NOT NULL`,
+    [date],
+  )
+  const servings = [
+    ...trialLines.map((l) => ({ productId: l.product_id as string | null, portion: l.portion, days: l.quantity })),
+    ...subs.filter((s) => s.product_id && s.portion).map((s) => ({ productId: s.product_id as string, portion: s.portion, days: 1 })),
+  ]
+  if (servings.length === 0) return { portions: [], ingredients: [] }
+  const products = await query('SELECT id, name, sizing FROM products WHERE id = ANY($1)', [[...new Set(servings.map((x) => x.productId).filter(Boolean))]])
+  const byId = new Map(products.map((p) => [p.id, p]))
+  const portions = new Map<string, { dish: string; size: string; style: string; mealGrams: number; meals: number; totalGrams: number }>()
+  const ingredients = new Map<string, number>()
+  for (const sv of servings) {
+    const p = sv.productId ? byId.get(sv.productId) : undefined
+    const meals = (sv.portion.mealsPerDay ?? 1) * sv.days
+    const key = `${p?.name}|${sv.portion.sizeId}|${sv.portion.style}`
+    const row = portions.get(key) ?? {
+      dish: p?.name ?? 'Removed dish',
+      size: `${sv.portion.sizeName} (up to ${sv.portion.maxWeightKg} kg)`,
+      style: sv.portion.styleLabel,
+      mealGrams: Math.round(sv.portion.mealGrams),
+      meals: 0,
+      totalGrams: 0,
+    }
+    row.meals += meals
+    row.totalGrams += sv.portion.mealGrams * meals
+    portions.set(key, row)
+    const sizing = p && readSizing(p.sizing)
+    if (!sizing) continue
+    for (const ing of ingredientGrams(sizing, sv.portion, meals)) {
+      ingredients.set(ing.ingredient, (ingredients.get(ing.ingredient) ?? 0) + ing.grams)
+    }
+  }
+  return {
+    portions: [...portions.values()]
+      .map((r) => ({ ...r, totalGrams: Math.round(r.totalGrams) }))
+      .sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams),
+    ingredients: [...ingredients.entries()].map(([name, grams]) => ({ name, grams: Math.round(grams) })),
+  }
+}
 
 // ---- 2. Delivery run: today's stops grouped by zone ----
 
@@ -116,7 +177,7 @@ adminOpsRouter.get('/deliveries', async (req, res) => {
         id: s.id,
         customer: customerOf(s),
         address: addresses.get(s.user_id) ?? null,
-        items: [{ name: s.meal_plan_name, quantity: 1 }],
+        items: [{ name: planLine(s), quantity: 1 }],
         status: marks.find((m) => m.subscription_id === s.id)?.status ?? 'SCHEDULED',
         totalAmount: s.price,
         paidAmount: paid,
@@ -187,7 +248,7 @@ adminOpsRouter.get('/payments', async (req, res) => {
     ),
     query(
       `SELECT pay.*, u.name AS customer, r.name AS recorded_by_name,
-              o.delivery_date, m.name AS plan_name
+              o.delivery_date, COALESCE(s.plan_name, m.name) AS plan_name
          FROM payments pay
          LEFT JOIN orders o ON o.id = pay.order_id
          LEFT JOIN subscriptions s ON s.id = pay.subscription_id
@@ -206,9 +267,9 @@ adminOpsRouter.get('/payments', async (req, res) => {
         ORDER BY o.delivery_date, u.name LIMIT 300`,
     ),
     query(
-      `SELECT s.id, s.start_date, s.end_date, s.status, s.price, s.paid_amount, s.user_id, m.name AS plan_name,
+      `SELECT s.id, s.start_date, s.end_date, s.status, s.price, s.paid_amount, s.user_id, COALESCE(s.plan_name, m.name) AS plan_name,
               u.name AS user_name, u.email AS user_email, u.phone AS user_phone
-         FROM subscriptions s JOIN users u ON u.id = s.user_id JOIN meal_plans m ON m.id = s.meal_plan_id
+         FROM subscriptions s JOIN users u ON u.id = s.user_id LEFT JOIN meal_plans m ON m.id = s.meal_plan_id
         WHERE s.status IN ('PENDING', 'ACTIVE', 'PAUSED') AND s.paid_amount < s.price
         ORDER BY s.start_date LIMIT 300`,
     ),
@@ -288,8 +349,8 @@ adminOpsRouter.get('/subscription-calendar', async (req, res) => {
   const days = Math.min(42, Math.max(1, Number(req.query.days) || 14))
   const until = addDays(from, days)
   const rows = await query(
-    `SELECT s.*, m.name AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
-       FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
+    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+       FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
       WHERE s.status IN ('ACTIVE', 'PAUSED') AND s.end_date >= $1 AND s.start_date < $2 ORDER BY u.name`,
     [from, until],
   )
@@ -300,7 +361,7 @@ adminOpsRouter.get('/subscription-calendar', async (req, res) => {
       const who = { subscriptionId: s.id, customer: s.user_name, phone: s.user_phone, plan: s.meal_plan_name }
       if (s.start_date === d) entry.starting.push(who)
       if (s.end_date === d) entry.ending.push({ ...who, isAutoRenew: s.is_auto_renew })
-      if (s.delivery_day !== entry.weekday || d < s.start_date || d > s.end_date) continue
+      if (!deliversOn(s.delivery_day, d) || d < s.start_date || d > s.end_date) continue
       if ((s.skipped_dates ?? []).includes(d)) entry.skipped.push(who)
       else if (s.paused_from && s.paused_from <= d && (!s.paused_until || d < s.paused_until)) entry.paused.push(who)
       else entry.deliveries.push(who)
@@ -310,14 +371,14 @@ adminOpsRouter.get('/subscription-calendar', async (req, res) => {
   // Plans ending in the next 3 weeks (renewals or follow-ups), and ones that ended lately without a new one.
   const [ending, lapsed] = await Promise.all([
     query(
-      `SELECT s.*, m.name AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
-         FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
+      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+         FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
         WHERE s.status IN ('ACTIVE', 'PAUSED') AND s.end_date BETWEEN $1 AND $2 ORDER BY s.end_date`,
       [today, addDays(today, 21)],
     ),
     query(
-      `SELECT s.*, m.name AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
-         FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
+      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+         FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
         WHERE s.status <> 'CANCELLED' AND s.end_date BETWEEN $1 AND $2
           AND NOT EXISTS (SELECT 1 FROM subscriptions n WHERE n.user_id = s.user_id AND n.id <> s.id AND n.end_date > s.end_date AND n.status <> 'CANCELLED')
         ORDER BY s.end_date DESC`,
@@ -352,7 +413,7 @@ adminOpsRouter.get('/users/:id', async (req, res) => {
     query('SELECT * FROM addresses WHERE user_id = $1 ORDER BY updated_at DESC', [u.id]),
     orders('WHERE o.user_id = $1', [u.id], 'LIMIT 100'),
     query(
-      `SELECT s.*, m.name AS meal_plan_name FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id
+      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id
         WHERE s.user_id = $1 ORDER BY s.created_at DESC`,
       [u.id],
     ),
@@ -547,7 +608,7 @@ adminOpsRouter.get('/export/payments.csv', async (req, res) => {
   const to = dateOr(req.query.to, todayIST())
   const from = dateOr(req.query.from, addDays(to, -30))
   const rows = await query(
-    `SELECT pay.*, u.name AS customer, u.phone, r.name AS recorded_by_name, o.delivery_date, m.name AS plan_name
+    `SELECT pay.*, u.name AS customer, u.phone, r.name AS recorded_by_name, o.delivery_date, COALESCE(s.plan_name, m.name) AS plan_name
        FROM payments pay
        LEFT JOIN orders o ON o.id = pay.order_id
        LEFT JOIN subscriptions s ON s.id = pay.subscription_id

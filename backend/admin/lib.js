@@ -33,7 +33,7 @@ export const fmtDate = (d) => (d ? asDate(d).toLocaleDateString('en-IN', { day: 
 export const fmtDay = (d) => (d ? asDate(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
 export const fmtTime = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '')
 export const pill = (on, yes = 'Live', no = 'Hidden') => `<span class="pill ${on ? 'on' : 'off'}">${on ? yes : no}</span>`
-export const dayName = (d) => (d ? d.charAt(0) + d.slice(1).toLowerCase() + 's' : '')
+export const dayName = (d) => (d === 'DAILY' ? 'Every day' : d ? d.charAt(0) + d.slice(1).toLowerCase() + 's' : '')
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 /** Today in India as YYYY-MM-DD, and date arithmetic on such strings. */

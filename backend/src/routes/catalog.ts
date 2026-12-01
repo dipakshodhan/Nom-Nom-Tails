@@ -8,7 +8,7 @@ export const catalogRouter = Router()
 
 catalogRouter.get('/products', async (_req, res) => {
   const rows = await query('SELECT * FROM products WHERE is_active ORDER BY sort_order, created_at')
-  ok(res, rows.map(product))
+  ok(res, rows.map((r) => product(r)))
 })
 
 catalogRouter.get('/products/:id', async (req, res) => {

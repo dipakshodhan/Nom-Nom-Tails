@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CartApi } from '../lib/api'
-import type { CartItem, Dish, Product } from '../types'
+import type { CartItem, Dish, Portion, Product } from '../types'
 import { useAuth } from './AuthContext'
 
 const CART_KEY = 'nom_nom_cart'
@@ -9,8 +9,9 @@ const cartApi = new CartApi()
 function itemId(item: CartItem) {
   return item.dish?.id ?? item.product!.id
 }
-function itemPrice(item: CartItem) {
-  return item.dish?.price ?? item.product!.price
+/** A sized dish's trial line costs its day of food; everything else its menu price. */
+export function itemPrice(item: CartItem) {
+  return item.portion?.dayPrice ?? item.dish?.price ?? item.product!.price
 }
 function loadLocalCart(): CartItem[] {
   try {
@@ -31,6 +32,8 @@ interface CartContextValue {
   items: CartItem[]
   addItem: (dish: Dish) => void
   addProductItem: (product: Product) => void
+  /** Puts a sized dish's one trial day in the cart (replacing any other size of it). */
+  addTrial: (product: Product, portion: Portion) => void
   removeItem: (id: string) => void
   updateQuantity: (id: string, quantity: number) => void
   clearCart: () => void
@@ -38,6 +41,8 @@ interface CartContextValue {
   addLines: (lines: CartItem[]) => void
   totalItems: number
   totalPrice: number
+  /** Delivery charge per delivery day (paise): the highest of the sized dishes in the cart. */
+  deliveryFee: number
 }
 
 const CartContext = createContext<CartContextValue | null>(null)
@@ -68,7 +73,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cartApi
           .syncCart(
             token,
-            local.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity })),
+            local.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity, portion: i.portion })),
           )
           .then((server) => {
             setItems(CartApi.toCartItems(server))
@@ -125,6 +130,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [token],
   )
 
+  const addTrial = useCallback(
+    (product: Product, portion: Portion) => {
+      setItems((prev) => {
+        if (token) cartApi.upsertItem(token, product.id, 1, 'product', portion).catch(() => {})
+        return [...prev.filter((i) => i.product?.id !== product.id && i.dish?.id !== product.id), { product, quantity: 1, portion }]
+      })
+    },
+    [token],
+  )
+
   const removeItem = useCallback(
     (id: string) => {
       setItems((prev) => {
@@ -143,6 +158,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       setItems((prev) => {
         const existing = prev.find((i) => itemId(i) === id)
+        if (existing?.portion) return prev // a trial day is always one
         if (token && existing) {
           cartApi.upsertItem(token, id, quantity, existing.dish ? 'dish' : 'product').catch(() => {})
         }
@@ -158,6 +174,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         let next = [...prev]
         for (const line of lines) {
           const id = itemId(line)
+          if (line.portion) continue // trial days can't be reordered
           const existing = next.find((i) => itemId(i) === id)
           const quantity = Math.min(99, (existing?.quantity ?? 0) + line.quantity)
           next = existing ? next.map((i) => (itemId(i) === id ? { ...i, quantity } : i)) : [...next, { ...line, quantity }]
@@ -177,10 +194,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const totalItems = items.reduce((sum, i) => sum + i.quantity, 0)
   const totalPrice = items.reduce((sum, i) => sum + itemPrice(i) * i.quantity, 0)
+  const deliveryFee = Math.max(0, ...items.map((i) => i.portion?.deliveryFeePerDay ?? 0))
 
   const value = useMemo(
-    () => ({ items, addItem, addProductItem, removeItem, updateQuantity, clearCart, addLines, totalItems, totalPrice }),
-    [items, addItem, addProductItem, removeItem, updateQuantity, clearCart, addLines, totalItems, totalPrice],
+    () => ({ items, addItem, addProductItem, addTrial, removeItem, updateQuantity, clearCart, addLines, totalItems, totalPrice, deliveryFee }),
+    [items, addItem, addProductItem, addTrial, removeItem, updateQuantity, clearCart, addLines, totalItems, totalPrice, deliveryFee],
   )
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

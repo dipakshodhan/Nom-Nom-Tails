@@ -22,6 +22,7 @@ import Premium from './pages/Premium'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Signup from './pages/Signup'
+import SubscribeDish from './pages/SubscribeDish'
 import SubscriptionCheckout from './pages/SubscriptionCheckout'
 import Subscriptions from './pages/Subscriptions'
 
@@ -48,6 +49,7 @@ export default function App() {
               <Route path="/profile/notifications" element={<Animated><NotificationSettings /></Animated>} />
               <Route path="/profile/settings" element={<Animated><Settings /></Animated>} />
               <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
+              <Route path="/subscribe-dish" element={<Animated><SubscribeDish /></Animated>} />
               <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
               <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
               <Route path="/pets" element={<Animated><Pets /></Animated>} />

@@ -1,0 +1,256 @@
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { FiArrowLeft, FiCheck, FiMapPin, FiRefreshCw } from 'react-icons/fi'
+import Toggle from '../components/Toggle'
+import { useAuth } from '../context/AuthContext'
+import { useAddresses } from '../hooks/useAddresses'
+import { ApiError, SubscriptionsApi } from '../lib/api'
+import { grams, rupees, termPrice } from '../lib/sizing'
+import type { PlanTerm, PortionStyle, Product } from '../types'
+
+const subscriptionsApi = new SubscriptionsApi()
+
+function todayIST() {
+  return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
+}
+function addDays(date: string, n: number) {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+const fmt = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+interface State {
+  product: Product
+  sizeId: string
+  style: PortionStyle
+  term: PlanTerm
+}
+
+/** Confirm a weekly or monthly plan of a dish priced by the dog's weight: start day, price, auto-renew. */
+export default function SubscribeDish() {
+  const navigate = useNavigate()
+  const state = useLocation().state as State | null
+  const { token } = useAuth()
+  const { addresses } = useAddresses()
+  const tomorrow = addDays(todayIST(), 1)
+  const [term, setTerm] = useState<PlanTerm>(state?.term ?? 'MONTH')
+  const [startDate, setStartDate] = useState(tomorrow)
+  const [autoRenew, setAutoRenew] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<{ text: string; code?: string } | null>(null)
+  const [done, setDone] = useState<{ endDate: string; price: number } | null>(null)
+
+  useEffect(() => {
+    if (!state?.product?.sizing) navigate('/', { replace: true })
+    else if (!token) navigate('/login', { replace: true, state: { from: `/dish/${state.product.id}` } })
+  }, [state, token, navigate])
+  if (!state?.product?.sizing) return null
+
+  const { product, style } = state
+  const sizing = product.sizing!
+  const size = sizing.sizes.find((s) => s.id === state.sizeId)
+  const option = size?.options[style]
+  const price = size ? termPrice(sizing, size, style, term) : null
+  const styleLabel = sizing.styles.find((s) => s.id === style)?.label ?? ''
+  // Daily deliveries go to the most recently updated address.
+  const address = [...addresses].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0]
+  const starts = Array.from({ length: 7 }, (_, i) => addDays(tomorrow, i))
+
+  const subscribe = async () => {
+    if (!token || !size) return
+    setBusy(true)
+    setError(null)
+    try {
+      const s = await subscriptionsApi.createForDish(token, {
+        dishId: product.id,
+        portion: { sizeId: size.id, style },
+        term,
+        startDate,
+        isAutoRenew: autoRenew,
+      })
+      setDone({ endDate: s.endDate ?? '', price: s.price ?? 0 })
+    } catch (e) {
+      setError(e instanceof ApiError ? { text: e.message, code: e.code } : { text: 'Something went wrong. Please try again.' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done) {
+    return (
+      <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[80vh] text-center">
+        <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-4">
+          <FiCheck size={36} className="text-green-500" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 mb-1">You're subscribed! 🎉</h2>
+        <p className="text-gray-600 text-sm">
+          {product.name}, {size?.name}, {styleLabel.toLowerCase()}
+        </p>
+        <p className="text-xs text-gray-400 mt-1 mb-8">
+          Every day from {fmt(startDate)} to {fmt(done.endDate)} · ₹{rupees(done.price)}, paid on delivery
+        </p>
+        <button onClick={() => navigate('/subscriptions')} className="w-full max-w-xs bg-cocoa text-white font-bold py-3.5 rounded-2xl">
+          See my meal plans
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-lg mx-auto px-4 pb-10">
+        <div className="pt-6 pb-4 flex items-center gap-3">
+          <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-gray-100" aria-label="Back">
+            <FiArrowLeft size={20} className="text-gray-700" />
+          </button>
+          <h1 className="text-xl font-bold text-gray-900">Subscribe</h1>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex gap-3">
+          {product.imageUrl ? (
+            <img src={product.imageUrl} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
+          ) : (
+            <div className="w-16 h-16 rounded-xl bg-orange-100 flex items-center justify-center text-2xl shrink-0">🥣</div>
+          )}
+          <div className="min-w-0">
+            <p className="font-bold text-gray-900 leading-tight">{product.name}</p>
+            <p className="text-sm text-gray-600 mt-0.5">
+              {size?.name} (up to {size?.maxWeightKg} kg) · {styleLabel}
+            </p>
+            {option && (
+              <p className="text-xs text-gray-500 mt-0.5">
+                {sizing.mealsPerDay} meals of {grams(option.grams)} every day
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+          <p className="text-sm font-semibold text-gray-800 mb-3">Plan</p>
+          <div className="grid grid-cols-2 gap-2">
+            {sizing.terms.map((t) => {
+              const p = size ? termPrice(sizing, size, style, t.id) : null
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setTerm(t.id)}
+                  aria-pressed={term === t.id}
+                  className={`rounded-xl border-2 py-2.5 px-3 text-left ${term === t.id ? 'border-orange-400 bg-orange-50' : 'border-gray-100'}`}
+                >
+                  <span className="block text-sm font-bold text-gray-900">
+                    {t.label} {t.discountPct ? <span className="text-[10px] text-green-700">−{t.discountPct}%</span> : null}
+                  </span>
+                  <span className="block text-xs text-gray-500">
+                    {t.days} days{p ? ` · ₹${rupees(p.total)}` : ''}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+          <p className="text-sm font-semibold text-gray-800 mb-3">First delivery</p>
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+            {starts.map((d) => (
+              <button
+                key={d}
+                onClick={() => setStartDate(d)}
+                aria-pressed={startDate === d}
+                className={`shrink-0 rounded-xl border-2 px-3 py-2 text-sm font-semibold ${
+                  startDate === d ? 'border-orange-400 bg-orange-50 text-orange-700' : 'border-gray-100 text-gray-600'
+                }`}
+              >
+                {fmt(d)}
+              </button>
+            ))}
+          </div>
+          {price && (
+            <p className="text-xs text-gray-500 mt-2">
+              Every day until {fmt(addDays(startDate, price.days - 1))}. Skipped or paused days are added at the end.
+            </p>
+          )}
+        </div>
+
+        {price && (
+          <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 text-sm">
+            <p className="font-semibold text-gray-800 mb-3">Price</p>
+            <div className="flex justify-between text-gray-600 mb-1.5">
+              <span>Food · {price.days} days</span>
+              <span>₹{rupees(price.food)}</span>
+            </div>
+            {price.discount > 0 && (
+              <div className="flex justify-between text-green-700 mb-1.5">
+                <span>{price.discountPct}% off food</span>
+                <span>−₹{rupees(price.discount)}</span>
+              </div>
+            )}
+            {price.delivery > 0 && (
+              <div className="flex justify-between text-gray-600 mb-1.5">
+                <span>Delivery · ₹{rupees(sizing.deliveryFeePerDay)} a day</span>
+                <span>₹{rupees(price.delivery)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-bold text-gray-900 border-t border-gray-100 pt-2 mt-2">
+              <span>Total (rounded)</span>
+              <span>₹{rupees(price.total)}</span>
+            </div>
+          </div>
+        )}
+
+        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex items-start gap-3">
+          <FiMapPin className="text-orange-700 mt-0.5 shrink-0" />
+          <div className="text-sm flex-1 min-w-0">
+            {address ? (
+              <>
+                <p className="font-semibold text-gray-800">Delivering to</p>
+                <p className="text-gray-500 truncate">{[address.line1, address.line2, address.city, address.pin].filter(Boolean).join(', ')}</p>
+              </>
+            ) : (
+              <p className="text-gray-600">Add your delivery address so we know where to bring the meals.</p>
+            )}
+            <Link to="/profile/address" className="text-xs font-semibold text-orange-700">
+              {address ? 'Change address' : 'Add address'}
+            </Link>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <FiRefreshCw className="text-orange-700" />
+            <div>
+              <p className="text-sm font-semibold text-gray-800">Auto-renew</p>
+              <p className="text-xs text-gray-400">Keep it coming when the plan ends</p>
+            </div>
+          </div>
+          <Toggle label="Auto-renew" enabled={autoRenew} onChange={() => setAutoRenew((v) => !v)} />
+        </div>
+
+        <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
+          💳 Pay on delivery by cash or UPI.
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4 text-sm text-red-600">
+            {error.text}{' '}
+            {(error.code === 'NO_ADDRESS' || error.code === 'OUT_OF_DELIVERY_ZONE') && (
+              <Link to="/profile/address" className="font-semibold underline">
+                Manage addresses
+              </Link>
+            )}
+          </div>
+        )}
+
+        <button
+          onClick={subscribe}
+          disabled={busy || !price}
+          className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl text-base shadow-lg shadow-cocoa/15"
+        >
+          {busy ? 'Subscribing…' : `Subscribe · ₹${price ? rupees(price.total) : ''}`}
+        </button>
+      </div>
+    </div>
+  )
+}

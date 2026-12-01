@@ -2,12 +2,13 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
-import { addDays, isValidDate, monthsBetween, todayIST, weekdayDates, weekdayOf } from '../dates.js'
+import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, todayIST, weekdayDates } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
+import { portionChoice, readSizing, resolvePortion, termPrice, TERMS, type Portion } from '../sizing.js'
 import { resumeDuePauses } from '../subscriptions.js'
 
 export const customerRouter = Router()
@@ -42,6 +43,8 @@ customerRouter.post('/orders', async (req, res) => {
             dishId: z.string().min(1).optional(),
             productId: z.string().min(1).optional(),
             quantity: z.number().int().min(1).max(99),
+            /** Size and style, for dishes priced by the dog's weight (ordered as a one-off trial day). */
+            portion: portionChoice.optional(),
           }),
         )
         .min(1, 'Your cart is empty')
@@ -71,21 +74,34 @@ customerRouter.post('/orders', async (req, res) => {
     const lines = body.items.map((i) => {
       const p = byId.get((i.dishId ?? i.productId)!)
       if (!p) throw badRequest('An item in your cart is no longer available. Please review your cart.')
-      return { p, kind: i.dishId ? 'dish' : 'product', quantity: i.quantity }
+      // Dishes priced by the dog's weight are sold one-off only as a single trial day; after that, by subscription.
+      const sizing = readSizing(p.sizing)
+      let portion: Portion | null = null
+      if (sizing) {
+        if (!sizing.trial) throw badRequest(`${p.name} is available by weekly or monthly subscription.`)
+        if (i.quantity !== 1) throw badRequest(`The ${p.name} trial is one day of meals.`)
+        portion = { ...resolvePortion(sizing, i.portion, p.name), trial: true }
+      }
+      return { p, kind: i.dishId ? 'dish' : 'product', quantity: i.quantity, portion, price: portion ? portion.dayPrice : p.price }
     })
+    const trials = lines.filter((l) => l.portion)
+    if (new Set(trials.map((l) => l.p.id)).size !== trials.length) throw badRequest('Each trial can be ordered once.')
     await checkCapacity(lines, body.deliveryDate, db)
-    const subtotal = lines.reduce((sum, l) => sum + l.p.price * l.quantity, 0)
+    const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0)
+    // One delivery charge per order, the highest of its sized dishes' daily fees.
+    const deliveryFee = Math.max(0, ...trials.map((l) => l.portion!.deliveryFeePerDay))
 
     // Lock the customer first, so two orders placed at once can't both get first-order discounts or spend the same credit.
     const me = await one('SELECT credit_balance FROM users WHERE id = $1 FOR UPDATE', [userId], db)
+    for (const l of trials) await assertTrialAvailable(userId, l.p, db)
     // One discount per order: a coupon if one was entered, otherwise a referred friend's first-order gift.
     let discount: Discount | null = body.couponCode
       ? await couponDiscount(body.couponCode, userId, subtotal, db, true)
       : await welcomeDiscount(userId, subtotal, db)
     if (discount && discount.amount <= 0) discount = null
     const afterDiscount = subtotal - (discount?.amount ?? 0)
-    const credit = body.useCredit ? Math.min(me!.credit_balance, afterDiscount) : 0
-    const total = afterDiscount - credit
+    const credit = body.useCredit ? Math.min(me!.credit_balance, afterDiscount + deliveryFee) : 0
+    const total = afterDiscount + deliveryFee - credit
 
     const addressCopy = {
       type: addr.type,
@@ -101,8 +117,8 @@ customerRouter.post('/orders', async (req, res) => {
     }
     const order = await one(
       `INSERT INTO orders (user_id, delivery_date, address_id, address, total_amount, coupon_code, discount_amount, discount_label,
-                           credit_used, payment_status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+                           credit_used, payment_status, delivery_fee)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
       [
         userId,
         body.deliveryDate,
@@ -114,6 +130,7 @@ customerRouter.post('/orders', async (req, res) => {
         discount?.label ?? null,
         credit,
         total === 0 ? 'SETTLED' : 'UNSETTLED',
+        deliveryFee,
       ],
       db,
     )
@@ -121,10 +138,12 @@ customerRouter.post('/orders', async (req, res) => {
     // Fully covered by discount and credit, so it's paid already: the friend who invited them earns their credit now.
     if (total === 0) await rewardReferrer(userId, order!.id, db)
     for (const l of lines) {
+      // A trial line is named with its size, so order history, packing and delivery lists show it.
+      const name = l.portion ? `${l.p.name} · Trial day · ${l.portion.label}` : l.p.name
       await query(
-        `INSERT INTO order_items (order_id, product_id, kind, name, description, price, image_url, quantity)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [order!.id, l.p.id, l.kind, l.p.name, l.p.description, l.p.price, l.p.image_url, l.quantity],
+        `INSERT INTO order_items (order_id, product_id, kind, name, description, price, image_url, quantity, portion)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [order!.id, l.p.id, l.kind, name, l.p.description, l.price, l.p.image_url, l.quantity, l.portion],
         db,
       )
     }
@@ -133,6 +152,37 @@ customerRouter.post('/orders', async (req, res) => {
     return (await orders('WHERE o.id = $1', [order!.id], '', db))[0]
   })
   ok(res, created, 201)
+})
+
+/**
+ * One trial day per customer and dish: not if they've ordered it before (unless that order was
+ * cancelled) or already subscribed to it.
+ */
+async function assertTrialAvailable(userId: string, p: any, db?: Queryable) {
+  const used = await one(
+    `SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.user_id = $1 AND oi.product_id = $2 AND o.status <> 'CANCELLED' AND (oi.portion->>'trial')::boolean
+     UNION ALL
+     SELECT 1 FROM subscriptions WHERE user_id = $1 AND product_id = $2 AND status <> 'CANCELLED'
+     LIMIT 1`,
+    [userId, p.id],
+    db,
+  )
+  if (used) {
+    throw new HttpError(409, `You've already tried ${p.name}. Choose a weekly or monthly plan to keep it coming.`, [], 'TRIAL_USED')
+  }
+}
+
+/** Dishes the customer can no longer order as a trial (already tried or subscribed). */
+customerRouter.get('/trials', async (req, res) => {
+  const rows = await query(
+    `SELECT DISTINCT oi.product_id FROM order_items oi JOIN orders o ON o.id = oi.order_id
+      WHERE o.user_id = $1 AND o.status <> 'CANCELLED' AND (oi.portion->>'trial')::boolean AND oi.product_id IS NOT NULL
+     UNION
+     SELECT product_id FROM subscriptions WHERE user_id = $1 AND product_id IS NOT NULL AND status <> 'CANCELLED'`,
+    [req.user!.id],
+  )
+  ok(res, { usedProductIds: rows.map((r) => r.product_id) })
 })
 
 /**
@@ -180,11 +230,54 @@ customerRouter.post('/coupons/check', async (req, res) => {
 customerRouter.get('/subscriptions', async (req, res) => {
   await resumeDuePauses()
   const rows = await query(
-    `SELECT s.*, m.name AS meal_plan_name FROM subscriptions s JOIN meal_plans m ON m.id = s.meal_plan_id
+    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id
       WHERE s.user_id = $1 ORDER BY s.created_at DESC`,
     [req.user!.id],
   )
   ok(res, rows.map(subscription))
+})
+
+/**
+ * Weekly or monthly subscription to a dish priced by the dog's weight: delivered every day from the
+ * start date, priced from the dish's sizes (discount on the food only, delivery per day).
+ */
+customerRouter.post('/subscriptions/dish', async (req, res) => {
+  const body = parse(
+    z.object({
+      dishId: z.string().min(1),
+      portion: portionChoice,
+      term: z.enum(['WEEK', 'MONTH']),
+      startDate: date,
+      isAutoRenew: z.boolean().default(false),
+    }),
+    req.body,
+  )
+  const userId = req.user!.id
+  if (body.startDate < addDays(todayIST(), 1)) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
+  if (body.startDate > addDays(todayIST(), 60)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
+  const p = await one('SELECT * FROM products WHERE id = $1 AND is_active', [body.dishId])
+  const sizing = p && readSizing(p.sizing)
+  if (!p || !sizing) throw notFound('This dish is no longer available.')
+  const portion = resolvePortion(sizing, body.portion, p.name)
+  const price = termPrice(sizing, portion, body.term)
+  // Daily deliveries go to the customer's latest saved address, which has to be in our delivery area.
+  const addr = await one('SELECT pin FROM addresses WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1', [userId])
+  if (!addr) throw new HttpError(400, 'Add your delivery address first, so we know where to bring the meals.', [{ path: 'address', message: 'Add an address' }], 'NO_ADDRESS')
+  await assertDeliverable(addr.pin)
+  const planName = `${p.name} · ${portion.sizeName} · ${portion.styleLabel}`
+  const endDate = addDays(body.startDate, price.days - 1)
+  const row = await tx(async (db) => {
+    const s = await one(
+      `INSERT INTO subscriptions (user_id, product_id, plan_name, term, portion, delivery_day, start_date, end_date, is_auto_renew, price, status)
+       VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'ACTIVE') RETURNING *`,
+      [userId, p.id, planName, body.term, { ...portion, ...price }, body.startDate, endDate, body.isAutoRenew, price.total],
+      db,
+    )
+    const when = new Date(`${body.startDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    await notify(userId, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${TERMS[body.term].label.toLowerCase()} ${p.name} starts on ${when}.`, db)
+    return s
+  })
+  ok(res, subscription(row), 201)
 })
 
 customerRouter.post('/subscriptions', async (req, res) => {
@@ -252,6 +345,9 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
     // Deliveries in [from, to) that a pause misses, not counting ones already skipped.
     const missed = (from: string, to: string) =>
       weekdayDates(s.delivery_day, from, to).filter((d) => !skipped.includes(d)).length
+    // Each missed delivery adds one delivery at the end: a day for daily plans, a week for weekly ones.
+    const step = deliveryStep(s.delivery_day)
+    const daily = s.delivery_day === 'DAILY'
 
     const set: Record<string, unknown> = {}
     let note = ''
@@ -267,7 +363,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
         set.status = 'PAUSED'
         set.paused_from = tomorrow
         set.paused_until = until
-        if (until) set.end_date = addDays(s.end_date, 7 * missed(tomorrow, until))
+        if (until) set.end_date = addDays(s.end_date, step * missed(tomorrow, until))
         note = until
           ? `Paused until ${until}. Your end date moves later to make up for the missed deliveries.`
           : 'Paused until you resume it.'
@@ -281,33 +377,34 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
         set.status = 'ACTIVE'
         set.paused_from = null
         set.paused_until = null
-        set.end_date = addDays(s.end_date, 7 * (actual - planned))
+        set.end_date = addDays(s.end_date, step * (actual - planned))
         note = 'Resumed. Deliveries restart from tomorrow.'
         break
       }
       case 'skip': {
         if (s.status !== 'ACTIVE') throw badRequest('Resume this subscription before skipping a delivery.')
         if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery.")
-        if (weekdayOf(body.date) !== s.delivery_day) throw badRequest('That date is not one of your delivery days.')
+        if (!deliversOn(s.delivery_day, body.date)) throw badRequest('That date is not one of your delivery days.')
         if (body.date < s.start_date || body.date > s.end_date) throw badRequest('That date is outside your subscription.')
         if (skipped.includes(body.date)) throw badRequest('That delivery is already skipped.')
         if (skipped.filter((d) => d >= tomorrow).length >= 8) {
           throw badRequest('You can skip up to 8 upcoming deliveries. Try pausing instead.')
         }
         set.skipped_dates = [...skipped, body.date].sort()
-        set.end_date = addDays(s.end_date, 7)
-        note = `Skipped the delivery on ${body.date}. We've added a week at the end.`
+        set.end_date = addDays(s.end_date, step)
+        note = `Skipped the delivery on ${body.date}. We've added a ${daily ? 'day' : 'week'} at the end.`
         break
       }
       case 'unskip': {
         if (!skipped.includes(body.date)) throw badRequest('That delivery is not skipped.')
         if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery.")
         set.skipped_dates = skipped.filter((d) => d !== body.date)
-        set.end_date = addDays(s.end_date, -7)
+        set.end_date = addDays(s.end_date, -step)
         note = `The delivery on ${body.date} is back on.`
         break
       }
       case 'change': {
+        if (s.product_id) throw badRequest('To change the size or style of this plan, message us on WhatsApp and we will update it.')
         if (body.mealPlanId && body.mealPlanId !== s.meal_plan_id) {
           const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId], db)
           if (!plan) throw notFound('That meal plan is no longer available.')
@@ -345,9 +442,10 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       [s.id, ...keys.map((k) => set[k])],
       db,
     )
-    const plan = await one('SELECT name FROM meal_plans WHERE id = $1', [row!.meal_plan_id], db)
-    await notify(req.user!.id, 'SUBSCRIPTION_UPDATED', `${plan?.name ?? 'Subscription'} updated`, note, db)
-    return { ...row, meal_plan_name: plan?.name }
+    const plan = row!.meal_plan_id ? await one('SELECT name FROM meal_plans WHERE id = $1', [row!.meal_plan_id], db) : null
+    const name = row!.plan_name ?? plan?.name
+    await notify(req.user!.id, 'SUBSCRIPTION_UPDATED', `${name ?? 'Subscription'} updated`, note, db)
+    return { ...row, meal_plan_name: name }
   })
   ok(res, subscription(result))
 })

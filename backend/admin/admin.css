@@ -333,3 +333,24 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .dish-qty { border: 2px solid #000; background: none; color: #000; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* Sizes by dog weight editor */
+#dialog.wide { width: min(920px, calc(100vw - 24px)); }
+.size-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.size-fields { display: grid; grid-template-columns: 1.4fr repeat(6, 1fr); gap: 8px; align-items: end; }
+.size-fields label { font-size: 12px; }
+@media (max-width: 760px) { .size-fields { grid-template-columns: repeat(3, 1fr); } .size-fields label:first-child { grid-column: 1 / -1; } }
+.size-card { border: 1px solid var(--line, #eee); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fffaf5; }
+.size-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+.recipe-row { display: grid; grid-template-columns: 1fr 90px auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+.recipe-row .pct { display: flex; align-items: center; gap: 4px; }
+.recipe-row .check span { white-space: nowrap; font-size: 13px; }
+.danger-text { margin-right: auto; }
+.sized-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  #dialog.wide { width: 100%; }
+  .recipe-row { grid-template-columns: 1fr 80px auto; }
+  .recipe-row .check { grid-column: 1 / 3; }
+  .dialog-actions .danger-text { flex-basis: 100%; }
+  .dialog-actions { flex-wrap: wrap; }
+}

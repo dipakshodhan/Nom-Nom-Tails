@@ -1,0 +1,317 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FiCheck, FiInfo } from 'react-icons/fi'
+import { useAuth } from '../context/AuthContext'
+import { useCart } from '../context/CartContext'
+import { useToast } from '../context/ToastContext'
+import { SubscriptionsApi } from '../lib/api'
+import { WHATSAPP_NUMBER } from '../lib/serviceability'
+import { dayPrice, grams, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
+import type { DishSize, Pet, PlanTerm, Portion, PortionStyle, Product, Sizing } from '../types'
+
+const subscriptionsApi = new SubscriptionsApi()
+
+type Choice = 'TRIAL' | PlanTerm
+
+/** The portion the server will work out for this size and style, so the cart can show it straight away. */
+export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle): Portion | null {
+  const o = size.options[style]
+  if (!o) return null
+  const styleLabel = sizing.styles.find((s) => s.id === style)?.label ?? style
+  return {
+    sizeId: size.id,
+    style,
+    sizeName: size.name,
+    maxWeightKg: size.maxWeightKg,
+    styleLabel,
+    mealGrams: o.grams,
+    mealsPerDay: sizing.mealsPerDay,
+    mealPrice: o.mealPrice,
+    dayPrice: o.mealPrice * sizing.mealsPerDay,
+    deliveryFeePerDay: sizing.deliveryFeePerDay,
+    label: `${size.name} (up to ${size.maxWeightKg} kg) · ${styleLabel} · ${sizing.mealsPerDay} × ${Math.round(o.grams)} g a day`,
+    trial: true,
+  }
+}
+
+/**
+ * Size, style and plan picker for a dish priced by the dog's weight. The size starts on the one
+ * that fits the customer's dog; one trial day goes in the cart, weekly and monthly go to subscribe.
+ */
+export default function SizedDishPicker({ product, pets }: { product: Product; pets: Pet[] }) {
+  const sizing = product.sizing!
+  const navigate = useNavigate()
+  const { token } = useAuth()
+  const { addTrial } = useCart()
+  const { showToast } = useToast()
+  const sizes = useMemo(() => [...sizing.sizes].sort((a, b) => a.maxWeightKg - b.maxWeightKg), [sizing])
+  const [petId, setPetId] = useState<string | null>(null)
+  const [sizeId, setSizeId] = useState<string | null>(null)
+  const [style, setStyle] = useState<PortionStyle>(sizing.styles[0]?.id ?? 'GRAVY_RICE')
+  const [trialUsed, setTrialUsed] = useState(false)
+  const canTrial = sizing.trial && !trialUsed
+  const [choice, setChoice] = useState<Choice>(sizing.trial ? 'TRIAL' : 'MONTH')
+
+  // Start on the first pet's size.
+  useEffect(() => {
+    if (petId || pets.length === 0) return
+    setPetId(pets[0].id)
+    const fit = sizeForWeight(sizing, pets[0].weightKg)
+    if (fit) setSizeId(fit.id)
+  }, [pets, petId, sizing])
+
+  useEffect(() => {
+    if (!token) return
+    subscriptionsApi
+      .usedTrials(token)
+      .then((r) => {
+        if (r.usedProductIds.includes(product.id)) {
+          setTrialUsed(true)
+          setChoice((c) => (c === 'TRIAL' ? 'MONTH' : c))
+        }
+      })
+      .catch(() => {})
+  }, [token, product.id])
+
+  const pet = pets.find((p) => p.id === petId) ?? null
+  const tooBig = pet ? !sizeForWeight(sizing, pet.weightKg) : false
+  const size = sizes.find((s) => s.id === sizeId) ?? null
+  // Not every size has to come in both styles.
+  const styleOk = (st: PortionStyle) => !size || !!size.options[st]
+  const activeStyle = styleOk(style) ? style : (sizing.styles.find((s) => styleOk(s.id))?.id ?? style)
+  const day = size ? dayPrice(sizing, size, activeStyle) : null
+  const week = size ? termPrice(sizing, size, activeStyle, 'WEEK') : null
+  const month = size ? termPrice(sizing, size, activeStyle, 'MONTH') : null
+  const total = !size || day == null ? null : choice === 'TRIAL' ? day + sizing.deliveryFeePerDay : choice === 'WEEK' ? week?.total : month?.total
+
+  const pickPet = (p: Pet) => {
+    setPetId(p.id)
+    const fit = sizeForWeight(sizing, p.weightKg)
+    if (fit) setSizeId(fit.id)
+  }
+
+  const go = () => {
+    if (!size) return
+    if (choice === 'TRIAL') {
+      const portion = buildPortion(sizing, size, activeStyle)
+      if (!portion) return
+      addTrial(product, portion)
+      showToast(`${product.name} trial`, 'Added to your cart')
+      navigate('/cart')
+      return
+    }
+    const next = { product, sizeId: size.id, style: activeStyle, term: choice }
+    if (!token) {
+      navigate('/login', { state: { from: `/dish/${product.id}` } })
+      return
+    }
+    navigate('/subscribe-dish', { state: next })
+  }
+
+  const monthTerm = sizing.terms.find((t) => t.id === 'MONTH')
+  const weekTerm = sizing.terms.find((t) => t.id === 'WEEK')
+
+  return (
+    <>
+      <section className="mb-5">
+        <h2 className="brand-label text-[11px] text-gray-500 mb-2">Your dog's size</h2>
+        {pets.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-3">
+            {pets.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => pickPet(p)}
+                className={`text-sm px-3 py-1.5 rounded-full border font-semibold ${
+                  p.id === petId ? 'bg-cocoa text-white border-cocoa' : 'bg-white text-gray-700 border-gray-200'
+                }`}
+              >
+                🐶 {p.name} · {p.weightKg} kg
+              </button>
+            ))}
+          </div>
+        )}
+        {pet && !tooBig && size && (
+          <p className="text-xs text-gray-500 mb-2">
+            {pet.name} is {pet.weightKg} kg, so we've picked {size.name}.
+          </p>
+        )}
+        {tooBig && (
+          <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 text-amber-800 rounded-2xl px-3 py-2.5 mb-3 text-sm">
+            <FiInfo className="mt-0.5 shrink-0" />
+            <span>
+              {pet!.name} is bigger than our largest size ({sizes[sizes.length - 1].maxWeightKg} kg).{' '}
+              <a
+                className="font-semibold underline"
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi! My dog ${pet!.name} is ${pet!.weightKg} kg. Can you make ${product.name} for them?`)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Message us on WhatsApp
+              </a>{' '}
+              and we'll portion it for them.
+            </span>
+          </div>
+        )}
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Dog size">
+          {sizes.map((s) => {
+            const selected = s.id === sizeId
+            const o = s.options[activeStyle] ?? Object.values(s.options)[0]
+            const from = minWeight(sizing, s)
+            return (
+              <button
+                key={s.id}
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setSizeId(s.id)}
+                className={`flex items-center gap-3 text-left rounded-2xl border-2 px-3 py-2.5 transition-colors ${
+                  selected ? 'border-orange-400 bg-orange-50' : 'border-gray-100 bg-white hover:border-orange-200'
+                }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    selected ? 'border-orange-500 bg-orange-500' : 'border-gray-300'
+                  }`}
+                >
+                  {selected && <FiCheck size={12} className="text-cocoa" />}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-bold text-gray-900 text-sm">{s.name}</span>
+                  <span className="block text-xs text-gray-500">{from ? `${from}–${s.maxWeightKg} kg` : `Up to ${s.maxWeightKg} kg`}</span>
+                </span>
+                {o && (
+                  <span className="text-right shrink-0">
+                    <span className="block text-sm font-bold text-gray-900">₹{rupees(o.mealPrice * sizing.mealsPerDay)}/day</span>
+                    <span className="block text-[11px] text-gray-500">
+                      {sizing.mealsPerDay} × {grams(o.grams)}
+                    </span>
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {sizing.styles.length > 1 && (
+        <section className="mb-5">
+          <h2 className="brand-label text-[11px] text-gray-500 mb-2">Meal</h2>
+          <div className="grid grid-cols-2 gap-1 bg-gray-100 rounded-2xl p-1">
+            {sizing.styles.map((st) => (
+              <button
+                key={st.id}
+                disabled={!styleOk(st.id)}
+                onClick={() => setStyle(st.id)}
+                aria-pressed={activeStyle === st.id}
+                className={`py-2.5 rounded-xl text-sm font-bold transition-colors disabled:opacity-40 ${
+                  activeStyle === st.id ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="mb-5">
+        <h2 className="brand-label text-[11px] text-gray-500 mb-2">How often</h2>
+        {!size ? (
+          <p className="text-sm text-gray-500 bg-orange-50 rounded-2xl px-3 py-3">Pick your dog's size to see prices.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {sizing.trial && (
+              <PlanOption
+                selected={choice === 'TRIAL'}
+                disabled={!canTrial}
+                onClick={() => setChoice('TRIAL')}
+                title="Trial day"
+                note={canTrial ? `${sizing.mealsPerDay} meals, one time only` : "You've had your trial"}
+                price={day != null ? `₹${rupees(day + sizing.deliveryFeePerDay)}` : ''}
+                sub={sizing.deliveryFeePerDay ? `incl. ₹${rupees(sizing.deliveryFeePerDay)} delivery` : ''}
+              />
+            )}
+            {week && weekTerm && (
+              <PlanOption
+                selected={choice === 'WEEK'}
+                onClick={() => setChoice('WEEK')}
+                title="Weekly"
+                note={`Every day for ${weekTerm.days} days${weekTerm.discountPct ? ` · ${weekTerm.discountPct}% off food` : ''}`}
+                price={`₹${rupees(week.total)}`}
+                sub={`about ₹${rupees(Math.round(week.total / week.days / 100) * 100)}/day incl. delivery`}
+              />
+            )}
+            {month && monthTerm && (
+              <PlanOption
+                selected={choice === 'MONTH'}
+                onClick={() => setChoice('MONTH')}
+                title="Monthly"
+                badge={monthTerm.discountPct ? `Save ${monthTerm.discountPct}%` : undefined}
+                note={`Every day for ${monthTerm.days} days`}
+                price={`₹${rupees(month.total)}`}
+                sub={`about ₹${rupees(Math.round(month.total / month.days / 100) * 100)}/day incl. delivery`}
+              />
+            )}
+            <p className="text-[11px] text-gray-400">
+              Delivered fresh every morning. Pay on delivery by cash or UPI. Pause or skip days any time.
+            </p>
+          </div>
+        )}
+      </section>
+
+      <div
+        className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 px-5 py-4 z-20"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+      >
+        <div className="max-w-sm md:max-w-lg mx-auto flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs text-gray-400 truncate">
+              {size ? `${size.name} · ${sizing.styles.find((s) => s.id === activeStyle)?.label ?? ''}` : 'Choose a size'}
+            </p>
+            <p className="text-lg font-black text-gray-900">{total != null ? `₹${rupees(total)}` : '—'}</p>
+          </div>
+          <button
+            disabled={!size || total == null || !product.isActive || (choice === 'TRIAL' && !canTrial)}
+            onClick={go}
+            className="flex-1 max-w-[210px] bg-cocoa hover:bg-cocoa-soft disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors"
+          >
+            {choice === 'TRIAL' ? 'Add trial to cart' : choice === 'WEEK' ? 'Subscribe weekly' : 'Subscribe monthly'}
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function PlanOption(props: {
+  selected: boolean
+  disabled?: boolean
+  onClick: () => void
+  title: string
+  note: string
+  price: string
+  sub?: string
+  badge?: string
+}) {
+  return (
+    <button
+      disabled={props.disabled}
+      onClick={props.onClick}
+      aria-pressed={props.selected}
+      className={`flex items-center gap-3 text-left rounded-2xl border-2 px-3 py-3 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+        props.selected ? 'border-orange-400 bg-orange-50' : 'border-gray-100 bg-white hover:border-orange-200'
+      }`}
+    >
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2">
+          <span className="font-bold text-gray-900 text-sm">{props.title}</span>
+          {props.badge && <span className="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">{props.badge}</span>}
+        </span>
+        <span className="block text-xs text-gray-500">{props.note}</span>
+      </span>
+      <span className="text-right shrink-0">
+        <span className="block text-sm font-black text-gray-900">{props.price}</span>
+        {props.sub && <span className="block text-[11px] text-gray-500">{props.sub}</span>}
+      </span>
+    </button>
+  )
+}

@@ -1,0 +1,175 @@
+import { z } from 'zod'
+import { badRequest } from './http.js'
+
+/**
+ * Dishes portioned and priced by the dog's weight. A sized dish has weight bands ("The Minis, up to
+ * 10 kg"), each with grams and a price per meal for every style (gravy only, gravy + rice). The
+ * recipe is stored once as percentages of the band's base grams, so the kitchen sheet can work out
+ * raw quantities for any mix of sizes. Prices are in paise.
+ */
+
+export const STYLES = ['GRAVY_RICE', 'GRAVY'] as const
+export type Style = (typeof STYLES)[number]
+export const STYLE_LABELS: Record<Style, string> = { GRAVY_RICE: 'Gravy + rice', GRAVY: 'Gravy only' }
+
+export const TERMS = { WEEK: { days: 7, label: 'Weekly' }, MONTH: { days: 30, label: 'Monthly' } } as const
+export type Term = keyof typeof TERMS
+
+const grams = z.number().positive().max(10000)
+const paise = z.number().int('Prices are whole paise').min(0).max(10_000_000)
+const pct = z.number().min(0).max(90)
+
+const option = z.object({ grams, mealPrice: paise }).strict()
+
+export const sizingSchema = z
+  .object({
+    mealsPerDay: z.number().int().min(1).max(4).default(2),
+    deliveryFeePerDay: paise.default(0),
+    /** Customers may order one trial day before they subscribe. */
+    trial: z.boolean().default(true),
+    weeklyDiscountPct: pct.default(0),
+    monthlyDiscountPct: pct.default(0),
+    sizes: z
+      .array(
+        z
+          .object({
+            id: z.string().trim().max(60).regex(/^[a-z0-9-]*$/, 'Use lowercase letters, numbers and dashes').optional(),
+            name: z.string().trim().min(1, 'Give each size a name').max(60),
+            maxWeightKg: z.number().positive().max(150),
+            baseGrams: grams,
+            options: z
+              .object({ GRAVY: option.optional(), GRAVY_RICE: option.optional() })
+              .strict()
+              .refine((o) => !!(o.GRAVY || o.GRAVY_RICE), 'Each size needs a price for at least one style'),
+          })
+          .strict(),
+      )
+      .min(1, 'Add at least one size')
+      .max(20),
+    recipe: z
+      .array(
+        z
+          .object({
+            ingredient: z.string().trim().min(1).max(80),
+            percent: z.number().min(0).max(200),
+            onlyStyle: z.enum(STYLES).optional(),
+          })
+          .strict(),
+      )
+      .max(40)
+      .default([]),
+  })
+  .strict()
+  .transform((s, ctx) => {
+    const sizes = [...s.sizes].sort((a, b) => a.maxWeightKg - b.maxWeightKg)
+    const ids = new Set<string>()
+    for (const size of sizes) {
+      size.id ||= `up-to-${String(size.maxWeightKg).replace('.', '-')}kg`
+      if (ids.has(size.id)) {
+        ctx.addIssue({ code: 'custom', path: ['sizes'], message: `Two sizes are both up to ${size.maxWeightKg} kg. Give each size a different maximum weight.` })
+        return z.NEVER
+      }
+      ids.add(size.id)
+    }
+    return { ...s, sizes: sizes as (typeof sizes[number] & { id: string })[] }
+  })
+
+export type Sizing = z.output<typeof sizingSchema>
+
+/** What a customer picked: a size and a style. */
+export const portionChoice = z.object({ sizeId: z.string().min(1).max(60), style: z.enum(STYLES) })
+export type PortionChoice = z.infer<typeof portionChoice>
+
+export interface Portion {
+  sizeId: string
+  sizeName: string
+  maxWeightKg: number
+  style: Style
+  styleLabel: string
+  baseGrams: number
+  mealGrams: number
+  mealsPerDay: number
+  mealPrice: number
+  /** One day's food (all meals), without delivery. */
+  dayPrice: number
+  deliveryFeePerDay: number
+  label: string
+  trial?: boolean
+}
+
+export function portionLabel(p: Pick<Portion, 'sizeName' | 'maxWeightKg' | 'styleLabel' | 'mealsPerDay' | 'mealGrams'>) {
+  return `${p.sizeName} (up to ${p.maxWeightKg} kg) · ${p.styleLabel} · ${p.mealsPerDay} × ${Math.round(p.mealGrams)} g a day`
+}
+
+/** The full portion for a size and style of this dish, or a 400 if it doesn't exist (any more). */
+export function resolvePortion(sizing: Sizing, choice: PortionChoice | null | undefined, dishName = 'this dish'): Portion {
+  if (!choice) throw badRequest(`Choose your dog's size for ${dishName}.`, [{ path: 'portion', message: 'Choose a size' }])
+  const size = sizing.sizes.find((s) => s.id === choice.sizeId)
+  const opt = size?.options[choice.style]
+  if (!size || !opt) {
+    throw badRequest(`That size of ${dishName} is no longer available. Please choose your dog's size again.`, [
+      { path: 'portion', message: 'Choose a size' },
+    ])
+  }
+  const p = {
+    sizeId: size.id,
+    sizeName: size.name,
+    maxWeightKg: size.maxWeightKg,
+    style: choice.style,
+    styleLabel: STYLE_LABELS[choice.style],
+    baseGrams: size.baseGrams,
+    mealGrams: opt.grams,
+    mealsPerDay: sizing.mealsPerDay,
+    mealPrice: opt.mealPrice,
+    dayPrice: opt.mealPrice * sizing.mealsPerDay,
+    deliveryFeePerDay: sizing.deliveryFeePerDay,
+  }
+  return { ...p, label: portionLabel(p) }
+}
+
+/** Price of a weekly or monthly subscription: discount on the food only, delivery charged per day, rounded to the rupee. */
+export function termPrice(sizing: Sizing, portion: Portion, term: Term) {
+  const days = TERMS[term].days
+  const discountPct = term === 'MONTH' ? sizing.monthlyDiscountPct : sizing.weeklyDiscountPct
+  const food = portion.dayPrice * days
+  const discount = Math.round((food * discountPct) / 100)
+  const delivery = portion.deliveryFeePerDay * days
+  return { days, food, discountPct, discount, delivery, total: Math.round((food - discount + delivery) / 100) * 100 }
+}
+
+/** The cheapest day's food, shown on the menu as "from ₹…/day". */
+export function fromPrice(sizing: Sizing) {
+  let min = Infinity
+  for (const s of sizing.sizes) for (const o of Object.values(s.options)) if (o) min = Math.min(min, o.mealPrice * sizing.mealsPerDay)
+  return Number.isFinite(min) ? min : 0
+}
+
+/** Raw grams of each ingredient for this many meals of a portion. */
+export function ingredientGrams(sizing: Sizing, portion: Pick<Portion, 'style' | 'baseGrams'>, meals: number) {
+  return sizing.recipe
+    .filter((r) => r.percent > 0 && (!r.onlyStyle || r.onlyStyle === portion.style))
+    .map((r) => ({ ingredient: r.ingredient, grams: (portion.baseGrams * r.percent * meals) / 100 }))
+}
+
+/** Reads a stored sizing column; null for normal dishes (or anything unreadable). */
+export function readSizing(value: unknown): Sizing | null {
+  if (!value) return null
+  const parsed = sizingSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
+/** What the public menu shows: everything except the recipe percentages. */
+export function publicSizing(s: Sizing | null) {
+  if (!s) return null
+  const { recipe: _recipe, ...rest } = s
+  return {
+    ...rest,
+    styles: STYLES.filter((st) => s.sizes.some((z) => z.options[st])).map((st) => ({ id: st, label: STYLE_LABELS[st] })),
+    terms: (Object.keys(TERMS) as Term[]).map((t) => ({
+      id: t,
+      label: TERMS[t].label,
+      days: TERMS[t].days,
+      discountPct: t === 'MONTH' ? s.monthlyDiscountPct : s.weeklyDiscountPct,
+    })),
+  }
+}

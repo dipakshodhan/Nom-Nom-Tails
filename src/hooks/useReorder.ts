@@ -36,6 +36,11 @@ export function useReorder() {
           const old = item.dish ?? item.product
           const now = old ? byId.get(old.id) : undefined
           if (!old) continue
+          // A sized dish's trial day is one-time; after it, that dish is ordered by subscription.
+          if (item.portion || now?.sizing) {
+            missing.push(`${now?.name ?? old.name} (subscribe on its page)`)
+            continue
+          }
           if (!now) {
             missing.push(old.name)
             continue
