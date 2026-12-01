@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig(({ mode }) => {
   // Cache menu requests from whichever API this build talks to. Workbox copies
   // urlPattern into sw.js as source, so it must be a RegExp, not a closure.
-  const apiOrigin = new URL(loadEnv(mode, '.', 'VITE_').VITE_API_URL || 'https://api.nomnomtails.com').origin
+  const apiOrigin = new URL(loadEnv(mode, '.', 'VITE_').VITE_API_URL || 'https://api.nomnomtails.in').origin
   const menuPattern = new RegExp(`^${apiOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/api/(products|meal-plans)(\\?.*)?$`)
   const demo = loadEnv(mode, '.', 'VITE_').VITE_DEMO === 'true'
   return {

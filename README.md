@@ -2,7 +2,7 @@
 
 A rebuild of the [nomnomtails.com](https://nomnomtails.com/) customer app: fresh meals for pets and community dogs, with a 5% "Kindness Meter" donation on every order.
 
-It is a mobile-first React PWA that talks to the existing Nom Nom Tails API (`https://api.nomnomtails.com`). Screens, copy, colours and behaviour match the live site as of 28 Nov 2026.
+It is a mobile-first React PWA that talks to the existing Nom Nom Tails API (`https://api.nomnomtails.in`). Screens, copy, colours and behaviour match the live site as of 28 Nov 2026.
 
 ## Stack
 
@@ -25,7 +25,7 @@ Branding follows the Nom Nom Tails Care Collective brand kit: logos in `public/b
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_API_URL` | `https://api.nomnomtails.com` | API base URL |
+| `VITE_API_URL` | `https://api.nomnomtails.in` | API base URL |
 | `VITE_DEMO` | unset | `true` serves the API from in-browser sample data (see below) |
 | `VITE_HASH_ROUTER` | unset | `true` uses `#/` URLs, for static hosts without SPA rewrites |
 
