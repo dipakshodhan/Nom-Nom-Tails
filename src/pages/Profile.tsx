@@ -35,13 +35,13 @@ export default function Profile() {
         <p className="text-gray-400 text-sm mb-8">Login or create an account to manage your orders and profile</p>
         <button
           onClick={() => navigate('/login')}
-          className="w-full max-w-xs bg-orange-500 hover:bg-orange-600 text-white font-bold py-3.5 rounded-2xl transition-colors mb-3 shadow-lg shadow-orange-200"
+          className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors mb-3 shadow-lg shadow-cocoa/15"
         >
           Login
         </button>
         <button
           onClick={() => navigate('/signup')}
-          className="w-full max-w-xs border-2 border-orange-400 text-orange-500 font-bold py-3.5 rounded-2xl transition-colors"
+          className="w-full max-w-xs border-2 border-orange-400 text-orange-700 font-bold py-3.5 rounded-2xl transition-colors"
         >
           Create Account
         </button>
@@ -73,33 +73,33 @@ export default function Profile() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="relative bg-gradient-to-br from-orange-500 to-orange-400 pt-10 md:pt-14 pb-20 px-4 text-center overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-40 h-40 md:w-72 md:h-72 rounded-full bg-white/10 animate-float" />
-        <div className="absolute -bottom-6 -left-6 w-28 h-28 rounded-full bg-white/10" />
+      <div className="relative bg-orange-500 kibble pt-10 md:pt-14 pb-20 px-4 text-center overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-40 h-40 md:w-72 md:h-72 rounded-full bg-peach/40 animate-float" />
+        <div className="absolute bottom-8 left-8 w-6 h-6 rounded-full bg-cocoa" />
         <div className="relative inline-block mb-3 animate-pop">
           <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center shadow-lg border-4 border-white">
-            <span className="text-4xl font-bold text-orange-500">{user.name.charAt(0).toUpperCase()}</span>
+            <span className="text-4xl font-bold text-orange-700">{user.name.charAt(0).toUpperCase()}</span>
           </div>
           <button className="absolute bottom-0 right-0 w-7 h-7 bg-white rounded-full shadow flex items-center justify-center border border-gray-100">
             <FiCamera size={13} className="text-gray-500" />
           </button>
         </div>
-        <h1 className="text-xl font-bold text-white">{user.name}</h1>
-        <p className="text-orange-200 text-sm mt-0.5">{user.email}</p>
+        <h1 className="text-2xl text-cocoa">{user.name}</h1>
+        <p className="text-cocoa/75 text-sm mt-0.5">{user.email}</p>
         {user.isLoyalty && (
-          <span className="inline-block mt-1.5 bg-white/20 text-white text-xs px-3 py-0.5 rounded-full">⭐ Loyalty Member</span>
+          <span className="inline-block mt-1.5 bg-white/85 text-cocoa text-xs px-3 py-0.5 rounded-full">⭐ Loyalty Member</span>
         )}
       </div>
       <div className="-mt-10 overflow-hidden">
         <svg viewBox="0 0 390 40" className="w-full block" preserveAspectRatio="none" height="40">
-          <path d="M0,0 C130,40 260,40 390,0 L390,40 L0,40 Z" fill="#f9fafb" />
+          <path d="M0,0 C130,40 260,40 390,0 L390,40 L0,40 Z" fill="var(--color-gray-50)" />
         </svg>
       </div>
       <div className="px-4 -mt-2 max-w-lg md:max-w-2xl mx-auto pb-8">
         <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-bold text-gray-800 text-base">My Orders</h2>
-            <button onClick={() => navigate('/orders')} className="text-orange-500 text-sm font-medium flex items-center gap-0.5">
+            <button onClick={() => navigate('/orders')} className="text-orange-700 text-sm font-medium flex items-center gap-0.5">
               View All <FiChevronRight size={14} />
             </button>
           </div>
@@ -125,7 +125,7 @@ export default function Profile() {
                 i < menu.length - 1 ? 'border-b border-gray-50' : ''
               }`}
             >
-              <span className="text-gray-400 group-hover:text-orange-500 transition-colors">{m.icon}</span>
+              <span className="text-gray-400 group-hover:text-orange-700 transition-colors">{m.icon}</span>
               <span className="flex-1 text-gray-700 font-medium text-sm">{m.label}</span>
               <FiChevronRight size={16} className="text-gray-300 transition-transform group-hover:translate-x-1" />
             </button>

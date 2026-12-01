@@ -1,4 +1,3 @@
-import BrandLogo from './BrandLogo'
 import { FiPlusSquare, FiShare } from 'react-icons/fi'
 import { usePwaInstall } from '../hooks/usePwaInstall'
 
@@ -11,7 +10,7 @@ export default function InstallPrompt({ open, onClose }: { open: boolean; onClos
       <div className="fixed bottom-24 right-4 md:bottom-20 md:right-6 z-50 w-72 animate-fade-up">
         <div className="bg-white rounded-2xl shadow-xl border border-orange-100 p-4">
           <div className="flex items-center gap-3 mb-3">
-            <BrandLogo className="w-12 h-12 rounded-xl bg-white shadow-sm flex-shrink-0" />
+            <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" className="w-12 h-12 rounded-xl shadow-sm flex-shrink-0" />
             <div>
               <p className="font-bold text-gray-800 text-sm">Nom Nom Tails</p>
               <p className="text-gray-400 text-xs">Add to your home screen</p>
@@ -24,13 +23,13 @@ export default function InstallPrompt({ open, onClose }: { open: boolean; onClos
             <>
               <ol className="flex flex-col gap-2 mb-4 text-xs text-gray-600">
                 <li className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 rounded-full bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">
                     <FiShare size={13} />
                   </span>
                   Tap <strong className="text-gray-800">Share</strong> in Safari's toolbar
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 rounded-full bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">
                     <FiPlusSquare size={13} />
                   </span>
                   Choose <strong className="text-gray-800">Add to Home Screen</strong>
@@ -38,7 +37,7 @@ export default function InstallPrompt({ open, onClose }: { open: boolean; onClos
               </ol>
               <button
                 onClick={onClose}
-                className="w-full bg-orange-400 hover:bg-orange-500 text-white text-sm font-semibold py-2 rounded-xl transition-colors"
+                className="w-full bg-cocoa hover:bg-cocoa-soft text-white text-sm font-semibold py-2 rounded-xl transition-colors"
               >
                 Got it
               </button>
@@ -56,7 +55,7 @@ export default function InstallPrompt({ open, onClose }: { open: boolean; onClos
                 await install()
                 onClose()
               }}
-              className="flex-1 bg-orange-400 hover:bg-orange-500 text-white text-sm font-semibold py-2 rounded-xl transition-colors"
+              className="flex-1 bg-cocoa hover:bg-cocoa-soft text-white text-sm font-semibold py-2 rounded-xl transition-colors"
             >
               Install
             </button>

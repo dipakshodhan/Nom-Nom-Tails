@@ -33,7 +33,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
       <div className="p-4">
         <div className="flex justify-between items-start mb-1">
           <h3 className="font-bold text-gray-800 text-base">{plan.name}</h3>
-          <span className="text-orange-500 font-bold text-sm">
+          <span className="text-orange-700 font-bold text-sm">
             ₹{toRupees(plan.price)}
             <span className="text-gray-400 font-normal text-xs">/mo</span>
           </span>
@@ -42,7 +42,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         {plan.dishes.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-3">
             {plan.dishes.slice(0, 3).map((d) => (
-              <span key={d.id} className="text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full border border-orange-100">
+              <span key={d.id} className="text-xs bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full border border-orange-100">
                 {d.name}
               </span>
             ))}
@@ -54,7 +54,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         {plan.dishes.length > 0 && (
           <button
             onClick={() => setShowMeals((v) => !v)}
-            className="w-full flex items-center justify-center gap-1.5 text-sm text-orange-500 font-semibold py-2 rounded-xl border border-orange-100 bg-orange-50 hover:bg-orange-100 transition-colors mb-3"
+            className="w-full flex items-center justify-center gap-1.5 text-sm text-orange-700 font-semibold py-2 rounded-xl border border-orange-100 bg-orange-50 hover:bg-orange-100 transition-colors mb-3"
           >
             <FiChevronDown size={15} className={`transition-transform duration-300 ${showMeals ? 'rotate-180' : ''}`} />
             {showMeals ? 'Hide Meals' : 'See Meals'}
@@ -91,7 +91,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         ) : (
           <button
             onClick={() => onSubscribe(plan)}
-            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl text-sm transition-colors shadow-sm shadow-orange-200 hover:shadow-lg hover:shadow-orange-200"
+            className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3 rounded-xl text-sm transition-colors shadow-sm shadow-cocoa/15 hover:shadow-lg hover:shadow-cocoa/20"
           >
             Subscribe Now
           </button>

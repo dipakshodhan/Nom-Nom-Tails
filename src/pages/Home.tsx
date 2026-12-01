@@ -59,14 +59,15 @@ export default function Home() {
   return (
     <>
       <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6">
-        <div className="pt-6 pb-4 md:pt-10 md:pb-6">
+        <div className="pt-5 pb-4 md:pt-10 md:pb-6">
+          {/* Phones have no top bar, so the logo leads the page (min 40px tall per the brand guide) */}
+          <BrandLogo className="md:hidden h-10 w-auto mb-4" />
           <div className="flex items-start justify-between gap-3">
           <button onClick={() => setSheetOpen(true)} className="flex items-center gap-1 text-left group mb-1 min-w-0">
-            <FiMapPin size={13} className="text-orange-500 shrink-0" />
+            <FiMapPin size={13} className="text-orange-700 shrink-0" />
             <span className="text-sm font-semibold text-gray-800 truncate max-w-[200px] leading-tight">{locationLabel}</span>
             <FiChevronDown size={13} className="text-gray-400 shrink-0" />
           </button>
-          <BrandLogo className="md:hidden w-11 h-11 -mt-2 shrink-0" />
           </div>
           {status === 'granted' && location && (
             <p className="text-xs text-gray-400 mb-0.5 truncate max-w-[240px]">Delivering to this location</p>
@@ -78,7 +79,7 @@ export default function Home() {
               ) : (
                 <>
                   Fresh meals for your pet{' '}
-                  <GiPawPrint className="inline-block align-[-0.1em] text-orange-500 animate-wiggle" aria-hidden />
+                  <GiPawPrint className="inline-block align-[-0.1em] text-orange-700 animate-wiggle" aria-hidden />
                 </>
               )}
             </h1>
@@ -89,14 +90,17 @@ export default function Home() {
               >
                 <FiBell size={22} className="text-gray-700" />
                 {unread > 0 && (
-                  <span className="absolute top-1 right-1 w-4 h-4 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center leading-none">
+                  <span className="absolute top-1 right-1 w-4 h-4 bg-orange-500 text-cocoa text-[10px] font-bold rounded-full flex items-center justify-center leading-none">
                     {unread > 9 ? '9+' : unread}
                   </span>
                 )}
               </button>
             )}
           </div>
-          <p className="text-gray-400 text-sm md:text-base mt-0.5 md:mt-1">What would your furry friend like today?</p>
+          <p className="text-gray-500 text-sm md:text-base mt-0.5 md:mt-1">
+            <span className="font-display font-bold text-orange-700">Full bowls. Wagging tails.</span>{' '}
+            What would your furry friend like today?
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5 mb-4 md:mb-6">
@@ -166,7 +170,7 @@ export default function Home() {
           <div className="text-center py-16">
             <p className="text-4xl mb-3">🐾</p>
             <p className="text-gray-500">{error}</p>
-            <button onClick={() => window.location.reload()} className="mt-4 text-orange-500 font-medium">
+            <button onClick={() => window.location.reload()} className="mt-4 text-orange-700 font-medium">
               Retry
             </button>
           </div>

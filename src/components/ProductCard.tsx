@@ -48,12 +48,12 @@ export default function ProductCard({ product }: { product: Product }) {
           {qty === 0 ? (
             <button
               onClick={add}
-              className="flex items-center gap-1 bg-orange-500 hover:bg-orange-600 hover:shadow-md hover:shadow-orange-200 text-white text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"
+              className="flex items-center gap-1 bg-orange-500 hover:bg-orange-600 hover:shadow-md hover:shadow-orange-200 text-cocoa text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"
             >
               <FiPlus size={13} /> Add
             </button>
           ) : (
-            <div className="flex items-center gap-2 bg-orange-500 rounded-full px-1 py-1 animate-pop">
+            <div className="flex items-center gap-2 bg-cocoa rounded-full px-1 py-1 animate-pop">
               <button
                 onClick={decrement}
                 className="w-6 h-6 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition-colors"

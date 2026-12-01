@@ -48,12 +48,12 @@ export default function DishDetail() {
         <div className="bg-white rounded-t-3xl -mt-5 relative z-10 px-5 pt-6 pb-32">
           <div className="flex items-start justify-between gap-3 mb-3">
             <h1 className="text-2xl font-black text-gray-900 leading-tight flex-1">{dish.name}</h1>
-            <span className="text-2xl font-black text-orange-500 flex-shrink-0">₹{toRupees(dish.price)}</span>
+            <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(dish.price)}</span>
           </div>
           <p className="text-gray-500 text-sm leading-relaxed mb-6">{dish.description}</p>
           <div className="border-t border-gray-100 mb-5" />
           <div className="flex flex-wrap gap-2 mb-6">
-            <span className="text-xs bg-orange-50 text-orange-600 px-3 py-1 rounded-full border border-orange-100 font-medium">
+            <span className="text-xs bg-orange-50 text-orange-700 px-3 py-1 rounded-full border border-orange-100 font-medium">
               🐾 Pet-friendly
             </span>
             <span className="text-xs bg-green-50 text-green-600 px-3 py-1 rounded-full border border-green-100 font-medium">
@@ -82,12 +82,12 @@ export default function DishDetail() {
               <button
                 disabled={!dish.isActive}
                 onClick={add}
-                className="flex-1 max-w-[200px] bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors flex items-center justify-center gap-2"
+                className="flex-1 max-w-[200px] bg-cocoa hover:bg-cocoa-soft disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors flex items-center justify-center gap-2"
               >
                 <FiPlus size={16} /> Add to Cart
               </button>
             ) : (
-              <div className="flex items-center gap-3 bg-orange-500 rounded-2xl px-4 py-3">
+              <div className="flex items-center gap-3 bg-cocoa rounded-2xl px-4 py-3">
                 <button
                   onClick={decrement}
                   className="w-7 h-7 flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 transition-colors"

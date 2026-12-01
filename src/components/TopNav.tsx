@@ -13,7 +13,7 @@ export default function TopNav() {
     >
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center gap-6">
         <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-          <BrandLogo className="w-12 h-12 group-hover:animate-wiggle" />
+          <BrandLogo className="h-10 w-auto transition-transform duration-300 group-hover:scale-[1.03]" />
         </Link>
         <nav className="ml-auto flex items-center gap-1">
           {NAV_ITEMS.map((item) => (
@@ -23,7 +23,7 @@ export default function TopNav() {
               end={item.to === '/'}
               className={({ isActive }) =>
                 `relative flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold transition-colors ${
-                  isActive ? 'bg-orange-500 text-white shadow-sm shadow-orange-200' : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
+                  isActive ? 'bg-orange-500 text-cocoa shadow-sm shadow-orange-200' : 'text-gray-600 hover:bg-orange-50 hover:text-orange-700'
                 }`
               }
             >

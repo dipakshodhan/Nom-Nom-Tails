@@ -248,7 +248,7 @@ export default function Checkout() {
           </div>
           <div
             className="mx-4 rounded-3xl overflow-hidden mb-5"
-            style={{ background: 'linear-gradient(145deg, #0a0a0a 0%, #1a0800 60%, #2d1000 100%)' }}
+            style={{ background: 'linear-gradient(145deg, #3b2a22 0%, #4a3328 60%, #5e3c2a 100%)' }}
           >
             <div className="p-5">
               <div className="flex items-center gap-3 mb-4">
@@ -289,13 +289,13 @@ export default function Checkout() {
           <div className="px-4 flex flex-col gap-3">
             <button
               onClick={shareBadge}
-              className="w-full border-2 border-orange-500 text-orange-500 font-bold py-4 rounded-2xl text-sm transition-colors hover:bg-orange-50"
+              className="w-full border-2 border-orange-500 text-orange-700 font-bold py-4 rounded-2xl text-sm transition-colors hover:bg-orange-50"
             >
               🏅 Share My Kindness Badge
             </button>
             <button
               onClick={() => navigate('/orders')}
-              className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 rounded-2xl transition-colors text-sm"
+              className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl transition-colors text-sm"
             >
               📦 Track My Order
             </button>
@@ -320,11 +320,11 @@ export default function Checkout() {
       <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
         <div className="px-4 pt-4 pb-2 border-b border-gray-50 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FiMapPin size={16} className="text-orange-500" />
+            <FiMapPin size={16} className="text-orange-700" />
             <h3 className="font-bold text-gray-800 text-sm">Delivery Address</h3>
           </div>
           {addresses.length > 0 && (
-            <button onClick={() => navigate('/profile/address')} className="text-xs text-orange-500 font-semibold">
+            <button onClick={() => navigate('/profile/address')} className="text-xs text-orange-700 font-semibold">
               Manage
             </button>
           )}
@@ -350,7 +350,7 @@ export default function Checkout() {
                     <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                       <span
                         className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${
-                          selected ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-500'
+                          selected ? 'bg-orange-500 text-cocoa' : 'bg-gray-100 text-gray-500'
                         }`}
                       >
                         {type.icon} {type.label}
@@ -361,7 +361,7 @@ export default function Checkout() {
                     <p className="text-xs text-gray-500 leading-relaxed">{formatAddress(addr)}</p>
                     {selected && (
                       <div className="mt-3">
-                        <span className="inline-block bg-orange-500 text-white text-xs font-bold px-4 py-1.5 rounded-lg tracking-wide">
+                        <span className="inline-block bg-orange-500 text-cocoa text-xs font-bold px-4 py-1.5 rounded-lg tracking-wide">
                           DELIVER HERE
                         </span>
                       </div>
@@ -398,7 +398,7 @@ export default function Checkout() {
               <div className="w-5 h-5 rounded-full border-2 border-gray-300 flex-shrink-0 flex items-center justify-center">
                 <FiPlus size={10} className="text-gray-400" />
               </div>
-              <span className="text-sm font-semibold text-orange-500">Add New Address</span>
+              <span className="text-sm font-semibold text-orange-700">Add New Address</span>
             </button>
           )}
           {addingAddress && (
@@ -413,7 +413,7 @@ export default function Checkout() {
                     key={t}
                     onClick={() => setForm((f) => ({ ...f, type: t }))}
                     className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                      form.type === t ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-500 border-gray-200'
+                      form.type === t ? 'bg-orange-500 text-cocoa border-orange-500' : 'bg-white text-gray-500 border-gray-200'
                     }`}
                   >
                     {ADDRESS_TYPES[t].icon} {ADDRESS_TYPES[t].label}
@@ -424,7 +424,7 @@ export default function Checkout() {
                 type="button"
                 onClick={useGps}
                 disabled={locating}
-                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-600 text-xs font-semibold mb-1 disabled:opacity-60"
+                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-700 text-xs font-semibold mb-1 disabled:opacity-60"
               >
                 {locating ? <FiLoader size={13} className="animate-spin" /> : <FiNavigation size={13} />}
                 {locating ? 'Detecting…' : 'Use current GPS location'}
@@ -456,7 +456,7 @@ export default function Checkout() {
                 </button>
                 <button
                   onClick={saveNewAddress}
-                  className="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-2.5 rounded-xl text-sm transition-colors tracking-wide"
+                  className="flex-1 bg-cocoa hover:bg-cocoa-soft text-white font-bold py-2.5 rounded-xl text-sm transition-colors tracking-wide"
                 >
                   SAVE &amp; DELIVER HERE
                 </button>
@@ -469,7 +469,7 @@ export default function Checkout() {
       {/* Delivery date & time */}
       <div className="bg-white rounded-2xl pt-4 pb-4 shadow-sm mb-4">
         <h3 className="text-sm font-semibold text-gray-800 mb-3 px-4 flex items-center gap-2">
-          <FiClock size={15} className="text-orange-500" /> Delivery Date &amp; Time
+          <FiClock size={15} className="text-orange-700" /> Delivery Date &amp; Time
         </h3>
         {slotsLoading ? (
           <div className="flex items-center justify-center py-4 gap-2 text-gray-400 text-sm px-4">
@@ -499,10 +499,10 @@ export default function Checkout() {
                       className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
                           ${
                             selected
-                              ? 'bg-orange-500 text-white'
+                              ? 'bg-orange-500 text-cocoa'
                               : disabled
                                 ? 'text-gray-200 cursor-not-allowed'
-                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-600'
+                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
                           }`}
                     >
                       {date.getDate()}
@@ -553,7 +553,7 @@ export default function Checkout() {
         </div>
         <p className="text-[11px] text-gray-400 mt-0.5">5% of every order is donated automatically — no extra charge</p>
         {pastKindness > 0 && (
-          <p className="text-xs text-orange-600 font-bold mt-2">You've raised ₹{pastKindness.toLocaleString('en-IN')} total! 🐾</p>
+          <p className="text-xs text-orange-700 font-bold mt-2">You've raised ₹{pastKindness.toLocaleString('en-IN')} total! 🐾</p>
         )}
       </div>
 
@@ -561,7 +561,7 @@ export default function Checkout() {
       {campaigns.length > 0 && (
         <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
           <div className="px-4 pt-4 pb-3 border-b border-gray-50 flex items-center gap-2">
-            <FiHeart size={16} className="text-orange-500" />
+            <FiHeart size={16} className="text-orange-700" />
             <h3 className="font-bold text-gray-800 text-sm">Support a Cause</h3>
           </div>
           <div className="divide-y divide-gray-50">
@@ -598,7 +598,7 @@ export default function Checkout() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold text-gray-800 truncate">{c.name}</p>
-                      <span className="text-xs font-bold text-orange-500 flex-shrink-0">+₹{toRupees(c.costAmount)}</span>
+                      <span className="text-xs font-bold text-orange-700 flex-shrink-0">+₹{toRupees(c.costAmount)}</span>
                     </div>
                     {c.description && <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{c.description}</p>}
                     <div className="mt-1.5 w-full h-1 bg-gray-100 rounded-full overflow-hidden">
@@ -619,7 +619,7 @@ export default function Checkout() {
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
         💳 Payment will be collected at the time of delivery (Cash / UPI)
         {campaign && (
-          <p className="mt-1 text-xs text-orange-600">
+          <p className="mt-1 text-xs text-orange-700">
             ❤️ Includes ₹{toRupees(campaign.costAmount)} contribution to "{campaign.name}"
           </p>
         )}
@@ -630,7 +630,7 @@ export default function Checkout() {
       <button
         onClick={placeOrder}
         disabled={placing}
-        className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition-colors text-base shadow-lg shadow-orange-200"
+        className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         {placing
           ? 'Placing order…'
@@ -675,12 +675,12 @@ export default function Checkout() {
                     >
                       <RadioDot selected={selected} />
                       <div className="flex-1 text-left">
-                        <p className={`text-sm font-bold ${unavailable ? 'text-gray-400' : selected ? 'text-orange-600' : 'text-gray-800'}`}>
+                        <p className={`text-sm font-bold ${unavailable ? 'text-gray-400' : selected ? 'text-orange-700' : 'text-gray-800'}`}>
                           {slot.startTime} – {slot.endTime}
                         </p>
                         {!slot.isActive && <p className="text-xs text-red-400 mt-0.5">Not available</p>}
                       </div>
-                      {selected && <FiCheck size={16} className="text-orange-500 flex-shrink-0" />}
+                      {selected && <FiCheck size={16} className="text-orange-700 flex-shrink-0" />}
                     </button>
                   )
                 })}

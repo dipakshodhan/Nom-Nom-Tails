@@ -18,7 +18,7 @@ export default function Cart() {
         <p className="text-gray-400 text-sm mb-6 text-center">Add some delicious meals for your furry friend!</p>
         <button
           onClick={() => navigate('/')}
-          className="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-6 py-3 rounded-2xl transition-colors"
+          className="bg-cocoa hover:bg-cocoa-soft text-white font-semibold px-6 py-3 rounded-2xl transition-colors"
         >
           Browse Menu
         </button>
@@ -57,20 +57,20 @@ export default function Cart() {
               )}
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold text-gray-800 text-sm truncate">{thing.name}</h3>
-                <p key={quantity} className="text-orange-500 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(thing.price * quantity)}</p>
+                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(thing.price * quantity)}</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1.5 bg-gray-50 rounded-full px-2 py-1 border border-gray-100">
                   <button
                     onClick={() => updateQuantity(thing.id, quantity - 1)}
-                    className="text-gray-500 hover:text-orange-500 transition-colors"
+                    className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiMinus size={13} />
                   </button>
                   <span key={quantity} className="text-sm font-semibold w-4 text-center animate-pop">{quantity}</span>
                   <button
                     onClick={() => updateQuantity(thing.id, quantity + 1)}
-                    className="text-gray-500 hover:text-orange-500 transition-colors"
+                    className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiPlus size={13} />
                   </button>
@@ -105,7 +105,7 @@ export default function Cart() {
           }
           navigate('/checkout')
         }}
-        className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-orange-200"
+        className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         <FiShoppingBag size={18} />
         Proceed to Checkout · ₹{toRupees(totalPrice)}

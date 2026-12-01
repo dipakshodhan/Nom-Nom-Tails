@@ -38,7 +38,7 @@ export default function Signup() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
       <div className="flex flex-col items-center pt-12 pb-6 px-6">
-        <BrandLogo className="w-24 h-24 mb-3 animate-pop" />
+        <BrandLogo variant="stacked" className="h-32 w-auto mb-4 animate-pop" />
         <h1 className="text-2xl font-bold text-gray-900">Create account</h1>
         <p className="text-gray-400 text-sm mt-1 text-center">Join Nom Nom Tails and treat your pet!</p>
       </div>
@@ -110,13 +110,13 @@ export default function Signup() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-colors mt-2 shadow-lg shadow-orange-200"
+            className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-colors mt-2 shadow-lg shadow-cocoa/15"
           >
             {loading ? <span className="loading loading-spinner loading-sm" /> : 'Create Account'}
           </button>
           <p className="text-center text-sm text-gray-500">
             Already have an account?{' '}
-            <Link to="/login" className="text-orange-500 font-semibold">
+            <Link to="/login" className="text-orange-700 font-semibold">
               Login
             </Link>
           </p>

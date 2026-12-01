@@ -22,7 +22,7 @@ export function CartBadge({ count, className = '' }: { count: number; className?
   return (
     <span
       key={count}
-      className={`bg-orange-500 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-pop ${className}`}
+      className={`bg-orange-500 text-cocoa text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center animate-pop ${className}`}
     >
       {count > 9 ? '9+' : count}
     </span>

@@ -21,7 +21,7 @@ const STATUS_STYLES: Record<string, { label: string; className: string }> = {
   PENDING: { label: 'Pending', className: 'text-amber-600 bg-amber-50 border-amber-200' },
   CONFIRMED: { label: 'Processing', className: 'text-blue-600 bg-blue-50 border-blue-200' },
   READY_FOR_DELIVERY: { label: 'Ready', className: 'text-purple-600 bg-purple-50 border-purple-200' },
-  IN_DELIVERY: { label: 'On the Way', className: 'text-orange-600 bg-orange-50 border-orange-200' },
+  IN_DELIVERY: { label: 'On the Way', className: 'text-orange-700 bg-orange-50 border-orange-200' },
   DELIVERED: { label: 'Delivered', className: 'text-green-600 bg-green-50 border-green-200' },
   CANCELLED: { label: 'Cancelled', className: 'text-red-500 bg-red-50 border-red-200' },
 }
@@ -68,7 +68,7 @@ function OrderCard({ order }: { order: Order }) {
         </div>
       </div>
       <div className="flex items-center justify-between">
-        <button className="px-4 py-1.5 border border-gray-200 rounded-full text-sm font-medium text-gray-600 hover:border-orange-300 hover:text-orange-500 transition-colors">
+        <button className="px-4 py-1.5 border border-gray-200 rounded-full text-sm font-medium text-gray-600 hover:border-orange-300 hover:text-orange-700 transition-colors">
           Details
         </button>
         <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${status.className}`}>{status.label}</span>
@@ -139,7 +139,7 @@ export default function Orders() {
               key={f.key}
               onClick={() => setFilter(f.key)}
               className={`flex-shrink-0 px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                filter === f.key ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                filter === f.key ? 'bg-orange-500 text-cocoa' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
               }`}
             >
               {f.label}
@@ -156,7 +156,7 @@ export default function Orders() {
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <FiPackage size={48} className="text-gray-200 mb-4" />
             <p className="text-gray-500 font-medium">{error}</p>
-            <button onClick={() => window.location.reload()} className="mt-4 text-orange-500 font-medium text-sm">
+            <button onClick={() => window.location.reload()} className="mt-4 text-orange-700 font-medium text-sm">
               Retry
             </button>
           </div>
@@ -168,7 +168,7 @@ export default function Orders() {
               {filter === 'ALL' ? 'Place your first order from the Home tab!' : 'Try selecting a different filter'}
             </p>
             {filter !== 'ALL' && (
-              <button onClick={() => setFilter('ALL')} className="mt-4 text-orange-500 font-medium text-sm">
+              <button onClick={() => setFilter('ALL')} className="mt-4 text-orange-700 font-medium text-sm">
                 Clear filter
               </button>
             )}

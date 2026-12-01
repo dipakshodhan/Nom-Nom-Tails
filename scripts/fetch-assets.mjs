@@ -1,8 +1,9 @@
-// Downloads the brand images used by the app from the live site into public/.
+// Downloads the home-page banners from the live site into public/.
+// Logos and app icons come from the brand kit (public/brand, public/icon-*.png).
 import { writeFile, mkdir } from 'node:fs/promises'
 
 const ORIGIN = 'https://nomnomtails.com'
-const FILES = ['heroaa.jpg', 'herob.jpg', 'nomnomlogo_192.png', 'nomnomlogo_512.png']
+const FILES = ['heroaa.jpg', 'herob.jpg']
 
 await mkdir(new URL('../public/', import.meta.url), { recursive: true })
 for (const name of FILES) {

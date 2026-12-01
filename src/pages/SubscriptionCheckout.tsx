@@ -139,7 +139,7 @@ export default function SubscriptionCheckout() {
         </p>
         <button
           onClick={() => navigate('/premium')}
-          className="w-full max-w-xs bg-orange-500 hover:bg-orange-600 text-white font-bold py-3.5 rounded-2xl transition-colors"
+          className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors"
         >
           Back to Meal Plans
         </button>
@@ -168,7 +168,7 @@ export default function SubscriptionCheckout() {
         <div className="p-4">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-gray-800 text-base">{plan.name}</h2>
-            <span className="text-orange-500 font-bold">
+            <span className="text-orange-700 font-bold">
               ₹{toRupees(plan.price)}
               <span className="text-xs text-gray-400 font-normal">/mo</span>
             </span>
@@ -177,7 +177,7 @@ export default function SubscriptionCheckout() {
           {plan.dishes.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-2">
               {plan.dishes.slice(0, 4).map((d) => (
-                <span key={d.id} className="text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full border border-orange-100">
+                <span key={d.id} className="text-xs bg-orange-50 text-orange-700 px-2 py-0.5 rounded-full border border-orange-100">
                   {d.name}
                 </span>
               ))}
@@ -195,7 +195,7 @@ export default function SubscriptionCheckout() {
               key={d.months}
               onClick={() => setMonths(d.months)}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-colors ${
-                months === d.months ? 'border-orange-400 bg-orange-50 text-orange-600' : 'border-gray-100 text-gray-500 hover:border-gray-200'
+                months === d.months ? 'border-orange-400 bg-orange-50 text-orange-700' : 'border-gray-100 text-gray-500 hover:border-gray-200'
               }`}
             >
               {d.label}
@@ -206,13 +206,13 @@ export default function SubscriptionCheckout() {
           <p className="text-xs text-gray-500">
             {fmt(startDate)} → {fmt(endDate)}
           </p>
-          <p className="font-bold text-orange-500">₹{toRupees(price)}</p>
+          <p className="font-bold text-orange-700">₹{toRupees(price)}</p>
         </div>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm pt-4 pb-4 mb-4">
         <p className="text-sm font-semibold text-gray-800 mb-1 px-4 flex items-center gap-1.5">
-          <FiClock size={14} className="text-orange-500" /> Delivery Days &amp; Times
+          <FiClock size={14} className="text-orange-700" /> Delivery Days &amp; Times
         </p>
         <p className="text-xs text-gray-400 px-4 mb-3">Tap any available date to add a delivery day</p>
         {slotsLoading ? (
@@ -231,7 +231,7 @@ export default function SubscriptionCheckout() {
                     <div key={day} className="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-full px-3 py-1">
                       <span className="text-xs font-semibold text-orange-700">{SHORT_DAY[day]}</span>
                       {slot && (
-                        <span className="text-xs text-orange-500">
+                        <span className="text-xs text-orange-700">
                           {slot.startTime}–{slot.endTime}
                         </span>
                       )}
@@ -276,10 +276,10 @@ export default function SubscriptionCheckout() {
                         className={`flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
                           ${
                             isSelected
-                              ? 'bg-orange-500 text-white'
+                              ? 'bg-orange-500 text-cocoa'
                               : disabled
                                 ? 'text-gray-200 cursor-not-allowed'
-                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-600'
+                                : 'text-gray-700 hover:bg-orange-50 hover:text-orange-700'
                           }`}
                       >
                         {dayNum}
@@ -298,7 +298,7 @@ export default function SubscriptionCheckout() {
         <button onClick={() => setAutoRenew((v) => !v)} className="w-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${autoRenew ? 'bg-orange-100' : 'bg-gray-100'}`}>
-              <FiRefreshCw size={16} className={autoRenew ? 'text-orange-500' : 'text-gray-400'} />
+              <FiRefreshCw size={16} className={autoRenew ? 'text-orange-700' : 'text-gray-400'} />
             </div>
             <div className="text-left">
               <p className="text-sm font-semibold text-gray-800">Auto-renewal</p>
@@ -324,7 +324,7 @@ export default function SubscriptionCheckout() {
       <button
         onClick={subscribe}
         disabled={submitting}
-        className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-4 rounded-2xl text-base transition-colors shadow-lg shadow-orange-200"
+        className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl text-base transition-colors shadow-lg shadow-cocoa/15"
       >
         {submitting
           ? 'Processing…'
@@ -360,10 +360,10 @@ export default function SubscriptionCheckout() {
                       }`}
                     >
                       <RadioDot selected={selected} />
-                      <p className={`text-sm font-bold flex-1 text-left ${selected ? 'text-orange-600' : 'text-gray-800'}`}>
+                      <p className={`text-sm font-bold flex-1 text-left ${selected ? 'text-orange-700' : 'text-gray-800'}`}>
                         {slot.startTime} – {slot.endTime}
                       </p>
-                      {selected && <FiCheck size={16} className="text-orange-500 flex-shrink-0" />}
+                      {selected && <FiCheck size={16} className="text-orange-700 flex-shrink-0" />}
                     </button>
                   )
                 })}

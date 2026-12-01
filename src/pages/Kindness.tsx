@@ -42,12 +42,12 @@ function Gauge({ percent, id = 'gaugeGrad' }: { percent: number; id?: string }) 
     <svg viewBox="0 0 200 112" className="w-full max-w-[240px] mx-auto">
       <defs>
         <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#f97316" />
+          <stop offset="0%" stopColor="#f48229" />
           <stop offset="50%" stopColor="#eab308" />
           <stop offset="100%" stopColor="#22c55e" />
         </linearGradient>
       </defs>
-      <path d="M 15,100 A 85,85 0 0 1 185,100" fill="none" stroke="#e5e7eb" strokeWidth="16" strokeLinecap="round" />
+      <path d="M 15,100 A 85,85 0 0 1 185,100" fill="none" stroke="#ece1d8" strokeWidth="16" strokeLinecap="round" />
       <path
         d="M 15,100 A 85,85 0 0 1 185,100"
         fill="none"
@@ -68,7 +68,7 @@ function Paw({ filled, pulsing = false, size = 20 }: { filled: boolean; pulsing?
       width={size}
       height={size}
       viewBox="0 0 64 64"
-      fill={filled || pulsing ? '#ff6b35' : 'rgba(255,255,255,0.15)'}
+      fill={filled || pulsing ? '#f48229' : 'rgba(255,255,255,0.15)'}
       style={{
         transition: 'fill 0.35s ease',
         filter: pulsing
@@ -121,17 +121,17 @@ function KindnessProgress({ total, currentTier }: { total: number; currentTier: 
   }, [pawsToFill, fraction])
 
   return (
-    <div className="rounded-3xl px-5 py-5 mb-4" style={{ background: '#1a1a2e' }}>
-      <p className="text-[10px] font-bold tracking-widest text-gray-500 uppercase text-center mb-3">🐾 Nom Nom Tails · Kindness Progress</p>
+    <div className="rounded-3xl px-5 py-5 mb-4" style={{ background: '#3b2a22' }}>
+      <p className="text-[10px] brand-label text-orange-200 text-center mb-3">Nom Nom Tails · Kindness Progress</p>
       <div className="flex justify-center mb-4">
-        <div className="rounded-2xl px-5 py-2 text-center" style={{ background: '#1f1008' }}>
+        <div className="rounded-2xl px-5 py-2 text-center" style={{ background: '#52392d' }}>
           <p className="text-[10px] text-orange-400 font-medium mb-0.5">Current Tier</p>
           <p className="text-sm font-black text-white">{currentTier.label}</p>
         </div>
       </div>
       <div className="flex justify-between mb-2 px-1" style={{ fontSize: 10 }}>
         <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 700 }}>₹{from.toLocaleString('en-IN')}</span>
-        <span style={{ color: '#ff8c42', fontWeight: 800 }}>₹{total.toLocaleString('en-IN')} · you are here</span>
+        <span style={{ color: '#f69a50', fontWeight: 800 }}>₹{total.toLocaleString('en-IN')} · you are here</span>
         <span style={{ color: 'rgba(255,255,255,0.35)', fontWeight: 700 }}>₹{to.toLocaleString('en-IN')}</span>
       </div>
       <div
@@ -184,17 +184,17 @@ function KindnessProgress({ total, currentTier }: { total: number; currentTier: 
       <p className="text-center mb-5" style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', lineHeight: 1.5 }}>
         {next ? (
           <>
-            ₹<strong style={{ color: '#ff8c42' }}>{remaining.toLocaleString('en-IN')} more</strong> to become an{' '}
-            <strong style={{ color: '#ff8c42' }}>{next.label}</strong> 🐾
+            ₹<strong style={{ color: '#f69a50' }}>{remaining.toLocaleString('en-IN')} more</strong> to become an{' '}
+            <strong style={{ color: '#f69a50' }}>{next.label}</strong> 🐾
           </>
         ) : (
           <strong style={{ color: '#4ade80' }}>🎉 Maximum tier reached!</strong>
         )}
       </p>
-      <div className="relative h-3 rounded-full mb-1" style={{ background: '#2d3748' }}>
+      <div className="relative h-3 rounded-full mb-1" style={{ background: '#52392d' }}>
         <div
           className="absolute left-0 top-0 h-full rounded-full"
-          style={{ width: `${lifetimePct}%`, background: 'linear-gradient(90deg, #c2410c, #f97316)', transition: 'width 1s ease-out' }}
+          style={{ width: `${lifetimePct}%`, background: 'linear-gradient(90deg, #b3560f, #f48229)', transition: 'width 1s ease-out' }}
         />
         <div
           className="absolute top-1/2 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-orange-500 bg-white shadow-md"
@@ -235,7 +235,7 @@ function KindnessJourney({ total }: { total: number }) {
               <div className="flex-1 min-w-0">
                 <p
                   className={`text-[10px] font-bold tracking-widest uppercase mb-0.5 ${
-                    isCurrent ? 'text-orange-500' : done ? 'text-green-600' : 'text-gray-400'
+                    isCurrent ? 'text-orange-700' : done ? 'text-green-600' : 'text-gray-400'
                   }`}
                 >
                   Tier {t.level}
@@ -252,7 +252,7 @@ function KindnessJourney({ total }: { total: number }) {
                 </span>
               )}
               {isCurrent && (
-                <span className="text-xs font-bold text-white bg-orange-500 px-2.5 py-1 rounded-full flex-shrink-0">CURRENT</span>
+                <span className="text-xs font-bold text-cocoa bg-orange-500 px-2.5 py-1 rounded-full flex-shrink-0">CURRENT</span>
               )}
               {locked && <span className="text-xs font-semibold text-gray-400 flex-shrink-0">LOCKED</span>}
             </div>
@@ -279,7 +279,7 @@ function GuestKindness() {
         <p className="text-xs text-gray-500 mb-4">Every order automatically donates 5% to stray dog rescue.</p>
         <Gauge percent={68} id="gaugeGradGuest" />
         <p className="text-2xl font-black text-gray-900 -mt-1">₹4,280</p>
-        <p className="text-xs font-bold text-orange-600 tracking-widest uppercase mt-0.5 mb-1">Raised this month</p>
+        <p className="text-xs font-bold text-orange-700 tracking-widest uppercase mt-0.5 mb-1">Raised this month</p>
         <p className="text-xs text-gray-500">68% of ₹5,000 monthly rescue goal</p>
       </div>
       <div className="bg-white rounded-2xl p-4 shadow-sm">
@@ -313,10 +313,10 @@ function GuestKindness() {
           <p className="text-xs text-center text-gray-400 pt-1">+ 2 more tiers to unlock</p>
         </div>
       </div>
-      <div className="bg-orange-500 rounded-2xl p-5 text-center text-white">
+      <div className="bg-orange-500 rounded-2xl p-5 text-center text-cocoa">
         <p className="font-bold mb-1">Track Your Personal Journey</p>
         <p className="text-xs text-orange-100 mb-4">Sign in to see your tier, contributions, and climb the kindness ladder.</p>
-        <button onClick={() => navigate('/login')} className="w-full bg-white text-orange-600 font-bold py-3 rounded-xl text-sm">
+        <button onClick={() => navigate('/login')} className="w-full bg-white text-orange-700 font-bold py-3 rounded-xl text-sm">
           Sign In to See My Tier
         </button>
       </div>
@@ -335,7 +335,7 @@ function MemberKindness({ orders }: { orders: Order[] }) {
       <KindnessProgress total={total} currentTier={tier} />
       <div className="grid grid-cols-2 gap-3">
         {[
-          { label: 'Total Raised', value: `₹${total.toLocaleString('en-IN')}`, color: 'text-orange-500' },
+          { label: 'Total Raised', value: `₹${total.toLocaleString('en-IN')}`, color: 'text-orange-700' },
           { label: 'Orders Made', value: String(count), color: 'text-amber-500' },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-2xl p-3 text-center shadow-sm">
@@ -347,7 +347,7 @@ function MemberKindness({ orders }: { orders: Order[] }) {
       {total > 0 ? (
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <p className="text-sm text-gray-600 leading-relaxed">
-            {firstName}'s 5% contribution of <span className="font-bold text-orange-600">₹{total.toLocaleString('en-IN')}</span> has
+            {firstName}'s 5% contribution of <span className="font-bold text-orange-700">₹{total.toLocaleString('en-IN')}</span> has
             funded emergency medical welfare for injured animals and critical rescue missions.
           </p>
         </div>
@@ -367,7 +367,7 @@ function MemberKindness({ orders }: { orders: Order[] }) {
         <div className="w-full h-2 bg-orange-100 rounded-full overflow-hidden">
           <div className="h-full bg-orange-400 rounded-full" style={{ width: `${goalPct}%`, transition: 'width 1s ease-out' }} />
         </div>
-        <p className="text-xs text-orange-600 mt-2 font-medium">
+        <p className="text-xs text-orange-700 mt-2 font-medium">
           ₹{total.toLocaleString('en-IN')} of ₹{MONTHLY_GOAL.toLocaleString('en-IN')} monthly goal
         </p>
       </div>

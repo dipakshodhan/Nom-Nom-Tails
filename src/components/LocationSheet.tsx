@@ -97,7 +97,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
               onClose()
             }}
             disabled={gpsStatus === 'loading'}
-            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border border-orange-200 bg-orange-50 text-orange-600 font-medium text-sm transition-colors active:bg-orange-100 disabled:opacity-60"
+            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl border border-orange-200 bg-orange-50 text-orange-700 font-medium text-sm transition-colors active:bg-orange-100 disabled:opacity-60"
           >
             {gpsStatus === 'loading' ? (
               <FiLoader size={18} className="animate-spin shrink-0" />
@@ -105,7 +105,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
               <FiNavigation size={18} className="shrink-0" />
             )}
             <div className="text-left">
-              <p className="font-semibold text-orange-600">Use current location</p>
+              <p className="font-semibold text-orange-700">Use current location</p>
               <p className="text-xs text-orange-400 font-normal">Using GPS</p>
             </div>
           </button>

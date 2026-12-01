@@ -19,7 +19,7 @@ npm install
 npm run dev          # http://localhost:5173, against the live API
 ```
 
-The brand images (banners, logo) and app icons live in `public/`, copied from nomnomtails.com. `npm run fetch-assets` downloads the banners and logo again; `apple-touch-icon.png`, `maskable-512.png` and `favicon-48.png` are made from the 512 px logo. Demo-mode product photos are bundled from `src/demo/img/`.
+Branding follows the Nom Nom Tails Care Collective brand kit: logos in `public/brand/` (SVG), app icons `icon-192/512.png`, `maskable-512.png`, `apple-touch-icon.png` and `favicon-48.png` made from the kit's profile picture and paw icon. Colours are tokens in `src/index.css` (the Tailwind orange and gray scales are rebuilt around brand orange #F48229 and brown #3B2A22; `cocoa`, `cream`, `peach` are added). Headlines use Baloo 2, body Nunito, tracked labels Montserrat (`.brand-label`). Buttons are brown pills; text on orange is brown. The home banners `heroaa.jpg`/`herob.jpg` come from nomnomtails.com (`npm run fetch-assets`). Demo-mode product photos are bundled from `src/demo/img/`.
 
 ### Environment
 

@@ -4,7 +4,41 @@
 }
 
 @theme {
+  /* Nom Nom Tails brand kit: Baloo 2 headlines, Nunito body, Montserrat tracked labels */
   --font-sans: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+  --font-display: "Baloo 2", "Nunito", system-ui, sans-serif;
+  --font-label: "Montserrat", "Nunito", system-ui, sans-serif;
+
+  /* Brand palette: orange #F48229, brown #3B2A22, cream #FFF6EE, peach #FDDCC2, orange-deep #B3560F.
+     The orange scale is rebuilt around the brand orange so existing utilities pick it up;
+     500 is the logo orange and 700 is orange-deep, the shade for orange text on light grounds. */
+  --color-orange-50: #fff6ee;
+  --color-orange-100: #feebda;
+  --color-orange-200: #fddcc2;
+  --color-orange-300: #f9b783;
+  --color-orange-400: #f69a50;
+  --color-orange-500: #f48229;
+  --color-orange-600: #d96c17;
+  --color-orange-700: #b3560f;
+  --color-orange-800: #8a420d;
+  --color-orange-900: #5e2e0c;
+
+  /* Warm neutrals: text is brand brown rather than black, surfaces lean cream. */
+  --color-gray-50: #fff6ee;
+  --color-gray-100: #f7efe8;
+  --color-gray-200: #ece1d8;
+  --color-gray-300: #d9cbc0;
+  --color-gray-400: #a8978b;
+  --color-gray-500: #7d6b60;
+  --color-gray-600: #65544a;
+  --color-gray-700: #524137;
+  --color-gray-800: #45342b;
+  --color-gray-900: #3b2a22;
+
+  --color-cocoa: #3b2a22;
+  --color-cocoa-soft: #52392d;
+  --color-cream: #fff6ee;
+  --color-peach: #fddcc2;
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -57,7 +91,8 @@ html {
 }
 
 body {
-  background-color: #f5f5f5;
+  background-color: var(--color-cream);
+  color: var(--color-cocoa);
   margin: 0;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -74,6 +109,40 @@ h1,
 h2,
 h3 {
   text-wrap: balance;
+}
+
+/* Headlines in Baloo 2 ExtraBold, like the logo */
+h1,
+h2,
+.font-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+/* Small tracked capitals, like "CARE COLLECTIVE" */
+.brand-label {
+  font-family: var(--font-label);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* Kibble dots: loose, jittered dots that fill empty space on brand grounds */
+.kibble {
+  background-image:
+    radial-gradient(circle, rgb(255 255 255 / 0.28) 0 6px, transparent 7px),
+    radial-gradient(circle, rgb(255 255 255 / 0.2) 0 4px, transparent 5px);
+  background-size: 72px 64px, 52px 58px;
+  background-position: 6px 10px, 30px 34px;
+}
+.kibble-orange {
+  background-image:
+    radial-gradient(circle, rgb(244 130 41 / 0.16) 0 6px, transparent 7px),
+    radial-gradient(circle, rgb(244 130 41 / 0.1) 0 4px, transparent 5px);
+  background-size: 72px 64px, 52px 58px;
+  background-position: 6px 10px, 30px 34px;
 }
 
 /* Tactile press feedback on every button. Tailwind 4 positions with the
@@ -120,7 +189,7 @@ img.fade-img.is-loaded {
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #f1f1f1 25%, #fafafa 37%, #f1f1f1 63%);
+  background: linear-gradient(90deg, #f7efe8 25%, #fffaf5 37%, #f7efe8 63%);
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;
 }

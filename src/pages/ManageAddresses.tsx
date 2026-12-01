@@ -105,7 +105,7 @@ export default function ManageAddresses() {
               return (
                 <div key={a.id} className="bg-white rounded-2xl shadow-sm p-4">
                   <div className="flex items-start justify-between mb-2">
-                    <span className="flex items-center gap-1.5 text-xs font-bold text-orange-600 bg-orange-50 border border-orange-100 px-2 py-0.5 rounded-full">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-orange-700 bg-orange-50 border border-orange-100 px-2 py-0.5 rounded-full">
                       {type.icon} {type.label}
                     </span>
                     <div className="flex items-center gap-3">
@@ -132,7 +132,7 @@ export default function ManageAddresses() {
                   setSavedId(null)
                   setFormOpen(true)
                 }}
-                className="flex items-center gap-2 w-full bg-white rounded-2xl shadow-sm px-4 py-4 text-orange-500 font-semibold text-sm border-2 border-dashed border-orange-200 hover:border-orange-400 transition-colors"
+                className="flex items-center gap-2 w-full bg-white rounded-2xl shadow-sm px-4 py-4 text-orange-700 font-semibold text-sm border-2 border-dashed border-orange-200 hover:border-orange-400 transition-colors"
               >
                 <FiPlus size={18} /> Add New Address
               </button>
@@ -146,7 +146,7 @@ export default function ManageAddresses() {
                       key={t}
                       onClick={() => setForm((f) => ({ ...f, type: t }))}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                        form.type === t ? 'bg-orange-500 text-white border-orange-500' : 'text-gray-500 border-gray-200 hover:border-orange-300'
+                        form.type === t ? 'bg-orange-500 text-cocoa border-orange-500' : 'text-gray-500 border-gray-200 hover:border-orange-300'
                       }`}
                     >
                       {ADDRESS_TYPES[t].icon} {ADDRESS_TYPES[t].label}
@@ -157,7 +157,7 @@ export default function ManageAddresses() {
                   type="button"
                   onClick={useGps}
                   disabled={locating}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-600 text-xs font-semibold mb-1 disabled:opacity-60"
+                  className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-orange-200 bg-orange-50 text-orange-700 text-xs font-semibold mb-1 disabled:opacity-60"
                 >
                   {locating ? <FiLoader size={13} className="animate-spin" /> : <FiNavigation size={13} />}
                   {locating ? 'Detecting…' : 'Use current GPS location'}
@@ -189,7 +189,7 @@ export default function ManageAddresses() {
                   <button
                     onClick={save}
                     disabled={saving || !!savedId}
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-70 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
+                    className="flex-1 flex items-center justify-center gap-1.5 bg-cocoa hover:bg-cocoa-soft disabled:opacity-70 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
                   >
                     {savedId ? (
                       <>

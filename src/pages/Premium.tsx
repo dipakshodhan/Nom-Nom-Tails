@@ -1,3 +1,4 @@
+import { GiPawPrint } from 'react-icons/gi'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -47,18 +48,24 @@ export default function Premium() {
     <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6">
       <div className="pt-6 pb-4 md:pt-10 md:pb-6">
         <div className="flex items-center gap-2 mb-1">
-          <FiStar size={20} className="text-orange-500" />
-          <span className="text-orange-500 font-semibold text-sm uppercase tracking-wide">Premium</span>
+          <FiStar size={20} className="text-orange-700" />
+          <span className="text-orange-700 font-semibold text-sm uppercase tracking-wide">Premium</span>
         </div>
         <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Meal Plans</h1>
         <p className="text-gray-400 text-sm md:text-base mt-1">Subscribe for daily fresh meals, delivered right to your door 🚪</p>
       </div>
-      <div className="relative overflow-hidden bg-gradient-to-r from-orange-500 to-orange-400 rounded-2xl md:rounded-3xl p-4 md:p-6 mb-5 md:mb-8 text-white shadow-lg shadow-orange-200/60">
-        <span className="absolute -right-4 -top-6 text-7xl md:text-8xl opacity-20 animate-float select-none" aria-hidden>🐾</span>
-        <p className="relative font-bold text-base md:text-lg mb-1">Why subscribe?</p>
+      <div className="relative overflow-hidden bg-orange-500 kibble rounded-2xl md:rounded-3xl p-4 md:p-6 mb-5 md:mb-8 text-cocoa shadow-lg shadow-orange-200/60">
+        <span className="absolute -right-6 -bottom-8 w-20 h-20 md:w-28 md:h-28 rounded-full bg-peach/50" aria-hidden />
+        <span className="absolute right-4 top-4 w-3 h-3 md:w-4 md:h-4 rounded-full bg-cocoa" aria-hidden />
+        <p className="relative flex items-center gap-2.5 font-display text-lg md:text-2xl mb-1">
+          <span className="w-9 h-9 md:w-11 md:h-11 rounded-full bg-white flex items-center justify-center shrink-0 animate-float" aria-hidden>
+            <GiPawPrint className="text-orange-500 w-5 h-5 md:w-6 md:h-6" />
+          </span>
+          Why subscribe?
+        </p>
         <div className="relative grid grid-cols-3 gap-2 md:gap-3 text-center text-xs md:text-sm font-semibold mt-2 md:max-w-xl">
           {['Save up to 20%', 'Daily delivery', 'Auto-renewal'].map((t, i) => (
-            <div key={t} className="stagger bg-white/20 backdrop-blur-sm rounded-xl py-2 md:py-2.5 px-1" style={{ '--i': i + 1 } as React.CSSProperties}>
+            <div key={t} className="stagger bg-white/85 text-cocoa rounded-full py-2 md:py-2.5 px-1" style={{ '--i': i + 1 } as React.CSSProperties}>
               {t}
             </div>
           ))}
