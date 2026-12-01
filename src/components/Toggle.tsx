@@ -1,6 +1,10 @@
-export default function Toggle({ enabled, onChange }: { enabled: boolean; onChange: () => void }) {
+export default function Toggle({ enabled, onChange, label }: { enabled: boolean; onChange: () => void; label?: string }) {
   return (
     <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      aria-label={label}
       onClick={onChange}
       className={`relative w-11 h-6 rounded-full transition-colors duration-200 ${enabled ? 'bg-orange-500' : 'bg-gray-200'}`}
     >

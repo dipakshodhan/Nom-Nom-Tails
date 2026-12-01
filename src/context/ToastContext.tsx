@@ -6,7 +6,7 @@ interface ToastState {
   visible: boolean
 }
 
-const ToastContext = createContext<{ showToast: (dishName: string) => void } | null>(null)
+const ToastContext = createContext<{ showToast: (dishName: string, message?: string) => void } | null>(null)
 
 export function useToast() {
   const ctx = useContext(ToastContext)
@@ -18,9 +18,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState>({ message: '', dishName: '', visible: false })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const showToast = useCallback((dishName: string) => {
+  const showToast = useCallback((dishName: string, message = 'Added to cart!') => {
     if (timer.current) clearTimeout(timer.current)
-    setToast({ message: 'Added to cart!', dishName, visible: true })
+    setToast({ message, dishName, visible: true })
     timer.current = setTimeout(() => setToast((t) => ({ ...t, visible: false })), 2500)
   }, [])
 
@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function CartToast({ toast }: { toast: ToastState }) {
   return (
     <div
-      className={`fixed bottom-24 md:bottom-8 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out ${
+      className={`fixed bottom-[calc(env(safe-area-inset-bottom)+9.5rem)] md:bottom-8 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out ${
         toast.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
       }`}
     >
@@ -43,7 +43,7 @@ function CartToast({ toast }: { toast: ToastState }) {
         <span className="text-lg">🛒</span>
         <div className="flex flex-col leading-tight">
           <span className="text-xs font-semibold text-orange-400 truncate max-w-[140px]">{toast.dishName}</span>
-          <span className="text-xs text-gray-300">Added to cart!</span>
+          <span className="text-xs text-gray-300">{toast.message}</span>
         </div>
         <span className="ml-auto text-green-400 text-base">✓</span>
       </div>

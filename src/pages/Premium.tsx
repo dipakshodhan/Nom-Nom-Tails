@@ -32,7 +32,7 @@ export default function Premium() {
     if (!token) return
     subscriptionsApi
       .listMine(token)
-      .then((subs) => setSubscribed(new Set(subs.filter((s) => s.status === 'ACTIVE').map((s) => s.mealPlanId))))
+      .then((subs) => setSubscribed(new Set(subs.filter((s) => s.status === 'ACTIVE' || s.status === 'PAUSED').map((s) => s.mealPlanId))))
       .catch(() => {})
   }, [token])
 
@@ -53,6 +53,22 @@ export default function Premium() {
         </div>
         <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Meal Plans</h1>
         <p className="text-gray-400 text-sm md:text-base mt-1">Subscribe for daily fresh meals, delivered right to your door 🚪</p>
+        {subscribed.size > 0 && (
+          <button
+            onClick={() => navigate('/subscriptions')}
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-700 bg-orange-50 border border-orange-100 px-3.5 py-1.5 rounded-full"
+          >
+            Pause, skip or change my plan →
+          </button>
+        )}
+        {user && (
+          <button
+            onClick={() => navigate('/pets')}
+            className="mt-3 ml-2 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 bg-white border border-gray-200 px-3.5 py-1.5 rounded-full"
+          >
+            Which plan suits my dog?
+          </button>
+        )}
       </div>
       <div className="relative overflow-hidden bg-orange-500 kibble rounded-2xl md:rounded-3xl p-4 md:p-6 mb-5 md:mb-8 text-cocoa shadow-lg shadow-orange-200/60">
         <span className="absolute -right-6 -bottom-8 w-20 h-20 md:w-28 md:h-28 rounded-full bg-peach/50" aria-hidden />

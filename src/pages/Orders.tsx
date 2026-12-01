@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiPackage, FiSearch } from 'react-icons/fi'
+import { FiArrowLeft, FiPackage, FiRotateCcw, FiSearch } from 'react-icons/fi'
+import { useReorder } from '../hooks/useReorder'
 import { useAuth } from '../context/AuthContext'
 import { OrdersApi } from '../lib/api'
 import { toRupees } from '../lib/money'
@@ -34,7 +35,7 @@ function orderNumber(id: string) {
   return id.replace('ord', '').toUpperCase().slice(0, 8)
 }
 
-function OrderCard({ order }: { order: Order }) {
+function OrderCard({ order, onReorder, busy }: { order: Order; onReorder: (o: Order) => void; busy: boolean }) {
   const status = STATUS_STYLES[order.status] ?? { label: order.status, className: 'text-gray-500 bg-gray-50 border-gray-200' }
   const qty = order.items.reduce((sum, i) => sum + i.quantity, 0)
   return (
@@ -68,8 +69,12 @@ function OrderCard({ order }: { order: Order }) {
         </div>
       </div>
       <div className="flex items-center justify-between">
-        <button className="px-4 py-1.5 border border-gray-200 rounded-full text-sm font-medium text-gray-600 hover:border-orange-300 hover:text-orange-700 transition-colors">
-          Details
+        <button
+          onClick={() => onReorder(order)}
+          disabled={busy}
+          className="flex items-center gap-1.5 px-4 py-1.5 bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 rounded-full text-sm font-semibold text-white transition-colors"
+        >
+          {busy ? <span className="loading loading-spinner loading-xs" /> : <FiRotateCcw size={13} />} Reorder
         </button>
         <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${status.className}`}>{status.label}</span>
       </div>
@@ -88,6 +93,7 @@ export default function Orders() {
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const { reorder, busy } = useReorder()
 
   useEffect(() => {
     if (!token) {
@@ -174,7 +180,7 @@ export default function Orders() {
             )}
           </div>
         ) : (
-          visible.map((o) => <OrderCard key={o.id} order={o} />)
+          visible.map((o) => <OrderCard key={o.id} order={o} onReorder={reorder} busy={busy === o.id} />)
         )}
       </div>
     </div>

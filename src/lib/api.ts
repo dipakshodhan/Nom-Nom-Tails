@@ -10,6 +10,10 @@ import type {
   ServiceableArea,
   Subscription,
   Day,
+  Impact,
+  Pet,
+  PetInput,
+  SubscriptionChange,
   User,
 } from '../types'
 
@@ -82,6 +86,30 @@ export class MeApi {
       await fetch(`${this.baseUrl}/api/me`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
   }
+  /** Community dogs fed and kindness raised, from paid, non-cancelled orders. */
+  async impact(token: string) {
+    return handle<Impact>(await fetch(`${this.baseUrl}/api/me/impact`, { headers: authHeaders(token) }))
+  }
+}
+
+export class PetsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async list(token: string) {
+    return handle<Pet[]>(await fetch(`${this.baseUrl}/api/me/pets`, { headers: authHeaders(token) }))
+  }
+  async create(token: string, body: PetInput) {
+    return handle<Pet>(
+      await fetch(`${this.baseUrl}/api/me/pets`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async update(token: string, id: string, body: Partial<PetInput>) {
+    return handle<Pet>(
+      await fetch(`${this.baseUrl}/api/me/pets/${id}`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
+    )
+  }
+  async remove(token: string, id: string) {
+    return handle(await fetch(`${this.baseUrl}/api/me/pets/${id}`, { method: 'DELETE', headers: authHeaders(token) }))
+  }
 }
 
 export interface ServerCartItem {
@@ -125,6 +153,9 @@ export class ProductsApi {
   constructor(private baseUrl = API_BASE) {}
   async list() {
     return handle<Product[]>(await fetch(`${this.baseUrl}/api/products`, { headers: jsonHeaders() }))
+  }
+  async get(id: string) {
+    return handle<Product>(await fetch(`${this.baseUrl}/api/products/${encodeURIComponent(id)}`, { headers: jsonHeaders() }))
   }
 }
 
@@ -203,6 +234,16 @@ export class SubscriptionsApi {
   }
   async listMine(token: string) {
     return handle<Subscription[]>(await fetch(`${this.baseUrl}/api/customer/subscriptions`, { headers: authHeaders(token) }))
+  }
+  /** Pause, resume, skip a delivery, change plan or day, or auto-renewal. */
+  async update(token: string, id: string, change: SubscriptionChange) {
+    return handle<Subscription>(
+      await fetch(`${this.baseUrl}/api/customer/subscriptions/${id}`, {
+        method: 'PATCH',
+        headers: authHeaders(token),
+        body: JSON.stringify(change),
+      }),
+    )
   }
 }
 

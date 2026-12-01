@@ -46,6 +46,31 @@ export const products: Product[] = [
   },
 ]
 
+// Ingredient details are SAMPLE values for the demo only, so the dish page can be previewed.
+// The real ones are entered by the kitchen on the admin page (Products > Edit).
+const sampleDetails: Record<string, Partial<Product>> = {
+  cmp4actgq001507ryr3pc7rpy: {
+    ingredients: ['Chicken', 'Rice', 'Pumpkin', 'Turmeric'],
+    allergens: ['chicken', 'rice'],
+    nutrition: { kcalPer100g: 140, proteinPct: 11, fatPct: 5, fibrePct: 1, moisturePct: 70 },
+    benefits: 'A filling, gentle bowl: lean chicken for protein, rice for slow energy and pumpkin for easy digestion. Made for dogs who live outdoors.',
+    isCommunityMeal: true,
+  },
+  cmp5humwo003k07ry9rkjnyrj: {
+    ingredients: ['Boneless chicken', 'Carrot', 'Beans', 'Spinach'],
+    allergens: ['chicken'],
+    nutrition: { kcalPer100g: 125, proteinPct: 15, fatPct: 5, fibrePct: 1.5, moisturePct: 72 },
+    benefits: 'Lean muscle meat with vegetables for fibre and vitamins, pre-portioned so daily feeding stays consistent.',
+  },
+  cmp5hwcb5003o07ryhf1tvl9k: {
+    ingredients: ['Chicken', 'Chicken liver', 'Chicken gizzard'],
+    allergens: ['chicken'],
+    nutrition: { kcalPer100g: 150, proteinPct: 17, fatPct: 7, moisturePct: 70 },
+    benefits: 'Liver brings iron and vitamin A, gizzards bring zinc. Twice a week tops up what muscle meat alone misses.',
+  },
+}
+for (const p of products) Object.assign(p, sampleDetails[p.id] ?? {})
+
 export const mealPlans: MealPlan[] = [
   {
     id: 'cmpid9fay001w07o54sjay16s',

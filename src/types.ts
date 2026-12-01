@@ -6,7 +6,27 @@ export interface User {
   isLoyalty?: boolean
 }
 
-export interface Product {
+export const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy'] as const
+export type Allergen = (typeof ALLERGENS)[number]
+
+export interface Nutrition {
+  kcalPer100g?: number
+  proteinPct?: number
+  fatPct?: number
+  fibrePct?: number
+  moisturePct?: number
+}
+
+/** Ingredient transparency. Older API builds don't send these, so every field is optional. */
+export interface FoodDetails {
+  ingredients?: string[]
+  allergens?: Allergen[]
+  nutrition?: Nutrition | null
+  benefits?: string
+  isCommunityMeal?: boolean
+}
+
+export interface Product extends FoodDetails {
   id: string
   name: string
   description: string
@@ -17,7 +37,7 @@ export interface Product {
   updatedAt?: string
 }
 
-export interface Dish {
+export interface Dish extends FoodDetails {
   id: string
   name: string
   description: string
@@ -34,6 +54,7 @@ export interface MealPlanDish {
   price: number
   imageUrl?: string
   isActive: boolean
+  allergens?: Allergen[]
 }
 
 export interface MealPlan {
@@ -98,7 +119,7 @@ export interface Order {
   deliveryDate: string
   /** Lines can reference a dish or a product, mirroring the cart. */
   items: OrderItem[]
-  settlement?: { totalAmount: number | null } | null
+  settlement?: { totalAmount: number | null; status?: 'UNSETTLED' | 'PARTIAL' | 'SETTLED' } | null
   /** Kindness contributions added to this order at checkout. */
   contributions?: { campaign: string; amount: number; status: 'PENDING' | 'SUCCESS' | 'FAILED' }[]
 }
@@ -116,6 +137,45 @@ export interface Subscription {
   id: string
   mealPlanId: string
   status: string
+  mealPlanName?: string
+  deliveryDay?: Day | null
+  startDate?: string
+  endDate?: string
+  isAutoRenew?: boolean
+  price?: number
+  pausedFrom?: string | null
+  pausedUntil?: string | null
+  skippedDates?: string[]
+}
+
+export type SubscriptionChange =
+  | { action: 'pause'; resumeOn?: string | null }
+  | { action: 'resume' }
+  | { action: 'skip'; date: string }
+  | { action: 'unskip'; date: string }
+  | { action: 'change'; mealPlanId?: string; deliveryDay?: Day }
+  | { action: 'autoRenew'; isAutoRenew: boolean }
+
+export type Activity = 'LOW' | 'NORMAL' | 'HIGH'
+
+export interface PetInput {
+  name: string
+  ageMonths: number
+  weightKg: number
+  activity: Activity
+  isNeutered: boolean
+  allergies: Allergen[]
+}
+
+export interface Pet extends PetInput {
+  id: string
+}
+
+/** GET /api/me/impact: counts only paid, non-cancelled orders. */
+export interface Impact {
+  paidOrders: number
+  communityDogsFed: number
+  kindnessRupees: number
 }
 
 export interface AppNotification {

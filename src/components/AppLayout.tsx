@@ -1,15 +1,23 @@
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { FiDownload } from 'react-icons/fi'
+import { useCart } from '../context/CartContext'
 import { usePwaInstall } from '../hooks/usePwaInstall'
 import BottomNav from './BottomNav'
+import InstallBanner from './InstallBanner'
 import InstallPrompt from './InstallPrompt'
+import StickyCartBar from './StickyCartBar'
 import TopNav from './TopNav'
+
+// Screens with their own checkout button don't need the phone cart bar.
+const NO_CART_BAR = ['/cart', '/checkout']
 
 export default function AppLayout() {
   const { canInstall } = usePwaInstall()
   const [showInstall, setShowInstall] = useState(false)
   const { pathname } = useLocation()
+  const { totalItems } = useCart()
+  const cartBar = totalItems > 0 && !NO_CART_BAR.includes(pathname)
   return (
     <div className="min-h-screen bg-gray-50">
       <TopNav />
@@ -23,10 +31,12 @@ export default function AppLayout() {
         </button>
       )}
       {/* Keyed on the path so each tab change replays the entrance animation. */}
-      <div key={pathname} className="pb-24 md:pb-12 animate-page-in">
+      <div key={pathname} className={`${cartBar ? 'pb-40' : 'pb-24'} md:pb-12 animate-page-in`}>
         <Outlet />
       </div>
       <InstallPrompt open={showInstall} onClose={() => setShowInstall(false)} />
+      {cartBar && <StickyCartBar />}
+      {!showInstall && <InstallBanner onShowSteps={() => setShowInstall(true)} aboveCartBar={cartBar} />}
       <BottomNav />
     </div>
   )

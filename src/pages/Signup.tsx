@@ -25,7 +25,8 @@ export default function Signup() {
     setLoading(true)
     try {
       await register(name, email, password)
-      navigate(from, { replace: true })
+      // Ask about their dog first, so we can suggest a meal plan and portion. They can skip it.
+      navigate('/pets/new', { replace: true, state: { onboarding: true, from } })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign up failed')
     } finally {

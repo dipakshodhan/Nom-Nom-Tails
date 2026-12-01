@@ -32,7 +32,7 @@ Branding follows the Nom Nom Tails Care Collective brand kit: logos in `public/b
 
 ### Demo mode
 
-`VITE_DEMO=true npm run dev` (or `npm run build:demo`) runs the whole app without the backend. Requests to the API are answered from `src/demo/`, and state (account, cart, addresses, orders, subscriptions) is kept in `localStorage`. Any email and an 8+ character password signs in. Products and meal plans are real data copied from the live API; the sample campaign is made up because the API only returns it to signed-in users.
+`VITE_DEMO=true npm run dev` (or `npm run build:demo`) runs the whole app without the backend. In demo mode an order counts as delivered and paid a minute after it's placed (so the kindness counter can be previewed), and the ingredient details in `src/demo/data.ts` are sample values. Requests to the API are answered from `src/demo/`, and state (account, cart, addresses, orders, subscriptions) is kept in `localStorage`. Any email and an 8+ character password signs in. Products and meal plans are real data copied from the live API; the sample campaign is made up because the API only returns it to signed-in users.
 
 ## Screens
 
@@ -44,12 +44,14 @@ Branding follows the Nom Nom Tails Care Collective brand kit: logos in `public/b
 | `/cart` | Cart and bill summary |
 | `/checkout` | Address, delivery calendar, kindness contribution, campaigns, order success with shareable badge |
 | `/kindness` | Community meter (guests) or personal tiers and progress (signed in) |
-| `/profile` | Account hub, order shortcuts, logout |
-| `/orders` | Order history with status filters and search |
+| `/profile` | Account hub: kindness impact counter ("You've fed 12 community dogs") with shareable badges, my pets, my meal plans, order shortcuts, logout |
+| `/orders` | Order history with status filters, search and one-tap reorder |
 | `/profile/edit`, `/profile/address`, `/profile/notifications`, `/profile/settings` | Account settings |
 | `/notifications` | Notification inbox |
 | `/login`, `/signup` | Auth |
-| `/dish/:id` | Dish detail (opened with the dish in router state) |
+| `/dish/:id` | Dish detail: ingredients, nutrition, why it's good for dogs, allergy warnings for your pets (loads by id, so it can be linked) |
+| `/pets`, `/pets/new`, `/pets/:id` | Pet profiles (asked right after sign-up) with a daily portion and the meal plan that suits each pet |
+| `/subscriptions` | My meal plans: pause, skip a delivery, change plan or day, auto-renewal |
 
 ## Project layout
 

@@ -11,11 +11,14 @@ import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
 import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { useUserLocation } from '../hooks/useUserLocation'
-import { NotificationsApi, ProductsApi } from '../lib/api'
-import type { Product } from '../types'
+import ReorderCard from '../components/ReorderCard'
+import { lastReorderable } from '../hooks/useReorder'
+import { NotificationsApi, OrdersApi, ProductsApi } from '../lib/api'
+import type { Order, Product } from '../types'
 
 const notificationsApi = new NotificationsApi()
 const productsApi = new ProductsApi()
+const ordersApi = new OrdersApi()
 
 const PROMISES = [
   { emoji: '🍳', text: 'Cooked fresh every morning' },
@@ -36,6 +39,7 @@ export default function Home() {
   const [search, setSearch] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [lastOrder, setLastOrder] = useState<Order | undefined>()
   const { status, location, requestLocation, setManualLocation } = useUserLocation(token)
 
   useEffect(() => {
@@ -48,6 +52,14 @@ export default function Home() {
 
   useEffect(() => {
     if (token) notificationsApi.getUnreadCount(token).then(setUnread).catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    if (!token) return setLastOrder(undefined)
+    ordersApi
+      .listMine(token)
+      .then((list) => setLastOrder(lastReorderable(list)))
+      .catch(() => {})
   }, [token])
 
   const q = search.toLowerCase()
@@ -103,6 +115,8 @@ export default function Home() {
             What would your furry friend like today?
           </p>
         </div>
+
+        {lastOrder && <ReorderCard order={lastOrder} />}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5 mb-4 md:mb-6">
           <OrderBanner href={WHATSAPP_ORDER_URL} index={0} />

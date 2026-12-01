@@ -1,5 +1,5 @@
 import { API_BASE } from '../lib/api'
-import type { Address, AppNotification, CartItem, Order, Subscription, User } from '../types'
+import type { Address, AppNotification, CartItem, Order, Pet, Subscription, User } from '../types'
 import { campaigns, mealPlans, products, serviceableAreas } from './data'
 
 /**
@@ -19,6 +19,7 @@ interface DemoDb {
   subscriptions: Record<string, Subscription[]>
   notifications: Record<string, AppNotification[]>
   location: Record<string, { lat: number; lng: number; displayName: string }>
+  pets?: Record<string, Pet[]>
 }
 
 function load(): DemoDb {
@@ -64,6 +65,10 @@ async function handle(method: string, path: string, headers: Headers, body: any,
 
   // Public endpoints
   if (method === 'GET' && path === '/api/products') return ok(products)
+  if (method === 'GET' && path.startsWith('/api/products/')) {
+    const p = products.find((x) => x.id === decodeURIComponent(path.split('/').pop() ?? ''))
+    return p ? ok(p) : fail('Product not found', 404)
+  }
   if (method === 'GET' && path === '/api/meal-plans') return ok(mealPlans)
   if (method === 'GET' && path === '/api/serviceable-areas') return ok(serviceableAreas)
   if (method === 'GET' && path === '/api/check-pincode') {
@@ -113,6 +118,44 @@ async function handle(method: string, path: string, headers: Headers, body: any,
       save(db)
       return ok(publicUser(user))
     }
+  }
+
+  // Pets
+  const pets = ((db.pets ??= {})[uid] ??= [])
+  if (path === '/api/me/pets' && method === 'GET') return ok(pets)
+  if (path === '/api/me/pets' && method === 'POST') {
+    if (!body?.name || !(body.weightKg > 0) || !(body.ageMonths > 0)) return fail("Enter your pet's name, age and weight.")
+    const pet = { id: id('pet'), ...body }
+    pets.push(pet)
+    save(db)
+    return ok(pet, 201)
+  }
+  if (path.startsWith('/api/me/pets/')) {
+    const idx = pets.findIndex((p) => p.id === path.split('/').pop())
+    if (idx < 0) return fail('Pet not found', 404)
+    if (method === 'PATCH') {
+      pets[idx] = { ...pets[idx], ...body }
+      save(db)
+      return ok(pets[idx])
+    }
+    if (method === 'DELETE') {
+      pets.splice(idx, 1)
+      save(db)
+      return new Response(null, { status: 204 })
+    }
+  }
+
+  // Kindness impact: paid, non-cancelled orders only (see demoSettle below).
+  if (path === '/api/me/impact' && method === 'GET') {
+    const paid = (db.orders[uid] ?? []).map(demoSettle).filter((o) => o.status !== 'CANCELLED' && o.settlement?.status === 'SETTLED')
+    let kindnessRupees = 0
+    let communityDogsFed = 0
+    for (const o of paid) {
+      const paise = o.items.reduce((sum, i) => sum + (i.dish ?? i.product)!.price * i.quantity, 0)
+      kindnessRupees += Math.round((paise / 100) * 0.05)
+      for (const i of o.items) if (products.find((p) => p.id === (i.dish ?? i.product)?.id)?.isCommunityMeal) communityDogsFed += i.quantity
+    }
+    return ok({ paidOrders: paid.length, communityDogsFed, kindnessRupees })
   }
 
   // Cart
@@ -194,7 +237,7 @@ async function handle(method: string, path: string, headers: Headers, body: any,
   if (path.startsWith('/api/customer/campaigns/') && method === 'POST') return ok({ id: id('ctb') }, 201)
 
   const orders = (db.orders[uid] ??= [])
-  if (path === '/api/customer/orders' && method === 'GET') return ok([...orders].reverse())
+  if (path === '/api/customer/orders' && method === 'GET') return ok([...orders].reverse().map(demoSettle))
   if (path === '/api/customer/orders' && method === 'POST') {
     const addr = (db.addresses[uid] ?? []).find((a) => a.id === body.addressId)
     if (!addr || !serviceableAreas.some((a) => a.pincode === addr.pin)) {
@@ -214,7 +257,7 @@ async function handle(method: string, path: string, headers: Headers, body: any,
       createdAt: new Date().toISOString(),
       deliveryDate: body.deliveryDate,
       items,
-      settlement: { totalAmount: total },
+      settlement: { totalAmount: total, status: 'UNSETTLED' },
     }
     orders.push(order)
     notes.push({
@@ -230,15 +273,130 @@ async function handle(method: string, path: string, headers: Headers, body: any,
   }
 
   const subs = (db.subscriptions[uid] ??= [])
-  if (path === '/api/customer/subscriptions' && method === 'GET') return ok(subs)
+  if (path === '/api/customer/subscriptions' && method === 'GET') {
+    for (const s of subs) {
+      if (s.status === 'PAUSED' && s.pausedUntil && s.pausedUntil <= today()) Object.assign(s, { status: 'ACTIVE', pausedFrom: null, pausedUntil: null })
+    }
+    save(db)
+    return ok([...subs].reverse())
+  }
   if (path === '/api/customer/subscriptions' && method === 'POST') {
-    const s = { id: id('sub'), mealPlanId: body.mealPlanId, status: 'ACTIVE' }
+    const plan = mealPlans.find((m) => m.id === body.mealPlanId)
+    const months = Math.max(1, Math.round((Date.parse(body.endDate) - Date.parse(body.startDate)) / 86400000 / 30.44))
+    const s: Subscription = {
+      id: id('sub'),
+      mealPlanId: body.mealPlanId,
+      mealPlanName: plan?.name,
+      status: 'ACTIVE',
+      deliveryDay: body.deliveryDay,
+      startDate: body.startDate,
+      endDate: body.endDate,
+      isAutoRenew: !!body.isAutoRenew,
+      price: (plan?.price ?? 0) * months,
+      pausedFrom: null,
+      pausedUntil: null,
+      skippedDates: [],
+    }
     subs.push(s)
     save(db)
     return ok(s, 201)
   }
+  if (path.startsWith('/api/customer/subscriptions/') && method === 'PATCH') {
+    const s = subs.find((x) => x.id === path.split('/').pop())
+    if (!s) return fail('Subscription not found', 404)
+    let result: string
+    try {
+      result = changeSubscription(s, body)
+    } catch (e) {
+      return fail((e as Error).message)
+    }
+    notes.push({ id: id('ntf'), type: 'SUBSCRIPTION_UPDATED', title: `${s.mealPlanName ?? 'Subscription'} updated`, body: result, isRead: false, createdAt: new Date().toISOString() })
+    save(db)
+    return ok(s)
+  }
 
   return fail(`Demo API has no handler for ${method} ${path}`, 404)
+}
+
+const today = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
+const addDays = (date: string, n: number) => {
+  const d = new Date(`${date}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+const WEEK = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+const weekday = (date: string) => WEEK[new Date(`${date}T00:00:00Z`).getUTCDay()]
+function deliveries(day: string, from: string, to: string, skipped: string[]) {
+  let n = 0
+  for (let d = from; d < to; d = addDays(d, 1)) if (weekday(d) === day && !skipped.includes(d)) n++
+  return n
+}
+
+/**
+ * Demo only: there is no kitchen to mark orders paid, so an order counts as delivered and paid a
+ * minute after it's placed. That lets the kindness counter and badges be previewed.
+ */
+function demoSettle(o: Order): Order {
+  if (o.status !== 'PENDING' || Date.now() - Date.parse(o.createdAt) < 60_000) return o
+  return { ...o, status: 'DELIVERED', settlement: { totalAmount: o.settlement?.totalAmount ?? null, status: 'SETTLED' } }
+}
+
+/** Same rules as the real API (backend/src/routes/customer.ts). Returns the note, or an error message. */
+function changeSubscription(s: Subscription, body: any): string {
+  const tomorrow = addDays(today(), 1)
+  const skipped = s.skippedDates ?? []
+  const day = s.deliveryDay ?? 'MONDAY'
+  if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.endDate ?? '') < tomorrow) throw new Error('This subscription has ended.')
+  switch (body.action) {
+    case 'pause': {
+      if (s.status !== 'ACTIVE') throw new Error('This subscription is already paused.')
+      const until = body.resumeOn ?? null
+      Object.assign(s, { status: 'PAUSED', pausedFrom: tomorrow, pausedUntil: until })
+      if (until) s.endDate = addDays(s.endDate!, 7 * deliveries(day, tomorrow, until, skipped))
+      return until ? `Paused until ${until}.` : 'Paused until you resume it.'
+    }
+    case 'resume': {
+      if (s.status !== 'PAUSED' || !s.pausedFrom) throw new Error('This subscription is not paused.')
+      const planned = s.pausedUntil ? deliveries(day, s.pausedFrom, s.pausedUntil, skipped) : 0
+      const actual = tomorrow > s.pausedFrom ? deliveries(day, s.pausedFrom, tomorrow, skipped) : 0
+      Object.assign(s, { status: 'ACTIVE', pausedFrom: null, pausedUntil: null, endDate: addDays(s.endDate!, 7 * (actual - planned)) })
+      return 'Resumed. Deliveries restart from tomorrow.'
+    }
+    case 'skip':
+      if (s.status !== 'ACTIVE') throw new Error('Resume this subscription before skipping a delivery.')
+      if (body.date < tomorrow || weekday(body.date) !== day || skipped.includes(body.date)) throw new Error("That delivery can't be skipped.")
+      s.skippedDates = [...skipped, body.date].sort()
+      s.endDate = addDays(s.endDate!, 7)
+      return `Skipped the delivery on ${body.date}.`
+    case 'unskip':
+      if (!skipped.includes(body.date)) throw new Error('That delivery is not skipped.')
+      s.skippedDates = skipped.filter((d) => d !== body.date)
+      s.endDate = addDays(s.endDate!, -7)
+      return `The delivery on ${body.date} is back on.`
+    case 'change': {
+      let note = ''
+      if (body.mealPlanId && body.mealPlanId !== s.mealPlanId) {
+        const plan = mealPlans.find((m) => m.id === body.mealPlanId)
+        const old = mealPlans.find((m) => m.id === s.mealPlanId)
+        if (!plan) throw new Error('That meal plan is no longer available.')
+        s.price = old?.price ? Math.round(((s.price ?? 0) * plan.price) / old.price) : plan.price
+        Object.assign(s, { mealPlanId: plan.id, mealPlanName: plan.name })
+        note = `Switched to ${plan.name}.`
+      }
+      if (body.deliveryDay && body.deliveryDay !== day) {
+        if (s.status === 'PAUSED') throw new Error('Resume this subscription before changing the delivery day.')
+        const upcoming = skipped.filter((d) => d >= tomorrow)
+        Object.assign(s, { deliveryDay: body.deliveryDay, skippedDates: skipped.filter((d) => d < tomorrow), endDate: addDays(s.endDate!, -7 * upcoming.length) })
+        note += ' Delivery day changed.'
+      }
+      if (!note) throw new Error('Choose a different meal plan or delivery day.')
+      return note.trim()
+    }
+    case 'autoRenew':
+      s.isAutoRenew = !!body.isAutoRenew
+      return body.isAutoRenew ? 'Auto-renewal is on.' : 'Auto-renewal is off.'
+  }
+  throw new Error('Unknown change.')
 }
 
 export function installDemoApi() {

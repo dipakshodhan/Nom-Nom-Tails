@@ -1,4 +1,5 @@
 import { FiMinus, FiPlus } from 'react-icons/fi'
+import { Link } from 'react-router-dom'
 import FadeImage from './FadeImage'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
@@ -24,7 +25,7 @@ export default function ProductCard({ product }: { product: Product }) {
 
   return (
     <div className="lift group w-full bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
-      <div className="relative overflow-hidden">
+      <Link to={`/dish/${product.id}`} state={{ product }} className="relative overflow-hidden block" aria-label={`${product.name}: ingredients and details`}>
         {product.imageUrl ? (
           <FadeImage
             src={product.imageUrl}
@@ -39,9 +40,16 @@ export default function ProductCard({ product }: { product: Product }) {
             <span className="text-4xl">🛍️</span>
           </div>
         )}
-      </div>
+        {(product.ingredients?.length ?? 0) > 0 && (
+          <span className="absolute bottom-2 left-2 bg-white/90 text-cocoa text-[10px] font-semibold px-2 py-0.5 rounded-full backdrop-blur-sm">
+            See what's inside
+          </span>
+        )}
+      </Link>
       <div className="p-3 flex flex-col gap-1 flex-1">
-        <h3 className="font-bold text-gray-800 text-sm md:text-[15px] leading-tight">{product.name}</h3>
+        <Link to={`/dish/${product.id}`} state={{ product }} className="font-bold text-gray-800 text-sm md:text-[15px] leading-tight hover:text-orange-700">
+          {product.name}
+        </Link>
         {product.description ? <p className="text-gray-400 text-xs line-clamp-2">{product.description}</p> : null}
         <div className="flex items-center justify-between mt-auto pt-2">
           <span className="font-bold text-gray-900 text-sm">₹{toRupees(product.price)}</span>

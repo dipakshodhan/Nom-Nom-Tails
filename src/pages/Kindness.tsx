@@ -2,11 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiCheck, FiLoader, FiLock } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
-import { OrdersApi } from '../lib/api'
-import { kindnessFromOrders } from '../lib/kindness'
-import type { Order } from '../types'
-
-const ordersApi = new OrdersApi()
+import { useImpact } from '../hooks/useImpact'
 const MONTHLY_GOAL = 5000
 const PAW_COUNT = 12
 const LIFETIME_SCALE = 50000
@@ -324,9 +320,9 @@ function GuestKindness() {
   )
 }
 
-function MemberKindness({ orders }: { orders: Order[] }) {
+/** Totals come from paid, non-cancelled orders only. */
+function MemberKindness({ total, count }: { total: number; count: number }) {
   const { user } = useAuth()
-  const { total, count } = kindnessFromOrders(orders)
   const goalPct = Math.min(100, Math.round((total / MONTHLY_GOAL) * 100))
   const tier = tierFor(total)
   const firstName = user?.name?.split(' ')[0] ?? 'Your'
@@ -336,7 +332,7 @@ function MemberKindness({ orders }: { orders: Order[] }) {
       <div className="grid grid-cols-2 gap-3">
         {[
           { label: 'Total Raised', value: `₹${total.toLocaleString('en-IN')}`, color: 'text-orange-700' },
-          { label: 'Orders Made', value: String(count), color: 'text-amber-500' },
+          { label: 'Paid Orders', value: String(count), color: 'text-amber-500' },
         ].map((s) => (
           <div key={s.label} className="bg-white rounded-2xl p-3 text-center shadow-sm">
             <p className={`text-xl font-black ${s.color}`}>{s.value}</p>
@@ -378,12 +374,7 @@ function MemberKindness({ orders }: { orders: Order[] }) {
 export default function Kindness() {
   const navigate = useNavigate()
   const { token } = useAuth()
-  const [orders, setOrders] = useState<Order[] | null>(null)
-  const loading = !!token && orders === null
-
-  useEffect(() => {
-    if (token) ordersApi.listMine(token).then(setOrders).catch(() => setOrders([]))
-  }, [token])
+  const { impact, loading } = useImpact(token)
 
   return (
     <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-28">
@@ -398,7 +389,7 @@ export default function Kindness() {
           <FiLoader size={18} className="animate-spin" /> Loading your impact…
         </div>
       ) : token ? (
-        <MemberKindness orders={orders ?? []} />
+        <MemberKindness total={impact?.kindnessRupees ?? 0} count={impact?.paidOrders ?? 0} />
       ) : (
         <GuestKindness />
       )}
