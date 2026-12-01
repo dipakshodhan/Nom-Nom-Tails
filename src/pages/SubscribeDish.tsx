@@ -37,7 +37,7 @@ export default function SubscribeDish() {
   const tomorrow = addDays(todayIST(), 1)
   const [term, setTerm] = useState<PlanTerm>(state?.term ?? 'MONTH')
   const [startDate, setStartDate] = useState(tomorrow)
-  const [autoRenew, setAutoRenew] = useState(true)
+  const [autoRenew, setAutoRenew] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; code?: string } | null>(null)
   const [done, setDone] = useState<{ endDate: string; price: number } | null>(null)
@@ -221,11 +221,11 @@ export default function SubscribeDish() {
           <div className="flex items-center gap-3">
             <FiRefreshCw className="text-orange-700" />
             <div>
-              <p className="text-sm font-semibold text-gray-800">Auto-renew</p>
-              <p className="text-xs text-gray-400">Keep it coming when the plan ends</p>
+              <p className="text-sm font-semibold text-gray-800">I'd like to renew</p>
+              <p className="text-xs text-gray-400">We'll get in touch to renew when the plan ends</p>
             </div>
           </div>
-          <Toggle label="Auto-renew" enabled={autoRenew} onChange={() => setAutoRenew((v) => !v)} />
+          <Toggle label="I'd like to renew" enabled={autoRenew} onChange={() => setAutoRenew((v) => !v)} />
         </div>
 
         <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
