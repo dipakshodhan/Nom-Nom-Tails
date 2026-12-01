@@ -47,6 +47,15 @@ export async function kitchen() {
         <p class="muted" style="margin:10px 0 0">From the recipe percentages. Rice only counts for gravy + rice meals.</p>
       </div>
     </div>` : ''}
+    ${k.batches?.length ? `<div class="section-title"><h2>Recipe for each order</h2><span class="muted">${plural(k.batches.length, 'bag')} to cook</span></div>
+    <div class="batch-grid">${k.batches.map((b) => `<div class="card batch">
+      <div class="batch-head"><div><h3>${esc(b.customer)} ${b.kind === 'subscription' ? '<span class="pill">Plan</span>' : b.trial ? '<span class="pill orange">Trial</span>' : ''}</h3>
+        <span class="muted">${b.dogs.length ? `${esc(b.dogs.join(', '))} · ` : ''}${esc(b.dish)}</span></div>
+        <div class="batch-size"><b>${esc(b.size)}</b><span>${esc(b.style)} · ${b.meals} × ${b.mealGrams} g</span></div></div>
+      ${b.hasRecipe ? `<table class="sized-table"><thead><tr><th>Ingredient (raw)</th><th class="num">Per meal</th><th class="num">Total</th></tr></thead><tbody>
+        ${b.ingredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.perMeal} g</td><td class="num"><b>${kg(i.total)}</b></td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">No recipe set for this dish. Add it under Dishes → Sizes &amp; prices.</p>'}
+    </div>`).join('')}</div>` : ''}
     <div class="section-title"><h2>Packing list</h2><span class="muted">${plural(k.packing.length, 'bag')}</span></div>
     ${k.packing.length ? `<div class="table-wrap stack"><table><thead><tr><th>Customer</th><th>Pincode</th><th>What goes in the bag</th><th>Note</th></tr></thead><tbody>
       ${k.packing.map((p) => `<tr><td data-label="Customer"><b>${esc(p.customer)}</b>${p.kind === 'subscription' ? ' <span class="pill">Plan</span>' : ''}</td>

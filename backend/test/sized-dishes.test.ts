@@ -174,6 +174,15 @@ describe('EasyBase: dish priced by dog weight', () => {
     // Rice only for the gravy + rice size.
     assert.equal(k.ingredients.find((i: any) => i.name === 'Cooked broken rice').grams, Math.round(0.35 * 460 * 2))
     assert.ok(k.packing.some((p: any) => /The Classics · Gravy \+ rice · 2 × 505 g/.test(p.items[0])))
+    // A recipe card per bag: The Classics with rice, 2 meals, chicken 24% of 460 g per meal.
+    const card = k.batches.find((b: any) => b.size.startsWith('The Classics'))
+    assert.equal(card.customer, 'Asha')
+    assert.equal(card.meals, 2)
+    const cubes = card.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
+    assert.equal(cubes.perMeal, 110.4)
+    assert.equal(cubes.total, 221)
+    const minis = k.batches.find((b: any) => b.size.startsWith('The Minis'))
+    assert.ok(!minis.ingredients.some((i: any) => i.name === 'Cooked broken rice'), 'gravy only has no rice')
 
     // Skipped day: nothing for that subscription.
     const skipped = (await request(app).get(`/api/admin/kitchen?date=${addDays(start, 1)}`).set(auth(admin))).body.data

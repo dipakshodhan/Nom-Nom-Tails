@@ -354,3 +354,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .dialog-actions .danger-text { flex-basis: 100%; }
   .dialog-actions { flex-wrap: wrap; }
 }
+
+/* Kitchen: recipe card per order */
+.batch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.batch h3 { margin: 0; font-size: 15px; }
+.batch-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.batch-size { text-align: right; font-size: 13px; display: grid; }
+.batch-size span { color: var(--muted); }
+.batch table { width: 100%; font-size: 14px; }
+.batch th, .batch td { padding: 5px 4px; }
+.batch th.num { text-align: right; }
+@media print { .batch { break-inside: avoid; } }

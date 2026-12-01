@@ -7,7 +7,7 @@ import { notify } from '../notify.js'
 import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedule.js'
 import { orders, pet, subscription } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
-import { ingredientGrams, readSizing } from '../sizing.js'
+import { ingredientGrams, readSizing, type Sizing } from '../sizing.js'
 
 /**
  * Day-to-day running of the business: kitchen sheet, delivery run, payment tracker, subscription
@@ -72,6 +72,8 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
     /** Dishes priced by dog weight: meals per size and raw ingredients to weigh out. */
     sized: cooking.portions,
     ingredients: cooking.ingredients,
+    /** Per order / subscription delivery: the dog's size and grams of each ingredient to weigh. */
+    batches: cooking.batches,
     totals: { orders: orderRows.length, portions: dishes.reduce((n, d) => n + d.quantity, 0), subscriptionDeliveries: subs.length },
     packing: [
       ...orderRows.map((o) => ({
@@ -101,15 +103,28 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
  */
 async function sizedCooking(date: string, subs: any[]) {
   const trialLines = await query(
-    `SELECT oi.product_id, oi.quantity, oi.portion FROM order_items oi JOIN orders o ON o.id = oi.order_id
-      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.portion IS NOT NULL`,
+    `SELECT oi.product_id, oi.quantity, oi.portion, o.id AS order_id, o.user_id, u.name AS customer, o.address->>'pin' AS pin
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN users u ON u.id = o.user_id
+      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.portion IS NOT NULL
+      ORDER BY u.name`,
     [date],
   )
   const servings = [
-    ...trialLines.map((l) => ({ productId: l.product_id as string | null, portion: l.portion, days: l.quantity })),
-    ...subs.filter((s) => s.product_id && s.portion).map((s) => ({ productId: s.product_id as string, portion: s.portion, days: 1 })),
+    ...trialLines.map((l) => ({
+      kind: 'order' as const, id: l.order_id as string, userId: l.user_id as string, customer: l.customer as string,
+      productId: l.product_id as string | null, portion: l.portion, days: l.quantity, trial: true,
+    })),
+    ...subs.filter((s) => s.product_id && s.portion).map((s) => ({
+      kind: 'subscription' as const, id: s.id as string, userId: s.user_id as string, customer: s.user_name as string,
+      productId: s.product_id as string, portion: s.portion, days: 1, trial: false,
+    })),
   ]
-  if (servings.length === 0) return { portions: [], ingredients: [] }
+  if (servings.length === 0) return { portions: [], ingredients: [], batches: [] }
+  // The customer's dogs that fit each size, so staff can label the bag ("Bruno, 18 kg").
+  const pets = await query('SELECT user_id, name, weight_kg FROM pets WHERE user_id = ANY($1) ORDER BY created_at', [
+    [...new Set(servings.map((x) => x.userId))],
+  ])
+  const batches: any[] = []
   const products = await query('SELECT id, name, sizing FROM products WHERE id = ANY($1)', [[...new Set(servings.map((x) => x.productId).filter(Boolean))]])
   const byId = new Map(products.map((p) => [p.id, p]))
   const portions = new Map<string, { dish: string; size: string; style: string; mealGrams: number; meals: number; totalGrams: number }>()
@@ -129,17 +144,35 @@ async function sizedCooking(date: string, subs: any[]) {
     row.meals += meals
     row.totalGrams += sv.portion.mealGrams * meals
     portions.set(key, row)
-    const sizing = p && readSizing(p.sizing)
-    if (!sizing) continue
-    for (const ing of ingredientGrams(sizing, sv.portion, meals)) {
-      ingredients.set(ing.ingredient, (ingredients.get(ing.ingredient) ?? 0) + ing.grams)
-    }
+    const sizing: Sizing | null = p ? readSizing(p.sizing) : null
+    const own = sizing ? ingredientGrams(sizing, sv.portion, meals) : []
+    for (const ing of own) ingredients.set(ing.ingredient, (ingredients.get(ing.ingredient) ?? 0) + ing.grams)
+    // One recipe card per order or subscription delivery: what to weigh out for this bag.
+    const lower = sizing ? Math.max(0, ...sizing.sizes.filter((z) => z.maxWeightKg < sv.portion.maxWeightKg).map((z) => z.maxWeightKg)) : 0
+    const dogs = pets
+      .filter((d) => d.user_id === sv.userId && Number(d.weight_kg) <= sv.portion.maxWeightKg && Number(d.weight_kg) > lower)
+      .map((d) => `${d.name} (${Number(d.weight_kg)} kg)`)
+    batches.push({
+      kind: sv.kind,
+      id: sv.id,
+      customer: sv.customer,
+      dogs,
+      dish: p?.name ?? 'Removed dish',
+      trial: sv.trial,
+      size: `${sv.portion.sizeName} (up to ${sv.portion.maxWeightKg} kg)`,
+      style: sv.portion.styleLabel,
+      meals,
+      mealGrams: Math.round(sv.portion.mealGrams),
+      ingredients: own.map((i) => ({ name: i.ingredient, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) })),
+      hasRecipe: own.length > 0,
+    })
   }
   return {
     portions: [...portions.values()]
       .map((r) => ({ ...r, totalGrams: Math.round(r.totalGrams) }))
       .sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams),
     ingredients: [...ingredients.entries()].map(([name, grams]) => ({ name, grams: Math.round(grams) })),
+    batches: batches.sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams || a.customer.localeCompare(b.customer)),
   }
 }
 
