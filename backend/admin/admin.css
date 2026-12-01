@@ -365,3 +365,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .batch th, .batch td { padding: 5px 4px; }
 .batch th.num { text-align: right; }
 @media print { .batch { break-inside: avoid; } }
+
+/* Who is signed in (sidebar and phone "More" sheet) */
+.who { margin: 0; font-weight: 800; font-size: 14px; line-height: 1.2; }
+.who small { display: block; font-weight: 600; font-size: 12px; opacity: .7; }
+.more-foot .who { grid-column: 1 / -1; }

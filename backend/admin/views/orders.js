@@ -1,6 +1,6 @@
 // Orders: filter, confirm, update status, record payments, export.
 import {
-  addressText, api, contactButtons, download, esc, fmtDay, icon, mapsLink, openForm, pageHead, refresh, rupees, save, statusLabel, statusPill, toast, toPaise, view,
+  addressText, api, contactButtons, customerName, download, esc, fmtDay, icon, isOwner, mapsLink, openForm, pageHead, refresh, rupees, save, statusLabel, statusPill, toast, toPaise, view,
 } from '../lib.js'
 
 export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'READY_FOR_DELIVERY', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED']
@@ -22,7 +22,7 @@ export function orderCard(o, { showDate = true } = {}) {
   const phone = o.customer.phone || o.address?.phone
   return `<div class="item ${o.status === 'CANCELLED' ? 'done' : ''}">
     <div class="item-top"><div>
-      <h3><a href="#/customer/${o.customer.id}">${esc(o.customer.name)}</a></h3>
+      <h3>${customerName(o.customer)}</h3>
       <span class="item-sub">${showDate ? `${esc(fmtDay(o.deliveryDate))} · ` : ''}#${esc(o.id.slice(-6))}</span></div>
       <div style="text-align:right"><div class="amount">${rupees(s.totalAmount)}</div>${statusPill(s.status || 'UNSETTLED')}</div></div>
     <ul class="item-lines">${o.items.map((i) => `<li><span>${i.quantity} × ${esc((i.dish || i.product).name)}</span><span class="muted">${rupees((i.dish || i.product).price * i.quantity)}</span></li>`).join('')}
@@ -68,7 +68,7 @@ export async function orders() {
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
   const list = await api(`/admin/orders${qs ? '?' + qs : ''}`)
   const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, statusLabel(s)])]
-  view().innerHTML = `${pageHead('Orders', 'Newest first. Tap a name to see the customer.', `<button class="ghost" id="csv">${icon('download')} CSV</button>`)}
+  view().innerHTML = `${pageHead('Orders', isOwner() ? 'Newest first. Tap a name to see the customer.' : 'Newest first.', isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
     <div class="chips">${chips.map(([v, l]) => `<button class="chip ${v === filter.status ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
       <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
@@ -84,7 +84,7 @@ export async function orders() {
   }
   document.getElementById('f-go').onclick = apply
   document.getElementById('f-search').onkeydown = (e) => e.key === 'Enter' && apply()
-  document.getElementById('csv').onclick = () => {
+  if (document.getElementById('csv')) document.getElementById('csv').onclick = () => {
     const p = new URLSearchParams()
     if (filter.from) p.set('from', filter.from)
     if (filter.to) p.set('to', filter.to)
