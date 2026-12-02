@@ -57,10 +57,10 @@ export default function KindnessImpactCard() {
               )}
             </p>
           ) : (
-            <p className="font-display text-xl leading-tight text-gray-900">₹{rupees.toLocaleString('en-IN')} raised for rescue</p>
+            <p className="font-display text-xl leading-tight text-gray-900">₹{rupees.toLocaleString('en-IN')} raised to feed community dogs</p>
           )}
           <p className="text-xs text-gray-500 mt-0.5">
-            {known && rupees > 0 ? `₹${rupees.toLocaleString('en-IN')} raised for rescue · ` : ''}
+            {known && rupees > 0 ? `₹${rupees.toLocaleString('en-IN')} raised to feed community dogs · ` : ''}
             {impact.paidOrders} paid order{impact.paidOrders === 1 ? '' : 's'}
           </p>
         </div>

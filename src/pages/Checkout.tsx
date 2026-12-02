@@ -310,7 +310,7 @@ export default function Checkout() {
             await navigator.share({
               files: [file],
               title: 'My Kindness Badge',
-              text: `I just raised ₹${totalRaised} for stray dogs! #NomNomTails`,
+              text: `I just raised ₹${totalRaised} to feed community dogs! #NomNomTails`,
             })
             return
           } catch {
@@ -325,7 +325,7 @@ export default function Checkout() {
         URL.revokeObjectURL(url)
         return
       }
-      const text = `I just contributed ₹${thisOrderKindness} to stray dog rescue through Nom Nom Tails! #NomNomTails`
+      const text = `I just contributed ₹${thisOrderKindness} to feed community dogs through Nom Nom Tails! #NomNomTails`
       if (navigator.share) await navigator.share({ text }).catch(() => {})
     }
 
@@ -789,9 +789,9 @@ export default function Checkout() {
         </div>
         <div className="flex items-baseline gap-1 mb-0.5">
           <span className="text-2xl font-black text-gray-900">₹{kindness}</span>
-          <span className="text-xs text-gray-500">from this order → stray dog rescue 🐕</span>
+          <span className="text-xs text-gray-500">from this order → feeding community dogs 🐕</span>
         </div>
-        <p className="text-[11px] text-gray-400 mt-0.5">5% of every order is donated automatically — no extra charge</p>
+        <p className="text-[11px] text-gray-400 mt-0.5">5% of every order helps feed community dogs, at no extra charge</p>
         {pastKindness > 0 && (
           <p className="text-xs text-orange-700 font-bold mt-2">You've raised ₹{pastKindness.toLocaleString('en-IN')} total! 🐾</p>
         )}

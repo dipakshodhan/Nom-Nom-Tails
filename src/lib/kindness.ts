@@ -11,7 +11,7 @@ export function isPaidOrder(order: Order) {
   return paid ? paid === 'SETTLED' : order.status === 'DELIVERED'
 }
 
-/** 5% of each paid order's item total (in rupees, rounded) goes to stray dog rescue, plus community dog meals and any contribution chosen at checkout. */
+/** 5% of each paid order's item total (in rupees, rounded) helps feed community dogs, plus community dog meals and any contribution chosen at checkout. */
 export function kindnessFromOrders(orders: Order[]) {
   let total = 0
   let count = 0
