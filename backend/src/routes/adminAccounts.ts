@@ -266,7 +266,8 @@ async function summary(from: string, to: string) {
   const netSales = foodGross - salesGst
   const grossProfit = netSales - purchases
   const profit = grossProfit + otherIncome - expenses
-  const inputGst = bills!.gst + plExpense.reduce((n, e) => n + e.gst, 0)
+  // Input GST on every expense, including ones kept out of profit (equipment bought with a GST bill).
+  const inputGst = bills!.gst + entries.filter((e) => e.kind === 'EXPENSE').reduce((n, e) => n + e.gst, 0)
   const outputGst = salesGst + otherIncomeGst
   const stockUse = (k: string) => Math.round(Number(usage.find((u) => u.kind === k)?.value ?? 0))
   const cash = (a: string) => cashIn.find((c) => c.account === a)?.amount ?? 0

@@ -235,7 +235,7 @@ describe('Accounts', () => {
     assert.equal((await post('/money', { kind: 'TRANSFER', amount: 100, method: 'CASH', transferTo: 'CASH' })).status, 400)
     assert.equal((await post('/money', { kind: 'EXPENSE', category: 'Gas & fuel', description: 'LPG cylinder', amount: 110000, gstAmount: 5238, method: 'CASH' })).status, 201)
     assert.equal((await post('/money', { kind: 'EXPENSE', category: 'Rent', amount: 1500000, method: 'BANK' })).status, 201)
-    assert.equal((await post('/money', { kind: 'EXPENSE', category: 'Equipment', description: 'Chest freezer', amount: 2200000, method: 'BANK' })).status, 201)
+    assert.equal((await post('/money', { kind: 'EXPENSE', category: 'Equipment', description: 'Chest freezer', amount: 2200000, gstAmount: 335593, method: 'BANK' })).status, 201)
     assert.equal((await post('/money', { kind: 'INCOME', category: 'Owner capital', amount: 5000000, method: 'BANK' })).status, 201)
     assert.equal((await post('/money', { kind: 'TRANSFER', amount: 200000, method: 'BANK', transferTo: 'CASH' })).status, 201)
     const list = (await get('/money')).body.data
@@ -269,8 +269,9 @@ describe('Accounts', () => {
     const gst = Math.round((order.total_amount * 5) / 105)
     assert.equal(s.profitAndLoss.sales.gst, gst)
     assert.equal(s.gstSummary.outputGst, gst)
-    assert.equal(s.gstSummary.inputGst, 900 + 6500 + 5238)
-    assert.equal(s.gstSummary.payable, gst - (900 + 6500 + 5238))
+    // Equipment stays out of profit, but its GST still counts as input GST.
+    assert.equal(s.gstSummary.inputGst, 900 + 6500 + 5238 + 335593)
+    assert.equal(s.gstSummary.payable, gst - (900 + 6500 + 5238 + 335593))
     assert.equal(s.profitAndLoss.purchases.amount, 47500 + 130000)
     // Cash: 5000 opening + 2000 withdrawn - 1100 gas - 300 supplier = 5600.
     assert.equal(s.position.cash, 500000 + 200000 - 110000 - 30000)
