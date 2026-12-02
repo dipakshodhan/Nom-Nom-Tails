@@ -3,6 +3,11 @@ import { query, type Queryable } from './db.js'
 import { publicSizing, readSizing } from './sizing.js'
 
 /** Stored image paths like /storage/x.jpg become full links; full URLs pass through unchanged. */
+/** Public link to an invoice PDF (unguessable token), safe to send to the customer. */
+export function invoiceUrl(token: string) {
+  return `${config.publicUrl}/invoices/${token}.pdf`
+}
+
 export function imageUrl(value: string | null | undefined): string | null {
   if (!value) return null
   if (/^https?:\/\//i.test(value)) return value
@@ -107,8 +112,8 @@ export function timeSlot(r: any) {
 /** Orders in the shape the app expects, with lines as { dish | product, quantity }. */
 export async function orders(where: string, params: unknown[] = [], extra = '', db?: Queryable) {
   const rows = await query(
-    `SELECT o.*, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
-       FROM orders o JOIN users u ON u.id = o.user_id ${where}
+    `SELECT o.*, u.name AS user_name, u.email AS user_email, u.phone AS user_phone, inv.number AS invoice_number, inv.token AS invoice_token
+       FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN invoices inv ON inv.order_id = o.id ${where}
       ORDER BY o.created_at DESC ${extra}`,
     params,
     db,
@@ -156,6 +161,11 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
       : null,
     creditUsed: o.credit_used ?? 0,
     deliveryFee: o.delivery_fee ?? 0,
+    /** Community dog meals the customer added at checkout ("Feed a community dog"). */
+    communityMeals: o.community_meals
+      ? { count: o.community_meals, pricePerMeal: o.community_meal_price, amount: o.community_meals * o.community_meal_price }
+      : null,
+    invoice: o.invoice_number ? { number: o.invoice_number, url: invoiceUrl(o.invoice_token) } : null,
   }))
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiPackage, FiRotateCcw, FiSearch } from 'react-icons/fi'
+import { FiArrowLeft, FiFileText, FiPackage, FiRotateCcw, FiSearch } from 'react-icons/fi'
 import { useReorder } from '../hooks/useReorder'
 import { useAuth } from '../context/AuthContext'
 import { OrdersApi } from '../lib/api'
@@ -11,7 +11,7 @@ const ordersApi = new OrdersApi()
 
 const FILTERS = [
   { key: 'ALL', label: 'All' },
-  { key: 'PENDING', label: 'Pending' },
+  { key: 'PENDING', label: 'Awaiting payment' },
   { key: 'CONFIRMED', label: 'Processing' },
   { key: 'IN_DELIVERY', label: 'On the Way' },
   { key: 'DELIVERED', label: 'Delivered' },
@@ -19,7 +19,7 @@ const FILTERS = [
 ]
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
-  PENDING: { label: 'Pending', className: 'text-amber-600 bg-amber-50 border-amber-200' },
+  PENDING: { label: 'Awaiting payment', className: 'text-amber-600 bg-amber-50 border-amber-200' },
   CONFIRMED: { label: 'Processing', className: 'text-blue-600 bg-blue-50 border-blue-200' },
   READY_FOR_DELIVERY: { label: 'Ready', className: 'text-purple-600 bg-purple-50 border-purple-200' },
   IN_DELIVERY: { label: 'On the Way', className: 'text-orange-700 bg-orange-50 border-orange-200' },
@@ -36,8 +36,12 @@ function orderNumber(id: string) {
 }
 
 function OrderCard({ order, onReorder, busy }: { order: Order; onReorder: (o: Order) => void; busy: boolean }) {
-  const status = STATUS_STYLES[order.status] ?? { label: order.status, className: 'text-gray-500 bg-gray-50 border-gray-200' }
+  const settledPending = order.status === 'PENDING' && order.settlement?.status === 'SETTLED'
+  const status = settledPending
+    ? { label: 'Awaiting confirmation', className: STATUS_STYLES.PENDING.className }
+    : (STATUS_STYLES[order.status] ?? { label: order.status, className: 'text-gray-500 bg-gray-50 border-gray-200' })
   const qty = order.items.reduce((sum, i) => sum + i.quantity, 0)
+  const awaitingPayment = order.status === 'PENDING' && order.settlement?.status !== 'SETTLED'
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 border border-gray-50">
       <div className="flex justify-between items-start mb-2">
@@ -68,6 +72,28 @@ function OrderCard({ order, onReorder, busy }: { order: Order; onReorder: (o: Or
           </span>
         </div>
       </div>
+      {order.communityMeals && (
+        <p className="text-xs text-orange-700 font-semibold mb-2">
+          🐕 Feeding {order.communityMeals.count} community dog{order.communityMeals.count === 1 ? '' : 's'} (₹{toRupees(order.communityMeals.amount)})
+        </p>
+      )}
+      {awaitingPayment && (
+        <div className="bg-amber-50 border border-amber-100 rounded-xl px-3 py-2 mb-3 text-xs text-amber-800">
+          {order.invoice
+            ? 'Please pay the invoice by UPI. We confirm your order as soon as the payment comes in.'
+            : "We'll WhatsApp you an invoice with a UPI QR code shortly. Your order is confirmed once it's paid."}
+        </div>
+      )}
+      {order.invoice && (
+        <a
+          href={order.invoice.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1.5 text-xs font-semibold text-orange-700 mb-3"
+        >
+          <FiFileText size={13} /> Invoice {order.invoice.number}
+        </a>
+      )}
       <div className="flex items-center justify-between">
         <button
           onClick={() => onReorder(order)}

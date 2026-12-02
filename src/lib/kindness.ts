@@ -11,7 +11,7 @@ export function isPaidOrder(order: Order) {
   return paid ? paid === 'SETTLED' : order.status === 'DELIVERED'
 }
 
-/** 5% of each paid order's item total (in rupees, rounded) goes to stray dog rescue, plus any contribution chosen at checkout. */
+/** 5% of each paid order's item total (in rupees, rounded) goes to stray dog rescue, plus community dog meals and any contribution chosen at checkout. */
 export function kindnessFromOrders(orders: Order[]) {
   let total = 0
   let count = 0
@@ -20,6 +20,7 @@ export function kindnessFromOrders(orders: Order[]) {
     count++
     const paise = order.items.reduce((sum, i) => sum + orderItemSubject(i).price * i.quantity, 0)
     total += Math.round(toRupees(paise) * 0.05)
+    total += Math.round(toRupees(order.communityMeals?.amount ?? 0))
     for (const c of order.contributions ?? []) if (c.status === 'SUCCESS' || (!c.status && order.status === 'DELIVERED')) total += Math.round(toRupees(c.amount))
   }
   return { total, count }

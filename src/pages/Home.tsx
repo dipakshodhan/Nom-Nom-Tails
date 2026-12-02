@@ -1,6 +1,7 @@
 import PincodeChecker from '../components/PincodeChecker'
 import { GiPawPrint } from 'react-icons/gi'
 import BrandLogo from '../components/BrandLogo'
+import CommunityStory from '../components/CommunityStory'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -24,7 +25,7 @@ const PROMISES = [
   { emoji: '🍳', text: 'Cooked fresh every morning' },
   { emoji: '🚚', text: 'Delivered to your door' },
   { emoji: '🐕', text: '5% of every order to stray rescue' },
-  { emoji: '💳', text: 'Pay on delivery, cash or UPI' },
+  { emoji: '💳', text: 'Invoice on WhatsApp, pay by UPI' },
 ]
 
 const WHATSAPP_ORDER_URL =
@@ -140,6 +141,8 @@ export default function Home() {
             </div>
           ))}
         </div>
+
+        <CommunityStory className="mb-5 md:mb-8" />
 
         <PincodeChecker title="Do we deliver to you?" compact className="mb-5 md:mb-8 md:max-w-xl">
           <Link to="/delivery-areas" className="inline-block mt-2 text-xs font-semibold text-orange-700 hover:underline">

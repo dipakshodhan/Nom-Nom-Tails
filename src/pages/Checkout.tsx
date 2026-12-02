@@ -29,7 +29,7 @@ import { kindnessFromOrders } from '../lib/kindness'
 import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
-import type { AddressInput, AddressType, Campaign, CouponCheck, DishAvailability, Rewards } from '../types'
+import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponCheck, DishAvailability, Rewards } from '../types'
 
 /** Earliest delivery is this many days from today. */
 const MIN_LEAD_DAYS = 2
@@ -79,6 +79,10 @@ export default function Checkout() {
   const [rewards, setRewards] = useState<Rewards | null>(null)
   const [useCredit, setUseCredit] = useState(true)
   const [availability, setAvailability] = useState<DishAvailability[]>([])
+  const [mealOffer, setMealOffer] = useState<CommunityMealOffer | null>(null)
+  /** "Feed a community dog": meals added to the first order. */
+  const [meals, setMeals] = useState(0)
+  const [placedMeals, setPlacedMeals] = useState(0)
 
   const campaign = campaigns.find((c) => c.id === campaignId) ?? null
   const deliveryCount = Math.max(1, selections.length)
@@ -88,8 +92,11 @@ export default function Checkout() {
   const creditBalance = rewards?.creditBalance ?? 0
   const perDelivery = totalPrice + deliveryFee
   const creditPaise = useCredit ? Math.min(creditBalance, perDelivery * deliveryCount - discountPaise) : 0
+  // Community dog meals go on the first order, once (not again if placing is retried after an error).
+  const mealCount = mealOffer?.enabled && placedDates.length === 0 ? meals : 0
+  const mealsPaise = mealCount * (mealOffer?.price ?? 0)
   const grandTotal =
-    toRupees(perDelivery * deliveryCount - discountPaise - creditPaise) + (campaign ? toRupees(campaign.costAmount) : 0)
+    toRupees(perDelivery * deliveryCount - discountPaise - creditPaise + mealsPaise) + (campaign ? toRupees(campaign.costAmount) : 0)
   const kindness = Math.round(toRupees(totalPrice) * 0.05)
   const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
@@ -117,6 +124,7 @@ export default function Checkout() {
 
   useEffect(() => {
     ordersApi.availability().then(setAvailability).catch(() => {})
+    ordersApi.communityMeal().then(setMealOffer).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -249,7 +257,9 @@ export default function Checkout() {
           // The coupon goes on the first order only; credit is used up order by order.
           ...(coupon && dates.length === 0 ? { couponCode: coupon.code } : {}),
           ...(useCredit && creditBalance > 0 ? { useCredit: true } : {}),
+          ...(dates.length === 0 && mealCount > 0 ? { communityMeals: mealCount } : {}),
         })
+        if (dates.length === 0 && mealCount > 0) setPlacedMeals(mealCount)
         firstId ||= order.id
         dates.push(deliveryDate)
         // Remember placed orders, so trying again after an error doesn't place them twice.
@@ -267,7 +277,7 @@ export default function Checkout() {
         }
       }
       setOrderId(firstId)
-      setThisOrderKindness(kindness * dates.length + gave)
+      setThisOrderKindness(kindness * dates.length + gave + Math.round(toRupees(mealsPaise)))
       clearCart()
       setStep('success')
     } catch (err) {
@@ -337,6 +347,14 @@ export default function Checkout() {
             </p>
             <p className="text-gray-400 text-xs font-mono">Order ID: {orderId.slice(0, 12)}…</p>
           </div>
+          <div className="mx-4 mb-5 bg-white rounded-2xl p-4 shadow-sm">
+            <p className="text-sm font-bold text-gray-900 mb-2">What happens next</p>
+            <ol className="text-sm text-gray-600 space-y-1.5 list-decimal list-inside">
+              <li>We WhatsApp you an invoice with a UPI QR code.</li>
+              <li>Pay by UPI (any app: GPay, PhonePe, Paytm).</li>
+              <li>We confirm your order and start cooking. 🍲</li>
+            </ol>
+          </div>
           <div
             className="mx-4 rounded-3xl overflow-hidden mb-5"
             style={{ background: 'linear-gradient(145deg, #3b2a22 0%, #4a3328 60%, #5e3c2a 100%)' }}
@@ -371,8 +389,10 @@ export default function Checkout() {
               </div>
               <div className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.07)' }}>
                 <p className="text-xs text-orange-100 leading-relaxed">
-                  🐕 <span className="text-orange-400 font-bold">Your ₹{thisOrderKindness} from this order</span> just helped
-                  fund care for a stray dog in Bangalore. Thank you!
+                  🐕 <span className="text-orange-400 font-bold">Your ₹{thisOrderKindness} from this order</span>
+                  {placedMeals > 0
+                    ? ` feeds ${placedMeals} community dog${placedMeals === 1 ? '' : 's'} a fresh meal once it's paid. Thank you!`
+                    : ' helps fund care for community dogs in Bengaluru once it’s paid. Thank you!'}
                 </p>
               </div>
             </div>
@@ -675,6 +695,12 @@ export default function Checkout() {
               <span className="font-medium">−₹{toRupees(creditPaise)}</span>
             </div>
           )}
+          {mealCount > 0 && (
+            <div className="flex justify-between text-sm">
+              <span className="text-gray-600">🐕 Feed a community dog × {mealCount}</span>
+              <span className="font-medium text-gray-800">₹{toRupees(mealsPaise)}</span>
+            </div>
+          )}
           {campaign && (
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">{campaign.name} (kindness)</span>
@@ -771,6 +797,11 @@ export default function Checkout() {
         )}
       </div>
 
+      {/* Feed a community dog */}
+      {mealOffer?.enabled && placedDates.length === 0 && (
+        <CommunityMealPicker price={mealOffer.price} count={meals} onChange={setMeals} />
+      )}
+
       {/* Campaigns */}
       {campaigns.length > 0 && (
         <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
@@ -831,7 +862,7 @@ export default function Checkout() {
       )}
 
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-        💳 Payment will be collected at the time of delivery (Cash / UPI)
+        💳 After you place the order, we'll WhatsApp you an invoice with a UPI QR code. Your order is confirmed once it's paid.
         {campaign && (
           <p className="mt-1 text-xs text-orange-700">
             ❤️ Includes ₹{toRupees(campaign.costAmount)} contribution to "{campaign.name}"
@@ -863,6 +894,69 @@ export default function Checkout() {
             : `Place Order · ₹${grandTotal}`}
       </button>
 
+    </div>
+  )
+}
+
+/** "Add ₹15 to feed 1 community dog": quick picks plus a stepper. Counts on the kindness meter once paid. */
+function CommunityMealPicker({ price, count, onChange }: { price: number; count: number; onChange: (n: number) => void }) {
+  const rupees = toRupees(price)
+  const set = (n: number) => onChange(Math.max(0, Math.min(99, n)))
+  return (
+    <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden border border-orange-100">
+      <div className="px-4 pt-4 pb-3 flex items-start gap-3">
+        <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-2xl flex-shrink-0" aria-hidden="true">
+          🐕
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-bold text-gray-900 text-sm">Feed a community dog</h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Add ₹{rupees} to feed 1 community dog a fresh, home-cooked meal. It counts on your kindness meter once your order is paid.
+          </p>
+        </div>
+      </div>
+      <div className="px-4 pb-4 flex items-center gap-2 flex-wrap">
+        {[0, 1, 3, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => set(n)}
+            aria-pressed={count === n}
+            className={`px-3 py-2 rounded-xl text-xs font-bold border transition-colors ${
+              count === n ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 text-gray-700 hover:border-orange-300'
+            }`}
+          >
+            {n === 0 ? 'No, thanks' : `${n} dog${n === 1 ? '' : 's'} · ₹${n * rupees}`}
+          </button>
+        ))}
+        <div className="flex items-center gap-1 ml-auto" role="group" aria-label="Number of community dogs to feed">
+          <button
+            type="button"
+            onClick={() => set(count - 1)}
+            disabled={count === 0}
+            className="w-8 h-8 rounded-full border border-gray-200 text-gray-700 font-bold disabled:opacity-40"
+            aria-label="One less"
+          >
+            −
+          </button>
+          <span className="w-8 text-center text-sm font-black text-gray-900" aria-live="polite">
+            {count}
+          </span>
+          <button
+            type="button"
+            onClick={() => set(count + 1)}
+            className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold"
+            aria-label="One more"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      {count > 0 && (
+        <p className="px-4 py-2 bg-orange-50 text-xs font-bold text-orange-700">
+          ❤️ You're feeding {count} community dog{count === 1 ? '' : 's'} (₹{count * rupees}). Thank you!
+        </p>
+      )}
     </div>
   )
 }
