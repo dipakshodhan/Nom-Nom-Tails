@@ -15,6 +15,7 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY migrations ./migrations
 COPY admin ./admin
+COPY assets ./assets
 RUN mkdir -p /data/uploads && chown -R node:node /data
 USER node
 EXPOSE 4000

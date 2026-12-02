@@ -7,6 +7,7 @@ import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
+import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
 import { portionChoice, readSizing, resolvePortion, termPrice, TERMS, type Portion } from '../sizing.js'
 import { resumeDuePauses } from '../subscriptions.js'
@@ -55,6 +56,8 @@ customerRouter.post('/orders', async (req, res) => {
       couponCode: z.string().trim().max(40).optional(),
       /** Spend the customer's referral credit on this order. */
       useCredit: z.boolean().default(false),
+      /** "Feed a community dog": how many community dog meals to add, at the price per meal in settings. */
+      communityMeals: z.number().int().min(0).max(MAX_COMMUNITY_MEALS, `Up to ${MAX_COMMUNITY_MEALS} community meals per order`).default(0),
     }),
     req.body,
   )
@@ -101,7 +104,12 @@ customerRouter.post('/orders', async (req, res) => {
     if (discount && discount.amount <= 0) discount = null
     const afterDiscount = subtotal - (discount?.amount ?? 0)
     const credit = body.useCredit ? Math.min(me!.credit_balance, afterDiscount + deliveryFee) : 0
-    const total = afterDiscount + deliveryFee - credit
+    // Community dog meals are a gift on top: discounts and credit never cover them.
+    const community = body.communityMeals > 0 ? await communityMealSettings(db) : null
+    if (community && !community.enabled) throw badRequest('Feeding community dogs at checkout is paused right now.')
+    const communityMeals = community ? body.communityMeals : 0
+    const communityPrice = community ? community.price : 0
+    const total = afterDiscount + deliveryFee - credit + communityMeals * communityPrice
 
     const addressCopy = {
       type: addr.type,
@@ -117,8 +125,8 @@ customerRouter.post('/orders', async (req, res) => {
     }
     const order = await one(
       `INSERT INTO orders (user_id, delivery_date, address_id, address, total_amount, coupon_code, discount_amount, discount_label,
-                           credit_used, payment_status, delivery_fee)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+                           credit_used, payment_status, delivery_fee, community_meals, community_meal_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
       [
         userId,
         body.deliveryDate,
@@ -131,6 +139,8 @@ customerRouter.post('/orders', async (req, res) => {
         credit,
         total === 0 ? 'SETTLED' : 'UNSETTLED',
         deliveryFee,
+        communityMeals,
+        communityPrice,
       ],
       db,
     )
@@ -148,7 +158,7 @@ customerRouter.post('/orders', async (req, res) => {
       )
     }
     const when = new Date(`${body.deliveryDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    await notify(userId, 'ORDER_PLACED', 'Order placed', `We've received your order for ${when}.`, db)
+    await notify(userId, 'ORDER_PLACED', 'Order placed', `We've received your order for ${when}. We'll WhatsApp you the invoice to pay, and confirm your order once it's paid.`, db)
     return (await orders('WHERE o.id = $1', [order!.id], '', db))[0]
   })
   ok(res, created, 201)
