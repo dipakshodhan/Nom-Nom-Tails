@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiCheck, FiLoader, FiLock } from 'react-icons/fi'
+import CommunityStory from '../components/CommunityStory'
 import { useAuth } from '../context/AuthContext'
 import { useImpact } from '../hooks/useImpact'
 const MONTHLY_GOAL = 5000
@@ -265,6 +266,7 @@ function GuestKindness() {
     { emoji: '🛒', text: 'Place an order on Nom Nom Tails' },
     { emoji: '✦', text: '5% of your item total is donated automatically — no extra charge' },
     { emoji: '🐕', text: 'Funds go to stray dog rescue, vaccination & medical care' },
+    { emoji: '🍲', text: 'Add ₹15 at checkout to feed one community dog a fresh meal' },
     { emoji: '📊', text: 'Track your personal impact and climb the kindness tiers' },
   ]
   return (
@@ -342,8 +344,8 @@ function MemberKindness({ total, count }: { total: number; count: number }) {
       {total > 0 ? (
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <p className="text-sm text-gray-600 leading-relaxed">
-            {firstName}'s 5% contribution of <span className="font-bold text-orange-700">₹{total.toLocaleString('en-IN')}</span> has
-            funded emergency medical welfare for injured animals and critical rescue missions.
+            {firstName}'s kindness of <span className="font-bold text-orange-700">₹{total.toLocaleString('en-IN')}</span> (5% of every
+            order plus the community dog meals you added) has fed community dogs and funded rescue and medical care.
           </p>
         </div>
       ) : (
@@ -383,6 +385,7 @@ export default function Kindness() {
         </button>
         <h1 className="text-xl font-bold text-gray-900">{token ? 'My Kindness Meter' : 'Community Kindness'}</h1>
       </div>
+      <CommunityStory className="mb-4" />
       {loading ? (
         <div className="flex items-center justify-center py-20 gap-2 text-gray-400">
           <FiLoader size={18} className="animate-spin" /> Loading your impact…

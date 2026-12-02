@@ -18,6 +18,9 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   // Delivery staff may only mark on the way / delivered and record money collected (checked in the handler).
   { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery'] },
   { method: 'PATCH', path: /^\/subscriptions\/[^/]+\/?$/, areas: ['delivery'] },
+  // Orders staff make and send invoices (the invoice settings stay owner-only).
+  { method: 'GET', path: /^\/orders\/[^/]+\/invoice\/?$/, areas: ['orders'] },
+  { method: 'POST', path: /^\/orders\/[^/]+\/invoice(\/sent)?\/?$/, areas: ['orders'] },
   { method: 'GET', path: /^\/kitchen\/?$/, areas: ['kitchen'] },
   { method: 'GET', path: /^\/deliveries\/?$/, areas: ['delivery'] },
   { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery'] },

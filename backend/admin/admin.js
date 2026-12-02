@@ -12,6 +12,7 @@ import { sales } from './views/sales.js'
 import { coupons } from './views/coupons.js'
 import { products, plans, pincodes, campaigns, announce, exportCsv } from './views/setup.js'
 import { staff } from './views/staff.js'
+import { invoiceSettings } from './views/invoices.js'
 
 /** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only, 'super' = super admin only). */
 const PAGES = [
@@ -30,6 +31,7 @@ const PAGES = [
   { id: 'plans', label: 'Meal plans', icon: 'layers', group: 'Menu & setup', render: plans },
   { id: 'areas', label: 'Delivery areas', short: 'Areas', icon: 'pin', group: 'Menu & setup', render: pincodes },
   { id: 'export', label: 'Export CSV', short: 'Export', icon: 'download', group: 'Menu & setup', render: exportCsv },
+  { id: 'invoice-settings', label: 'Invoice settings', short: 'Invoices', icon: 'invoice', group: 'Menu & setup', render: invoiceSettings },
   { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', area: 'super', render: staff },
 ]
 /** The pages this login can open: everything for the owner, only their sections for staff. */

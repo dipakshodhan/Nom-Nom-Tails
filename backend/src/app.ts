@@ -7,6 +7,7 @@ import morgan from 'morgan'
 import { config } from './config.js'
 import { pool } from './db.js'
 import { errorHandler, notFound } from './http.js'
+import { renderInvoicePdf } from './invoices.js'
 import { adminRouter } from './routes/admin.js'
 import { authRouter } from './routes/auth.js'
 import { catalogRouter } from './routes/catalog.js'
@@ -61,6 +62,19 @@ export function createApp() {
   app.use('/api/admin', adminRouter)
   app.use('/api', () => {
     throw notFound('No such API endpoint')
+  })
+
+  // Invoice PDFs, by their unguessable link (sent to the customer on WhatsApp). The paid mark is live.
+  app.get('/invoices/:file', async (req, res) => {
+    const token = /^([A-Za-z0-9_-]{16,64})\.pdf$/.exec(req.params.file)?.[1]
+    const inv = token && (await pool.query('SELECT i.data, o.paid_amount, o.status FROM invoices i JOIN orders o ON o.id = i.order_id WHERE i.token = $1', [token])).rows[0]
+    if (!inv || inv.status === 'CANCELLED') throw notFound('Invoice not found')
+    const pdf = await renderInvoicePdf(inv.data, inv.paid_amount)
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `inline; filename="${String(inv.data.number).replace(/[^A-Za-z0-9-]+/g, '-')}.pdf"`)
+    res.setHeader('Cache-Control', 'private, no-cache')
+    res.setHeader('X-Robots-Tag', 'noindex')
+    res.send(pdf)
   })
 
   // Uploaded images

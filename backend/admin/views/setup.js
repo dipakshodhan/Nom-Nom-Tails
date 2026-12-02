@@ -283,7 +283,7 @@ export async function pincodes() {
 // ---- Kindness campaigns ----
 
 export async function campaigns() {
-  const list = await api('/admin/campaigns')
+  const [list, meal] = await Promise.all([api('/admin/campaigns'), api('/admin/community-meal')])
   const fields = (c = {}) => [
     { name: 'name', label: 'Name', value: c.name, required: true },
     { name: 'description', label: 'Description', type: 'textarea', value: c.description },
@@ -292,12 +292,23 @@ export async function campaigns() {
     { name: 'isActive', label: 'Show at checkout', type: 'checkbox', value: c.isActive ?? true },
   ]
   const toBody = (v) => ({ ...v, costAmount: toPaise(v.costAmount), imageUrl: v.imageUrl || null })
-  view().innerHTML = `${pageHead('Kindness campaigns', 'Causes customers can add to their order at checkout.', `<button id="add">${icon('plus')} Add campaign</button>`)}
+  view().innerHTML = `${pageHead('Kindness', 'What customers can add at checkout to feed community dogs.', `<button id="add">${icon('plus')} Add campaign</button>`)}
+    <div class="card community-card"><div class="card-head"><h2>🐕 Feed a community dog</h2>${pill(meal.enabled, 'Shown at checkout', 'Paused')}</div>
+      <p class="muted" style="margin:6px 0 0">Customers add as many meals as they like to their order, at ${rupees(meal.price)} a meal. Paid meals count on their kindness meter and as dogs fed.</p>
+      <div class="actions"><button class="small ghost" id="meal-edit">Change price or pause</button></div></div>
+    <div class="section-title"><h2>Campaigns</h2></div>
     <div class="list">${list.map((c) => `<div class="item"><div class="item-top"><div><h3>${esc(c.name)} ${pill(c.isActive)}</h3><span class="item-sub">${esc(c.description)}</span></div>
       <div style="text-align:right"><div class="amount">${rupees(c.summary.totalRaised)}</div><span class="muted">${c.summary.successfulContributionCount} paid contributions</span></div></div>
       <span class="item-sub">${rupees(c.costAmount)} per order</span>
       <div class="item-actions"><button class="small ghost" data-edit="${c.id}">Edit</button></div></div>`).join('') || empty('No campaigns yet.', '❤️')}</div>`
   document.getElementById('add').onclick = async () => { const v = await openForm('Add campaign', fields()); if (v) save(() => api('/admin/campaigns', { method: 'POST', body: toBody(v) })) }
+  document.getElementById('meal-edit').onclick = async () => {
+    const v = await openForm('Feed a community dog', [
+      { name: 'price', label: 'Price of one meal (₹)', type: 'number', step: '0.01', min: 1, value: meal.price / 100, required: true, inputmode: 'decimal' },
+      { name: 'enabled', label: 'Show at checkout', type: 'checkbox', value: meal.enabled },
+    ])
+    if (v) save(() => api('/admin/community-meal', { method: 'PUT', body: { price: toPaise(v.price), enabled: v.enabled } }))
+  }
   view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
     const c = list.find((x) => x.id === b.dataset.edit)
     const v = await openForm('Edit campaign', fields(c))

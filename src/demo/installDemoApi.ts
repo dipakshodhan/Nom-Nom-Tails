@@ -71,6 +71,7 @@ async function handle(method: string, path: string, headers: Headers, body: any,
   }
   if (method === 'GET' && path === '/api/meal-plans') return ok(mealPlans)
   if (method === 'GET' && path === '/api/availability') return ok([])
+  if (method === 'GET' && path === '/api/community-meal') return ok({ enabled: true, price: 1500 })
   if (method === 'GET' && path === '/api/serviceable-areas') return ok(serviceableAreas)
   if (method === 'GET' && path === '/api/check-pincode') {
     const pincode = (query.get('pincode') ?? '').trim()
@@ -153,7 +154,8 @@ async function handle(method: string, path: string, headers: Headers, body: any,
     let communityDogsFed = 0
     for (const o of paid) {
       const paise = o.items.reduce((sum, i) => sum + (i.dish ?? i.product)!.price * i.quantity, 0)
-      kindnessRupees += Math.round((paise / 100) * 0.05)
+      kindnessRupees += Math.round((paise / 100) * 0.05) + Math.round((o.communityMeals?.amount ?? 0) / 100)
+      communityDogsFed += o.communityMeals?.count ?? 0
       for (const i of o.items) if (products.find((p) => p.id === (i.dish ?? i.product)?.id)?.isCommunityMeal) communityDogsFed += i.quantity
     }
     return ok({ paidOrders: paid.length, communityDogsFed, kindnessRupees })
@@ -263,7 +265,8 @@ async function handle(method: string, path: string, headers: Headers, body: any,
       const p = findItem(i)
       return p ? [{ dish: { ...p, imageUrl: p.imageUrl ?? '' }, quantity: i.quantity }] : []
     })
-    const total = items.reduce((s: number, i: { dish: { price: number }; quantity: number }) => s + i.dish.price * i.quantity, 0)
+    const meals = Math.max(0, Math.min(500, Number(body.communityMeals) || 0))
+    const total = items.reduce((s: number, i: { dish: { price: number }; quantity: number }) => s + i.dish.price * i.quantity, 0) + meals * 1500
     const order: Order = {
       id: id('ord'),
       status: 'PENDING',
@@ -271,6 +274,7 @@ async function handle(method: string, path: string, headers: Headers, body: any,
       deliveryDate: body.deliveryDate,
       items,
       settlement: { totalAmount: total, status: 'UNSETTLED' },
+      communityMeals: meals ? { count: meals, pricePerMeal: 1500, amount: meals * 1500 } : null,
     }
     orders.push(order)
     notes.push({

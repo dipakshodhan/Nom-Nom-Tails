@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { one, query } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
 import { notFound, ok } from '../http.js'
+import { communityMealSettings } from '../community.js'
 import { mealPlans, product } from '../serializers.js'
 
 export const catalogRouter = Router()
@@ -15,6 +16,11 @@ catalogRouter.get('/products/:id', async (req, res) => {
   const row = await one('SELECT * FROM products WHERE id = $1 AND is_active', [req.params.id])
   if (!row) throw notFound('Product not found')
   ok(res, product(row))
+})
+
+/** "Feed a community dog" add-on shown at checkout: price per meal (paise) and whether it is on. */
+catalogRouter.get('/community-meal', async (_req, res) => {
+  ok(res, await communityMealSettings())
 })
 
 catalogRouter.get('/meal-plans', async (_req, res) => {

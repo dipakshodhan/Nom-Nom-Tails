@@ -11,6 +11,7 @@ import { isValidDate } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
+import { adminInvoicesRouter } from './adminInvoices.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
 import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
@@ -33,6 +34,8 @@ adminRouter.use('/pincodes', adminPincodesRouter)
 adminRouter.use(adminOpsRouter)
 // Coupons and referral settings
 adminRouter.use(adminOffersRouter)
+// Invoices, invoice settings and the "Feed a community dog" price
+adminRouter.use(adminInvoicesRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()
@@ -52,7 +55,7 @@ adminRouter.get('/stats', async (_req, res) => {
       (SELECT COUNT(*) FROM orders)::int AS orders,
       (SELECT COUNT(*) FROM orders WHERE status = 'PENDING')::int AS pending_orders,
       (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND status <> 'CANCELLED')::int AS deliveries_today,
-      ((SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status <> 'CANCELLED')
+      ((SELECT COALESCE(SUM(total_amount - community_meals * community_meal_price), 0) FROM orders WHERE status <> 'CANCELLED')
         - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE o.status <> 'CANCELLED'))::bigint AS revenue,
       (SELECT COUNT(*) FROM subscriptions WHERE status = 'ACTIVE')::int AS active_subscriptions`)
   ok(res, {

@@ -370,3 +370,16 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .who { margin: 0; font-weight: 800; font-size: 14px; line-height: 1.2; }
 .who small { display: block; font-weight: 600; font-size: 12px; opacity: .7; }
 .more-foot .who { grid-column: 1 / -1; }
+
+/* Invoices */
+.invoice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.invoice-actions .btn, .invoice-actions button { flex: 1 1 160px; justify-content: center; }
+.confirm-paid { width: 100%; justify-content: center; background: var(--ok); color: #fff; }
+.confirm-paid:hover { background: var(--ok); filter: brightness(1.08); }
+.item-sub.await { color: var(--warn); font-weight: 700; }
+.settings-form { display: grid; gap: 12px; max-width: 720px; }
+.settings-form .form-section { margin: 10px 0 0; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.settings-form .form-section:first-child { margin-top: 0; }
+.settings-form input[type=color] { height: 44px; padding: 4px; max-width: 120px; }
+.logo-preview { max-width: 96px; max-height: 96px; border-radius: 12px; border: 1px solid var(--line); }
+.community-card .actions { margin-top: 10px; }
