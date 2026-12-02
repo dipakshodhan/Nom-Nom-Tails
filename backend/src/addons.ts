@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { badRequest } from './http.js'
+import { rupeePrice } from './money.js'
 
 /**
  * Add-ons the owner sets up per dish ("Extra chicken", "Extra vegetables"), in groups. A group can
@@ -9,7 +10,7 @@ import { badRequest } from './http.js'
  * ingredient it adds, which the kitchen sheet and stock use.
  */
 
-const paise = z.number().int('Prices are whole paise').min(0).max(10_000_000)
+const paise = rupeePrice()
 const grams = z.number().min(0).max(10000)
 const slug = (s: string) =>
   s

@@ -258,7 +258,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 badge={term.id !== 'WEEK' && term.discountPct ? `Save ${term.discountPct}%` : undefined}
                 note={`Every day for ${term.days} days${term.discountPct ? ` · ${term.discountPct}% off the food` : ''}`}
                 price={`₹${rupees(price.total)}`}
-                sub={`about ₹${rupees(Math.round(price.total / price.days / 100) * 100)}/day incl. delivery`}
+                sub={`about ₹${rupees(price.total / price.days)}/day incl. delivery`}
               />
             ))}
             <p className="text-[11px] text-gray-400">

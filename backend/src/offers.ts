@@ -3,6 +3,7 @@ import { one, query, type Queryable } from './db.js'
 import { todayIST } from './dates.js'
 import { HttpError } from './http.js'
 import { notify } from './notify.js'
+import { roundRupee } from './money.js'
 
 export const INVALID_COUPON = 'INVALID_COUPON'
 
@@ -22,7 +23,8 @@ const REFERRAL_DEFAULTS: ReferralSettings = { enabled: false, rewardAmount: 1000
 
 export async function referralSettings(db?: Queryable): Promise<ReferralSettings> {
   const row = await one("SELECT value FROM settings WHERE key = 'referral'", [], db)
-  return { ...REFERRAL_DEFAULTS, ...(row?.value ?? {}) }
+  const s = { ...REFERRAL_DEFAULTS, ...(row?.value ?? {}) }
+  return { ...s, rewardAmount: roundRupee(s.rewardAmount), friendDiscount: roundRupee(s.friendDiscount) }
 }
 
 // ---- Referral codes ----
@@ -128,7 +130,8 @@ export async function couponDiscount(code: string, userId: string, subtotal: num
   }
   let amount = c.kind === 'PERCENT' ? Math.round((subtotal * c.value) / 100) : c.value
   if (c.max_discount) amount = Math.min(amount, c.max_discount)
-  amount = Math.min(amount, subtotal)
+  // Whole rupees off, never more than the items cost.
+  amount = Math.min(roundRupee(amount), subtotal)
   return { couponCode: c.code, amount, label: c.description || c.code }
 }
 

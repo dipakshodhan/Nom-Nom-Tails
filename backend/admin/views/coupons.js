@@ -1,5 +1,5 @@
 // Coupons and offers: discount codes, and referral credit settings.
-import { api, empty, esc, fmtDate, icon, openForm, pageHead, plural, rupees, save, stat, toPaise, view } from '../lib.js'
+import { api, empty, esc, fmtDate, icon, openForm, pageHead, plural, priceInput, rupees, save, stat, toPricePaise, view } from '../lib.js'
 
 const couponText = (c) =>
   `${c.kind === 'PERCENT' ? `${c.value}% off` : `${rupees(c.value)} off`}${c.maxDiscount && c.kind === 'PERCENT' ? ` (up to ${rupees(c.maxDiscount)})` : ''}${c.minOrder ? ` on orders over ${rupees(c.minOrder)}` : ''}`
@@ -10,9 +10,9 @@ function couponFields(c = {}) {
     ...(editing ? [] : [{ name: 'code', label: 'Code customers type', required: true, placeholder: 'e.g. WELCOME10', pattern: '[A-Za-z0-9_-]{3,30}', help: '3 to 30 letters or numbers. It can’t be changed later.' }]),
     { name: 'description', label: 'Shown to the customer', value: c.description, placeholder: 'e.g. 10% off your first bowl' },
     { name: 'kind', label: 'Type of discount', type: 'select', options: [{ value: 'PERCENT', label: 'Percentage off' }, { value: 'FLAT', label: 'Fixed amount off (₹)' }], value: c.kind || 'PERCENT' },
-    { name: 'value', label: 'How much (percent, or ₹ for a fixed amount)', type: 'number', step: '0.01', min: 1, value: c.value == null ? '' : c.kind === 'FLAT' ? c.value / 100 : c.value, required: true, inputmode: 'decimal' },
-    { name: 'maxDiscount', label: 'Biggest discount allowed (₹, optional)', type: 'number', step: '0.01', value: c.maxDiscount ? c.maxDiscount / 100 : '', help: 'Useful for percentage coupons.' },
-    { name: 'minOrder', label: 'Minimum order (₹)', type: 'number', step: '0.01', value: c.minOrder ? c.minOrder / 100 : 0 },
+    { name: 'value', label: 'How much (percent, or ₹ for a fixed amount)', type: 'number', step: '1', min: 1, value: c.value == null ? '' : c.kind === 'FLAT' ? priceInput(c.value) : c.value, required: true, inputmode: 'decimal' },
+    { name: 'maxDiscount', label: 'Biggest discount allowed (₹, optional)', type: 'number', step: '1', min: 0, value: c.maxDiscount ? priceInput(c.maxDiscount) : '', help: 'Useful for percentage coupons.' },
+    { name: 'minOrder', label: 'Minimum order (₹)', type: 'number', step: '1', min: 0, value: c.minOrder ? priceInput(c.minOrder) : 0 },
     { name: 'startsOn', label: 'Starts on (optional)', type: 'date', value: c.startsOn || '' },
     { name: 'endsOn', label: 'Ends on (optional)', type: 'date', value: c.endsOn || '' },
     { name: 'usageLimit', label: 'Total uses allowed (empty = no limit)', type: 'number', value: c.usageLimit || '' },
@@ -28,9 +28,9 @@ function couponBody(v) {
     ...(v.code ? { code: v.code } : {}),
     description: v.description,
     kind: v.kind,
-    value: v.kind === 'FLAT' ? toPaise(v.value) : Math.round(Number(v.value)),
-    maxDiscount: n(v.maxDiscount) == null ? null : toPaise(v.maxDiscount),
-    minOrder: toPaise(v.minOrder || 0),
+    value: v.kind === 'FLAT' ? toPricePaise(v.value) : Math.round(Number(v.value)),
+    maxDiscount: n(v.maxDiscount) == null ? null : toPricePaise(v.maxDiscount),
+    minOrder: toPricePaise(v.minOrder || 0),
     startsOn: n(v.startsOn),
     endsOn: n(v.endsOn),
     usageLimit: n(v.usageLimit) == null ? null : Number(v.usageLimit),
@@ -87,9 +87,9 @@ export async function coupons() {
   document.getElementById('ref-edit').onclick = async () => {
     const v = await openForm('Referral credit', [
       { name: 'enabled', label: 'Referrals are on', type: 'checkbox', value: true },
-      { name: 'friendDiscount', label: "Friend's discount on their first order (₹)", type: 'number', step: '0.01', value: s.friendDiscount / 100, required: true },
-      { name: 'rewardAmount', label: 'Credit for the customer who invited them (₹)', type: 'number', step: '0.01', value: s.rewardAmount / 100, required: true },
+      { name: 'friendDiscount', label: "Friend's discount on their first order (₹)", type: 'number', step: '1', min: 0, value: priceInput(s.friendDiscount), required: true },
+      { name: 'rewardAmount', label: 'Credit for the customer who invited them (₹)', type: 'number', step: '1', min: 0, value: priceInput(s.rewardAmount), required: true },
     ])
-    if (v) save(() => api('/admin/referrals/settings', { method: 'PUT', body: { enabled: v.enabled, friendDiscount: toPaise(v.friendDiscount), rewardAmount: toPaise(v.rewardAmount) } }), v.enabled ? 'Referrals are on' : 'Referrals are off')
+    if (v) save(() => api('/admin/referrals/settings', { method: 'PUT', body: { enabled: v.enabled, friendDiscount: toPricePaise(v.friendDiscount), rewardAmount: toPricePaise(v.rewardAmount) } }), v.enabled ? 'Referrals are on' : 'Referrals are off')
   }
 }

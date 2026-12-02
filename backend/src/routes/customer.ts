@@ -5,6 +5,7 @@ import { one, query, tx, type Queryable } from '../db.js'
 import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, todayIST, weekdayDates } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
+import { roundRupee } from '../money.js'
 import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
 import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
@@ -435,7 +436,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
           // Same term at the new plan's monthly rate; any difference is settled on delivery.
           set.price =
             oldPlan && oldPlan.price > 0
-              ? Math.round((s.price * plan.price) / oldPlan.price)
+              ? roundRupee((s.price * plan.price) / oldPlan.price)
               : plan.price * monthsBetween(s.start_date, s.end_date)
           note = `Switched to ${plan.name} from your next delivery.`
         }

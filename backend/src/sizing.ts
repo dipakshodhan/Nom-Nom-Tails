@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { badRequest } from './http.js'
 import { addonsPrice, addonsText, type ResolvedAddon } from './addons.js'
+import { roundRupee, rupeePrice } from './money.js'
 
 /**
  * Dishes portioned and priced by the dog's weight. A sized dish has weight bands ("The Minis, up to
  * 10 kg"), each with grams and a price per meal for every style (gravy only, gravy + rice). The
  * recipe is stored once as percentages of the band's base grams, so the kitchen sheet can work out
- * raw quantities for any mix of sizes. Prices are in paise.
+ * raw quantities for any mix of sizes. Prices are in paise, always whole rupees.
  */
 
 export const STYLES = ['GRAVY_RICE', 'GRAVY'] as const
@@ -24,7 +25,7 @@ const TERM_IDS = Object.keys(TERMS) as Term[]
 const DEFAULT_TERMS: Term[] = ['WEEK', 'MONTH']
 
 const grams = z.number().positive().max(10000)
-const paise = z.number().int('Prices are whole paise').min(0).max(10_000_000)
+const paise = rupeePrice()
 const pct = z.number().min(0).max(90)
 
 const option = z.object({ grams, mealPrice: paise }).strict()
@@ -169,14 +170,14 @@ export function withAddons(portion: Portion, addons: ResolvedAddon[]): Portion {
   }
 }
 
-/** Price of a weekly, monthly or quarterly subscription: discount on the food only, delivery charged per day, rounded to the rupee. */
+/** Price of a weekly, monthly or quarterly subscription: discount on the food only (rounded to the rupee), delivery charged per day. */
 export function termPrice(sizing: Sizing, portion: Portion, term: Term) {
   const days = TERMS[term].days
   const discountPct = termDiscountPct(sizing, term)
   const food = portion.dayPrice * days
-  const discount = Math.round((food * discountPct) / 100)
+  const discount = roundRupee((food * discountPct) / 100)
   const delivery = portion.deliveryFeePerDay * days
-  return { days, food, discountPct, discount, delivery, total: Math.round((food - discount + delivery) / 100) * 100 }
+  return { days, food, discountPct, discount, delivery, total: roundRupee(food - discount + delivery) }
 }
 
 /** The cheapest day's food, shown on the menu as "from ₹…/day". */

@@ -4,6 +4,7 @@ import { one, query } from '../db.js'
 import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { normaliseCode, referralSettings } from '../offers.js'
+import { rupeePrice } from '../money.js'
 
 /** Coupons and referral settings. Mounted inside adminRouter (admin sign-in required). */
 export const adminOffersRouter = Router()
@@ -19,8 +20,8 @@ const couponSchema = z.object({
   kind: z.enum(['PERCENT', 'FLAT']),
   /** PERCENT: whole percent. FLAT: paise. */
   value: z.number().int().min(1),
-  maxDiscount: z.number().int().min(1).nullable().default(null),
-  minOrder: z.number().int().min(0).default(0),
+  maxDiscount: rupeePrice().refine((v) => v >= 100, 'At least ₹1').nullable().default(null),
+  minOrder: rupeePrice().default(0),
   startsOn: date.nullable().default(null),
   endsOn: date.nullable().default(null),
   usageLimit: z.number().int().min(1).nullable().default(null),
@@ -155,8 +156,8 @@ adminOffersRouter.put('/referrals/settings', async (req, res) => {
   const body = parse(
     z.object({
       enabled: z.boolean(),
-      rewardAmount: z.number().int().min(0).max(1000000),
-      friendDiscount: z.number().int().min(0).max(1000000),
+      rewardAmount: rupeePrice(1000000),
+      friendDiscount: rupeePrice(1000000),
     }),
     req.body,
   )

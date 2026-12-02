@@ -54,8 +54,8 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(eb.nutrition.kcalPer100g, 82)
     // Sold only with rice: menu price is the cheapest day, Minis with rice, 2 × ₹53.26. Gravy-only prices stay saved.
     assert.deepEqual(eb.sizing.offeredStyles, ['GRAVY_RICE'])
-    assert.equal(eb.sizing.sizes[0].options.GRAVY.mealPrice, 5403)
-    assert.equal(eb.price, 10652)
+    assert.equal(eb.sizing.sizes[0].options.GRAVY.mealPrice, 5400, 'meal prices are whole rupees (₹54.03 → ₹54)')
+    assert.equal(eb.price, 10600)
 
     assert.equal((await request(app).get(`/api/products/${easybase}`)).status, 404)
     const on = await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
@@ -86,10 +86,10 @@ describe('EasyBase: dish priced by dog weight', () => {
       .set(auth(admin))
       .send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
     assert.equal(both.status, 200)
-    assert.equal(both.body.data.price, 10652, 'from price follows the styles on offer')
+    assert.equal(both.body.data.price, 10600, 'from price follows the styles on offer')
     assert.equal(
       (await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY'] } })).body.data.price,
-      10806,
+      10800,
     )
     await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
     const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
@@ -126,7 +126,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(cart.status, 200)
     assert.equal(cart.body.data[0].quantity, 1)
     assert.equal(cart.body.data[0].portion.sizeName, 'The Classics')
-    assert.equal(cart.body.data[0].portion.dayPrice, 2 * 8907)
+    assert.equal(cart.body.data[0].portion.dayPrice, 2 * 8900)
     await request(app).delete('/api/me/cart').set(auth(customer))
   })
 
@@ -151,7 +151,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(placed.status, 201)
     const o = placed.body.data
     assert.equal(o.deliveryFee, 1000)
-    assert.equal(o.settlement.totalAmount, 2 * 8907 + 1000)
+    assert.equal(o.settlement.totalAmount, 2 * 8900 + 1000)
     assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 506 g/)
     assert.equal(o.items[0].portion.trial, true)
 
@@ -177,15 +177,15 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(s.deliveryDay, 'DAILY')
     assert.equal(s.term, 'MONTH')
     assert.equal(s.endDate, addDays(start, 29))
-    // 30 × 2 × ₹89.07 = ₹5,344.20, −5% = ₹5,076.99, + 30 × ₹10 = ₹5,376.99 → ₹5,377
-    assert.equal(s.price, 537700)
+    // 30 × 2 × ₹89 = ₹5,340, −5% (₹267) = ₹5,073, + 30 × ₹10 = ₹5,373
+    assert.equal(s.price, 537300)
     assert.equal(s.mealPlanName, 'EasyBase Daily Fresh Home-Made Dog Food (With Rice) · The Classics · Gravy + rice')
 
     const weekly = await request(app)
       .post('/api/customer/subscriptions/dish')
       .set(auth(customer))
       .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' }, term: 'WEEK', startDate: start })
-    // 7 × 2 × ₹54.03 = ₹756.42, −2% = ₹741.29, + 7 × ₹10 = ₹811.29 → ₹811
+    // 7 × 2 × ₹54 = ₹756, −2% (₹15.12 → ₹15) = ₹741, + 7 × ₹10 = ₹811
     assert.equal(weekly.body.data.price, 81100)
 
     // Skipping a day adds a day at the end, not a week; changing plan is refused.
@@ -224,8 +224,8 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(q.status, 201, JSON.stringify(q.body))
     assert.equal(q.body.data.term, 'QUARTER')
     assert.equal(q.body.data.endDate, addDays(start, 83))
-    // 84 × 2 × ₹89.07 = ₹14,963.76, −12% = ₹13,168.11, + 84 × ₹10 = ₹14,008.11 → ₹14,008
-    assert.equal(q.body.data.price, 1400800)
+    // 84 × 2 × ₹89 = ₹14,952, −12% (₹1,794.24 → ₹1,794) = ₹13,158, + 84 × ₹10 = ₹13,998
+    assert.equal(q.body.data.price, 1399800)
 
     // Back to weekly and monthly, and the quarterly plan goes so the kitchen counts stay as before.
     await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: eb.sizing })

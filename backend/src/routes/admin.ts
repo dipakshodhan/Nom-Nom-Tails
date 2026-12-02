@@ -10,6 +10,7 @@ import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
+import { rupeePrice } from '../money.js'
 import { adminPincodesRouter } from './adminPincodes.js'
 import { adminInvoicesRouter } from './adminInvoices.js'
 import { adminOffersRouter } from './adminOffers.js'
@@ -112,7 +113,7 @@ adminRouter.post('/uploads', upload.single('file'), (req, res) => {
 const productSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200),
   description: z.string().max(10000).default(''),
-  price: money,
+  price: rupeePrice(),
   imageUrl: imagePath,
   /** All photos in order (shown as a carousel). When sent, the first becomes imageUrl. */
   images: imageList.nullable().optional(),
@@ -211,7 +212,7 @@ adminRouter.delete('/products/:id', async (req, res) => {
 const mealPlanSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200),
   description: z.string().max(20000).default(''),
-  price: money,
+  price: rupeePrice(),
   imageUrl: imagePath,
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
@@ -444,7 +445,7 @@ const campaignSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200),
   description: z.string().max(5000).default(''),
   imageUrl: imagePath,
-  costAmount: money,
+  costAmount: rupeePrice(),
   isActive: z.boolean().default(true),
 })
 
