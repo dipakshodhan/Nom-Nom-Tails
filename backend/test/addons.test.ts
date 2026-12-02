@@ -193,8 +193,9 @@ describe('dish add-ons', () => {
       .set(auth(customer))
       .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY_RICE' }, addons: ['extra-chicken'], term: 'WEEK', startDate: deliveryDate })
     assert.equal(sub.status, 201, JSON.stringify(sub.body))
-    // Minis: ₹53.26 + ₹10 (no size price set, so the base price) a meal, 2 meals, 7 days, + ₹10 delivery a day.
-    assert.equal(sub.body.data.price, Math.round((2 * (5326 + 1000) * 7 + 7000) / 100) * 100)
+    // Minis: ₹53.26 + ₹10 (no size price set, so the base price) a meal, 2 meals, 7 days, 2% weekly discount on the food, + ₹10 delivery a day.
+    const food = 2 * (5326 + 1000) * 7
+    assert.equal(sub.body.data.price, Math.round((food - Math.round(food * 0.02) + 7000) / 100) * 100)
     assert.equal(sub.body.data.portion.addons[0].grams, 20)
     assert.match(sub.body.data.mealPlanName, /Extra chicken$/)
   })

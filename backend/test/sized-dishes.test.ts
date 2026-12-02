@@ -66,7 +66,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.deepEqual(pub.sizing.styles.map((s: any) => s.id), ['GRAVY_RICE'])
     assert.equal(pub.sizing.sizes[0].options.GRAVY, undefined, 'gravy-only prices are not shown')
     assert.equal(pub.sizing.offeredStyles, undefined)
-    assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 0], ['MONTH', 30, 5]])
+    assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 2], ['MONTH', 30, 5]])
   })
 
   test('gravy only is refused while switched off, and the owner can switch it back on', async () => {
@@ -185,8 +185,8 @@ describe('EasyBase: dish priced by dog weight', () => {
       .post('/api/customer/subscriptions/dish')
       .set(auth(customer))
       .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' }, term: 'WEEK', startDate: start })
-    // 7 × 2 × ₹54.03 + 7 × ₹10 = ₹826.42 → ₹826
-    assert.equal(weekly.body.data.price, 82600)
+    // 7 × 2 × ₹54.03 = ₹756.42, −2% = ₹741.29, + 7 × ₹10 = ₹811.29 → ₹811
+    assert.equal(weekly.body.data.price, 81100)
 
     // Skipping a day adds a day at the end, not a week; changing plan is refused.
     const skip = await request(app).patch(`/api/customer/subscriptions/${s.id}`).set(auth(customer)).send({ action: 'skip', date: addDays(start, 1) })
