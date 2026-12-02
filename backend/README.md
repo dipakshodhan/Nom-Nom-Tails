@@ -50,6 +50,9 @@ Signed-in requests send `Authorization: Bearer <token>`.
 | Admin | `/api/admin/stats`, `products`, `meal-plans`, `orders`, `subscriptions`, `campaigns`, `users`, `notifications`, `uploads`, `pincodes` |
 | Running the business (admin) | `GET /api/admin/kitchen?date=`, `deliveries?date=`, `PUT subscription-deliveries/:id/:date`, `payments`, `POST payments/remind`, `subscription-calendar`, `users/:id`, `sales?days=`, `export/orders.csv`, `export/payments.csv`, `export/customers.csv` |
 | Offers | Admin: `coupons`, `referrals`, `PUT referrals/settings`. Customer: `POST /api/customer/coupons/check`, `GET /api/me/rewards`, `GET /api/availability` (public). Orders accept `couponCode` and `useCredit`; register accepts `referralCode`. |
+| Stock (owner) | `GET /api/admin/stock`, `stock/alerts`, `POST/PATCH/DELETE stock/items`, `POST/DELETE stock/moves`, `GET/PUT/DELETE stock/cooking/:date`, `GET/PUT stock/dish-usage` |
+| Purchasing (owner) | `suppliers`, `purchases` (ORDERED → RECEIVED adds stock), `purchases/:id/cancel`, `supplier-payments`, `payables` |
+| Accounts (owner) | `money` (expenses, other income, cash↔bank), `accounts/summary`, `accounts/book?account=CASH\|BANK`, `accounts/settings`, `export/daybook.csv`, `expenses.csv`, `purchases.csv`, `profit-and-loss.csv`, `stock.csv` |
 | Health | `GET /health` |
 
 Orders are only accepted when the delivery address's pincode is active in `serviceable_pincodes`; otherwise `POST /api/customer/orders` returns 400 with `error.code = "OUT_OF_DELIVERY_ZONE"`. Admins manage the list in the admin page under **Delivery areas**. The first 26 Bengaluru pincodes are added by migration `004` (safe to re-run; it never overwrites admin edits).

@@ -4,7 +4,7 @@ import { addDays, api, barChart, esc, fmtDay, icon, plural, rupees, save, stat, 
 
 export async function today() {
   const t = todayIST()
-  const [stats, run, kitchen, pay, cal, pending, sales] = await Promise.all([
+  const [stats, run, kitchen, pay, cal, pending, sales, stockAlerts] = await Promise.all([
     api('/admin/stats'),
     api(`/admin/deliveries?date=${t}`),
     api(`/admin/kitchen?date=${addDays(t, 1)}`),
@@ -12,6 +12,8 @@ export async function today() {
     api('/admin/subscription-calendar?days=7'),
     api('/admin/orders?status=PENDING&limit=6'),
     api('/admin/sales?days=7'),
+    // Low stock (owner only; a failure here shouldn't stop the page).
+    api('/admin/stock/alerts').catch(() => null),
   ])
   const hour = Number(new Date(Date.now() + 330 * 60000).toISOString().slice(11, 13))
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -43,6 +45,10 @@ export async function today() {
         <div class="item-top"><h3>${icon('calendar')} Subscriptions</h3><span class="pill ${endingSoon.length ? 'warn' : 'on'}">${endingSoon.length ? `${endingSoon.length} ending this week` : `${stats.activeSubscriptions} active`}</span></div>
         <span class="item-sub">${cal.counts.deliveriesInRange} plan deliveries in the next 7 days${cal.counts.paused ? ` · ${cal.counts.paused} paused` : ''}</span>
       </a>
+      ${stockAlerts?.low?.length ? `<a class="item" href="#/stock">
+        <div class="item-top"><h3>${icon('archive')} Stock running low</h3><span class="pill warn">${plural(stockAlerts.low.length, 'item')}</span></div>
+        <span class="item-sub">${stockAlerts.low.slice(0, 4).map((i) => esc(i.name)).join(' · ')}${stockAlerts.low.length > 4 ? ' …' : ''}</span>
+      </a>` : ''}
     </div>
 
     <div class="section-title"><h2>New orders waiting for payment</h2><a href="#/orders">All orders</a></div>
