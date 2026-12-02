@@ -4,6 +4,7 @@ import { addDays, isValidDate, todayIST } from '../dates.js'
 import { notFound, ok } from '../http.js'
 import { communityMealSettings } from '../community.js'
 import { mealPlans, product } from '../serializers.js'
+import { pageMeta, renderHead, seoSettings, sitemapXml } from '../seo.js'
 
 export const catalogRouter = Router()
 
@@ -13,7 +14,8 @@ catalogRouter.get('/products', async (_req, res) => {
 })
 
 catalogRouter.get('/products/:id', async (req, res) => {
-  const row = await one('SELECT * FROM products WHERE id = $1 AND is_active', [req.params.id])
+  // By web address (slug) or, for older links, by id.
+  const row = await one('SELECT * FROM products WHERE (slug = lower($1) OR id = $1) AND is_active', [req.params.id])
   if (!row) throw notFound('Product not found')
   ok(res, product(row))
 })
@@ -51,4 +53,20 @@ catalogRouter.get('/availability', async (req, res) => {
       booked: Object.fromEntries(booked.filter((b) => b.product_id === p.id).map((b) => [b.delivery_date, b.qty])),
     })),
   )
+})
+
+/**
+ * Tags for one page of the website (title, description, link previews, Google data). The website's
+ * index.php writes `head` into the page for crawlers; the app swaps it in as people move around.
+ */
+catalogRouter.get('/seo/page', async (req, res) => {
+  const meta = await pageMeta(req.query.path)
+  res.setHeader('Cache-Control', 'public, max-age=60')
+  ok(res, { ...meta, head: renderHead(meta, await seoSettings()) })
+})
+
+catalogRouter.get('/seo/sitemap.xml', async (_req, res) => {
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8')
+  res.setHeader('Cache-Control', 'public, max-age=300')
+  res.send(await sitemapXml())
 })

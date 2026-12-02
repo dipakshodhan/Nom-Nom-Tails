@@ -170,7 +170,7 @@ export function openForm(title, fields, submitLabel = 'Save') {
         if (f.type === 'checks') values[f.name] = $$(`[name="${f.name}"]:checked`, form).map((c) => c.value)
         else if (f.type === 'gallery') values[f.name] = JSON.parse(form.querySelector(`[name="${f.name}"]`).value || '[]')
         else if (f.type === 'checkbox') values[f.name] = form.querySelector(`[name="${f.name}"]`).checked
-        else if (f.type !== 'file' && f.type !== 'note') values[f.name] = form.querySelector(`[name="${f.name}"]`).value
+        else if (f.type !== 'file' && f.type !== 'note' && f.type !== 'section' && f.type !== 'html') values[f.name] = form.querySelector(`[name="${f.name}"]`).value
       }
       resolve(values)
     })
@@ -181,6 +181,9 @@ export function fieldHtml(f) {
   const v = esc(f.value ?? '')
   const help = f.help ? `<span class="help">${esc(f.help)}</span>` : ''
   if (f.type === 'note') return `<p class="muted">${esc(f.label)}</p>`
+  if (f.type === 'section') return `<h4 class="form-section">${esc(f.label)}</h4>`
+  if (f.type === 'html') return f.html
+  if (f.type === 'textarea' && f.maxlength) return `<label>${esc(f.label)}<textarea name="${f.name}" maxlength="${f.maxlength}" rows="${f.rows || 3}" ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''}>${v}</textarea>${help}</label>`
   if (f.type === 'textarea') return `<label>${esc(f.label)}<textarea name="${f.name}">${v}</textarea>${help}</label>`
   if (f.type === 'select') {
     const opts = f.options.map((o) => (typeof o === 'string' ? { value: o, label: statusLabel(o) === o ? o : statusLabel(o) } : o))
@@ -198,7 +201,7 @@ export function fieldHtml(f) {
       </div>${help}</fieldset>`
   }
   if (f.type === 'image') return `<label>${esc(f.label)}<input name="${f.name}" value="${v}" placeholder="https://… or upload below" /></label><label>Upload image<input type="file" accept="image/*" data-target="${f.name}" /></label>`
-  const extra = [f.pattern && `pattern="${esc(f.pattern)}"`, f.inputmode && `inputmode="${esc(f.inputmode)}"`, f.list && `list="${f.name}-options"`, f.min != null && `min="${f.min}"`, f.placeholder && `placeholder="${esc(f.placeholder)}"`].filter(Boolean).join(' ')
+  const extra = [f.maxlength && `maxlength="${f.maxlength}"`, f.pattern && `pattern="${esc(f.pattern)}"`, f.inputmode && `inputmode="${esc(f.inputmode)}"`, f.list && `list="${f.name}-options"`, f.min != null && `min="${f.min}"`, f.placeholder && `placeholder="${esc(f.placeholder)}"`].filter(Boolean).join(' ')
   const datalist = f.list ? `<datalist id="${f.name}-options">${f.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : ''
   return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''} ${extra}/>${datalist}${help}</label>`
 }
@@ -377,6 +380,9 @@ const ICONS = {
   right: '<polyline points="9 18 15 12 9 6"/>',
   x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   alert: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
+  external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
   search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   rupee: '<path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10"/>',

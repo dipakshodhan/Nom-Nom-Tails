@@ -25,7 +25,7 @@ export default function ProductCard({ product }: { product: Product }) {
 
   return (
     <div className="lift group w-full bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
-      <Link to={`/dish/${product.id}`} state={{ product }} className="relative overflow-hidden block" aria-label={`${product.name}: ingredients and details`}>
+      <Link to={`/dish/${product.slug || product.id}`} state={{ product }} className="relative overflow-hidden block" aria-label={`${product.name}: ingredients and details`}>
         {product.imageUrl ? (
           <FadeImage
             src={product.imageUrl}
@@ -47,7 +47,7 @@ export default function ProductCard({ product }: { product: Product }) {
         )}
       </Link>
       <div className="p-3 flex flex-col gap-1 flex-1">
-        <Link to={`/dish/${product.id}`} state={{ product }} className="font-bold text-gray-800 text-sm md:text-[15px] leading-tight hover:text-orange-700">
+        <Link to={`/dish/${product.slug || product.id}`} state={{ product }} className="font-bold text-gray-800 text-sm md:text-[15px] leading-tight hover:text-orange-700">
           {product.name}
         </Link>
         {product.description ? <p className="text-gray-400 text-xs line-clamp-2">{product.description}</p> : null}
@@ -64,7 +64,7 @@ export default function ProductCard({ product }: { product: Product }) {
           {product.sizing || product.addons?.length ? (
             // Priced by the dog's weight, or has add-ons: the size and extras are picked on the dish page.
             <Link
-              to={`/dish/${product.id}`}
+              to={`/dish/${product.slug || product.id}`}
               state={{ product }}
               className="flex items-center gap-1 bg-orange-500 hover:bg-orange-600 text-cocoa text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"
             >

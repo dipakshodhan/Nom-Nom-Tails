@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
+import SeoManager from './components/SeoManager'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
@@ -37,6 +38,7 @@ function Animated({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <Router>
+      <SeoManager />
       <AuthProvider>
         <CartProvider>
           <ToastProvider>
