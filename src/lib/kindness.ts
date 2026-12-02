@@ -1,5 +1,4 @@
 import { orderItemSubject, type Order } from '../types'
-import { toRupees } from './money'
 
 /**
  * An order counts towards kindness once it's paid in full and not cancelled. Older API builds
@@ -19,9 +18,10 @@ export function kindnessFromOrders(orders: Order[]) {
     if (!isPaidOrder(order)) continue
     count++
     const paise = order.items.reduce((sum, i) => sum + orderItemSubject(i).price * i.quantity, 0)
-    total += Math.round(toRupees(paise) * 0.05)
-    total += Math.round(toRupees(order.communityMeals?.amount ?? 0))
-    for (const c of order.contributions ?? []) if (c.status === 'SUCCESS' || (!c.status && order.status === 'DELIVERED')) total += Math.round(toRupees(c.amount))
+    // Exact paise here (older orders may have them), rounded once, like the server.
+    total += Math.round((paise / 100) * 0.05)
+    total += Math.round((order.communityMeals?.amount ?? 0) / 100)
+    for (const c of order.contributions ?? []) if (c.status === 'SUCCESS' || (!c.status && order.status === 'DELIVERED')) total += Math.round(c.amount / 100)
   }
   return { total, count }
 }

@@ -1,7 +1,7 @@
 // Menu and setup: dishes (with daily capacity), meal plans, delivery areas, kindness campaigns,
 // announcements and CSV exports.
 import { editDishSeo } from './seo.js'
-import { $, $$, addDays, api, download, empty, esc, icon, openForm, pageHead, pill, refresh, rupees, save, toast, toPaise, todayIST, view } from '../lib.js'
+import { $, $$, addDays, api, download, empty, esc, icon, openForm, pageHead, pill, refresh, priceInput, rupees, save, toast, toPricePaise, todayIST, view } from '../lib.js'
 
 const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy']
 const NUTRITION = [
@@ -19,7 +19,7 @@ export async function products() {
   const fields = (p = {}) => [
     { name: 'name', label: 'Name', value: p.name, required: true },
     { name: 'description', label: 'Description', type: 'textarea', value: p.description },
-    { name: 'price', label: 'Price (₹)', type: 'number', step: '0.01', value: p.price != null ? p.price / 100 : '', required: true, inputmode: 'decimal' },
+    { name: 'price', label: 'Price (₹)', type: 'number', step: '1', min: 0, value: priceInput(p.price), required: true, inputmode: 'decimal' },
     { name: 'dailyCapacity', label: 'Most you can cook per delivery day (empty = no limit)', type: 'number', min: 1, value: p.dailyCapacity ?? '', inputmode: 'numeric', help: 'When orders for a day reach this, customers can’t pick that day for this dish.' },
     { name: 'images', label: 'Photos', type: 'gallery', value: p.images ?? (p.imageUrl ? [{ url: p.imageUrl, alt: '' }] : []), help: 'Customers swipe through these on the dish page. The first is the main photo on menu cards. Square photos look best.' },
     { name: 'sortOrder', label: 'Display order (lower shows first)', type: 'number', value: p.sortOrder ?? 0 },
@@ -38,7 +38,7 @@ export async function products() {
     }
     return {
       ...v,
-      price: toPaise(v.price),
+      price: toPricePaise(v.price),
       dailyCapacity: v.dailyCapacity === '' ? null : Number(v.dailyCapacity),
       sortOrder: Number(v.sortOrder || 0),
       images: v.images,
@@ -83,14 +83,14 @@ function editAddons(p) {
   dialog.classList.add('wide')
   const sizeTable = (o = {}) => !sized ? '' : `<details class="addon-sizes" ${o.sizes ? 'open' : ''}><summary>Price and grams by dog size <span class="muted">(empty = same as above)</span></summary>
       <div class="addon-size-grid">${sized.map((z) => `<div class="addon-size" data-size="${esc(z.id)}"><span><b>${esc(z.name)}</b> <span class="muted">up to ${z.maxWeightKg} kg</span></span>
-        <label>₹/meal<input name="s-price" type="number" step="0.01" min="0" value="${o.sizes?.[z.id] ? o.sizes[z.id].price / 100 : ''}" inputmode="decimal"></label>
+        <label>₹/meal<input name="s-price" type="number" step="1" min="0" value="${o.sizes?.[z.id] ? priceInput(o.sizes[z.id].price) : ''}" inputmode="decimal"></label>
         <label>g/meal<input name="s-grams" type="number" step="0.1" min="0" value="${o.sizes?.[z.id]?.grams ?? ''}" inputmode="decimal"></label></div>`).join('')}</div>
       <button type="button" class="small ghost" data-scale>Fill by size from the price and grams above</button>
       <span class="muted">Scales with each size's base meal (${esc(sized[0].name)} = as above).</span></details>`
   const optionRow = (o = { isActive: true }) => `<div class="addon-option" data-id="${esc(o.id || '')}">
       <div class="addon-fields">
         <label>Add-on<input name="o-name" value="${esc(o.name)}" placeholder="Extra chicken" required></label>
-        <label>₹ per ${per}<input name="o-price" type="number" step="0.01" min="0" value="${o.price != null ? o.price / 100 : ''}" inputmode="decimal" required></label>
+        <label>₹ per ${per}<input name="o-price" type="number" step="1" min="0" value="${priceInput(o.price)}" inputmode="decimal" required></label>
         <label>Grams per ${per}<input name="o-grams" type="number" step="0.1" min="0" value="${o.grams ?? ''}" inputmode="decimal" placeholder="Optional"></label>
         <label>Kitchen ingredient<input name="o-ingredient" value="${esc(o.ingredient || '')}" placeholder="${esc(o.name || 'Same as the name')}"></label>
         <label class="check"><input type="checkbox" name="o-active" ${o.isActive !== false ? 'checked' : ''}> <span>On sale</span></label>
@@ -127,12 +127,12 @@ function editAddons(p) {
       for (const row of $$('.addon-size', oc)) {
         const price = row.querySelector('[name="s-price"]').value
         const grams = row.querySelector('[name="s-grams"]').value
-        if (price !== '') sizes[row.dataset.size] = { price: toPaise(price), grams: grams === '' ? null : Number(grams) }
+        if (price !== '') sizes[row.dataset.size] = { price: toPricePaise(price), grams: grams === '' ? null : Number(grams) }
       }
       return {
         ...(oc.dataset.id ? { id: oc.dataset.id } : {}),
         name: f('o-name').trim(),
-        price: toPaise(f('o-price')),
+        price: toPricePaise(f('o-price')),
         grams: f('o-grams') === '' ? null : Number(f('o-grams')),
         ingredient: f('o-ingredient').trim() || null,
         isActive: oc.querySelector('[name="o-active"]').checked,
@@ -154,7 +154,7 @@ function editAddons(p) {
       for (const row of $$('.addon-size', oc)) {
         const z = sized.find((x) => x.id === row.dataset.size)
         const k = z.baseGrams / sized[0].baseGrams
-        row.querySelector('[name="s-price"]').value = Math.round(price * k * 100) / 100
+        row.querySelector('[name="s-price"]').value = Math.round(price * k)
         row.querySelector('[name="s-grams"]').value = grams === '' ? '' : Math.round(Number(grams) * k * 10) / 10
       }
     }
@@ -211,7 +211,7 @@ function editSizing(p) {
         <label>Up to (kg)<input name="maxWeightKg" type="number" step="0.1" min="0.1" value="${esc(z.maxWeightKg)}" required inputmode="decimal"></label>
         <label>Base meal (g)<input name="baseGrams" type="number" step="0.01" min="1" value="${esc(z.baseGrams)}" required inputmode="decimal" title="Target meal weight the recipe percentages apply to"></label>
         ${STYLES.map(([k]) => `<label>${SHORT[k]}: g/meal<input name="${k}-grams" type="number" step="0.01" min="0" value="${esc(z.options?.[k]?.grams ?? '')}" inputmode="decimal"></label>
-        <label>${SHORT[k]}: ₹/meal<input name="${k}-price" type="number" step="0.01" min="0" value="${z.options?.[k] ? z.options[k].mealPrice / 100 : ''}" inputmode="decimal"></label>`).join('')}
+        <label>${SHORT[k]}: ₹/meal<input name="${k}-price" type="number" step="1" min="0" value="${z.options?.[k] ? priceInput(z.options[k].mealPrice) : ''}" inputmode="decimal"></label>`).join('')}
       </div>
       <div class="size-foot"><span class="muted" data-preview></span><button type="button" class="small ghost" data-remove>Remove size</button></div>
     </div>`
@@ -226,7 +226,7 @@ function editSizing(p) {
       <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe to the plans you switch on below, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
       <div class="size-grid">
         <label>Meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required></label>
-        <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="0.01" min="0" value="${s.deliveryFeePerDay / 100}" required inputmode="decimal"></label>
+        <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="1" min="0" value="${priceInput(s.deliveryFeePerDay)}" required inputmode="decimal"></label>
       </div>
       <div class="plan-terms"><b>Plans customers can subscribe to</b>
         ${TERMS.map(([id, label, days, key]) => `<div class="plan-term">
@@ -251,7 +251,7 @@ function editSizing(p) {
     const v = (name) => form.querySelector(`[name="${name}"]`).value
     const settings = {
       mealsPerDay: Number(v('mealsPerDay')),
-      deliveryFeePerDay: toPaise(v('deliveryFeePerDay')),
+      deliveryFeePerDay: toPricePaise(v('deliveryFeePerDay')),
       trial: form.querySelector('[name="trial"]').checked,
       weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
       monthlyDiscountPct: Number(v('monthlyDiscountPct') || 0),
@@ -263,7 +263,7 @@ function editSizing(p) {
       const f = (n) => card.querySelector(`[name="${n}"]`).value
       const options = {}
       for (const [k] of STYLES) {
-        if (f(`${k}-grams`) !== '' && f(`${k}-price`) !== '') options[k] = { grams: Number(f(`${k}-grams`)), mealPrice: toPaise(f(`${k}-price`)) }
+        if (f(`${k}-grams`) !== '' && f(`${k}-price`) !== '') options[k] = { grams: Number(f(`${k}-grams`)), mealPrice: toPricePaise(f(`${k}-price`)) }
       }
       return { ...(card.dataset.id ? { id: card.dataset.id } : {}), name: f('name').trim(), maxWeightKg: num(f('maxWeightKg')), baseGrams: num(f('baseGrams')), options }
     })
@@ -285,7 +285,7 @@ function editSizing(p) {
       card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).map(([k, label]) => {
         const day = z.options[k].mealPrice * sz.mealsPerDay
         const plans = TERMS.filter(([id]) => sz.offeredTerms.includes(id))
-          .map(([, tl, days, key]) => `${rupees(Math.round((day * days * (1 - sz[key] / 100) + sz.deliveryFeePerDay * days) / 100) * 100)} ${tl.toLowerCase()}`)
+          .map(([, tl, days, key]) => `${rupees(day * days - Math.round((day * days * sz[key]) / 10000) * 100 + sz.deliveryFeePerDay * days)} ${tl.toLowerCase()}`)
         return `${label}: ${rupees(day)}/day + delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
       }).join(' · ') || 'Add grams and a price for at least one style'
     })
@@ -334,13 +334,13 @@ export async function plans() {
   const fields = (m = {}) => [
     { name: 'name', label: 'Name', value: m.name, required: true },
     { name: 'description', label: 'Description', type: 'textarea', value: m.description },
-    { name: 'price', label: 'Price per month (₹)', type: 'number', step: '0.01', value: m.price != null ? m.price / 100 : '', required: true },
+    { name: 'price', label: 'Price per month (₹)', type: 'number', step: '1', min: 0, value: priceInput(m.price), required: true },
     { name: 'imageUrl', label: 'Image link', type: 'image', value: m.imageUrl },
     { name: 'dishIds', label: 'Dishes in this plan', type: 'checks', value: (m.dishes || []).map((d) => d.dishId), options: dishes.map((p) => ({ value: p.id, label: p.name })) },
     { name: 'sortOrder', label: 'Display order', type: 'number', value: m.sortOrder ?? 0 },
     { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: m.isActive ?? true },
   ]
-  const toBody = (v) => ({ ...v, price: toPaise(v.price), sortOrder: Number(v.sortOrder || 0), imageUrl: v.imageUrl || null })
+  const toBody = (v) => ({ ...v, price: toPricePaise(v.price), sortOrder: Number(v.sortOrder || 0), imageUrl: v.imageUrl || null })
   view().innerHTML = `${pageHead('Meal plans', 'Monthly subscriptions customers can sign up for.', `<button id="add">${icon('plus')} Add meal plan</button>`)}
     <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Includes</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map((m) => `<tr><td>${m.imageUrl ? `<img src="${esc(m.imageUrl)}" alt="">` : ''}</td><td data-label="Plan"><b>${esc(m.name)}</b></td>
@@ -421,11 +421,11 @@ export async function campaigns() {
   const fields = (c = {}) => [
     { name: 'name', label: 'Name', value: c.name, required: true },
     { name: 'description', label: 'Description', type: 'textarea', value: c.description },
-    { name: 'costAmount', label: 'Contribution per order (₹)', type: 'number', step: '0.01', value: c.costAmount != null ? c.costAmount / 100 : '', required: true },
+    { name: 'costAmount', label: 'Contribution per order (₹)', type: 'number', step: '1', min: 0, value: priceInput(c.costAmount), required: true },
     { name: 'imageUrl', label: 'Image link', type: 'image', value: c.imageUrl },
     { name: 'isActive', label: 'Show at checkout', type: 'checkbox', value: c.isActive ?? true },
   ]
-  const toBody = (v) => ({ ...v, costAmount: toPaise(v.costAmount), imageUrl: v.imageUrl || null })
+  const toBody = (v) => ({ ...v, costAmount: toPricePaise(v.costAmount), imageUrl: v.imageUrl || null })
   view().innerHTML = `${pageHead('Kindness', 'What customers can add at checkout to feed community dogs.', `<button id="add">${icon('plus')} Add campaign</button>`)}
     <div class="card community-card"><div class="card-head"><h2>🐕 Feed a community dog</h2>${pill(meal.enabled, 'Shown at checkout', 'Paused')}</div>
       <p class="muted" style="margin:6px 0 0">Customers add as many meals as they like to their order, at ${rupees(meal.price)} a meal. Paid meals count on their kindness meter and as dogs fed.</p>
@@ -438,10 +438,10 @@ export async function campaigns() {
   document.getElementById('add').onclick = async () => { const v = await openForm('Add campaign', fields()); if (v) save(() => api('/admin/campaigns', { method: 'POST', body: toBody(v) })) }
   document.getElementById('meal-edit').onclick = async () => {
     const v = await openForm('Feed a community dog', [
-      { name: 'price', label: 'Price of one meal (₹)', type: 'number', step: '0.01', min: 1, value: meal.price / 100, required: true, inputmode: 'decimal' },
+      { name: 'price', label: 'Price of one meal (₹)', type: 'number', step: '1', min: 1, value: priceInput(meal.price), required: true, inputmode: 'decimal' },
       { name: 'enabled', label: 'Show at checkout', type: 'checkbox', value: meal.enabled },
     ])
-    if (v) save(() => api('/admin/community-meal', { method: 'PUT', body: { price: toPaise(v.price), enabled: v.enabled } }))
+    if (v) save(() => api('/admin/community-meal', { method: 'PUT', body: { price: toPricePaise(v.price), enabled: v.enabled } }))
   }
   view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
     const c = list.find((x) => x.id === b.dataset.edit)

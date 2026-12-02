@@ -39,6 +39,10 @@ export const rupeesShort = (paise) => {
   return `₹${Math.round(r)}`
 }
 export const toPaise = (r) => Math.round(parseFloat(r || '0') * 100)
+/** Selling prices are always whole rupees: 53.26 → 5300 paise. */
+export const toPricePaise = (r) => Math.round(parseFloat(r || '0') || 0) * 100
+/** A price for a form field, in whole rupees. */
+export const priceInput = (paise) => (paise == null || paise === '' ? '' : Math.round(Number(paise) / 100))
 const asDate = (d) => new Date(d.length === 10 ? d + 'T00:00:00' : d)
 export const fmtDate = (d) => (d ? asDate(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 export const fmtDay = (d) => (d ? asDate(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '')

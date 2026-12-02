@@ -1,4 +1,5 @@
 import { one, type Queryable } from './db.js'
+import { roundRupee } from './money.js'
 
 /** "Feed a community dog" add-on at checkout: price per meal in paise, and whether it is offered. */
 export interface CommunityMealSettings {
@@ -13,5 +14,6 @@ export const MAX_COMMUNITY_MEALS = 500
 
 export async function communityMealSettings(db?: Queryable): Promise<CommunityMealSettings> {
   const row = await one("SELECT value FROM settings WHERE key = 'community_meal'", [], db)
-  return { ...DEFAULTS, ...(row?.value ?? {}) }
+  const s = { ...DEFAULTS, ...(row?.value ?? {}) }
+  return { ...s, price: roundRupee(s.price) }
 }

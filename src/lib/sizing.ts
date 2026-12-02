@@ -1,4 +1,5 @@
 import type { DishSize, PlanTerm, PortionChoice, PortionStyle, Sizing } from '../types'
+import { roundRupee, toRupees } from './money'
 
 /** Helpers for dishes priced by the dog's weight. The server does the same sums when it takes the order. */
 
@@ -19,22 +20,22 @@ export function dayPrice(sizing: Sizing, size: DishSize, style: PortionStyle, ex
   return o ? (o.mealPrice + extraPerMeal) * sizing.mealsPerDay : null
 }
 
-/** Weekly, monthly or quarterly price: discount on the food only, delivery every day, rounded to the rupee. */
+/** Weekly, monthly or quarterly price: discount on the food only (rounded to the rupee), delivery every day. */
 export function termPrice(sizing: Sizing, size: DishSize, style: PortionStyle, term: PlanTerm, extraPerMeal = 0) {
   const t = sizing.terms.find((x) => x.id === term)
   const day = dayPrice(sizing, size, style, extraPerMeal)
   if (!t || day == null) return null
   const food = day * t.days
-  const discount = Math.round((food * t.discountPct) / 100)
+  const discount = roundRupee((food * t.discountPct) / 100)
   const delivery = sizing.deliveryFeePerDay * t.days
-  return { days: t.days, food, discount, discountPct: t.discountPct, delivery, total: Math.round((food - discount + delivery) / 100) * 100 }
+  return { days: t.days, food, discount, discountPct: t.discountPct, delivery, total: roundRupee(food - discount + delivery) }
 }
 
 export const grams = (g: number) => `${Math.round(g)} g`
 
-/** Rupees with paise only when there are any: 190.38 → "190.38", 5726 → "5,726". */
+/** Whole rupees with Indian grouping: 572600 → "5,726". Prices are always rounded to the rupee. */
 export function rupees(paise: number) {
-  return (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })
+  return toRupees(paise).toLocaleString('en-IN', { maximumFractionDigits: 0 })
 }
 
 export function sameChoice(a: PortionChoice | undefined, b: PortionChoice | undefined) {

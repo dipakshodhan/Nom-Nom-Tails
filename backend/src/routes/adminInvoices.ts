@@ -4,6 +4,7 @@ import { communityMealSettings } from '../community.js'
 import { one, query, tx } from '../db.js'
 import { notFound, ok, parse } from '../http.js'
 import { invoiceSettings, invoiceSettingsSchema, issueInvoice, renderInvoicePdf, sampleInvoice, whatsappText, type InvoiceData } from '../invoices.js'
+import { rupeePrice } from '../money.js'
 import { invoiceUrl } from '../serializers.js'
 
 /**
@@ -46,7 +47,7 @@ adminInvoicesRouter.put('/community-meal', async (req, res) => {
   const value = parse(
     z.object({
       enabled: z.boolean(),
-      price: z.number().int('Amounts are whole paise').min(100, 'At least ₹1 a meal').max(100000),
+      price: rupeePrice(100000).refine((v) => v >= 100, 'At least ₹1 a meal'),
     }),
     req.body,
   )
