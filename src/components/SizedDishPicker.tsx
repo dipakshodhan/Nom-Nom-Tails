@@ -103,6 +103,10 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const chosenPlan = plans.find((p) => p.term.id === choice)
   const total = !size || day == null ? null : choice === 'TRIAL' ? day + sizing.deliveryFeePerDay : (chosenPlan?.price.total ?? null)
 
+  // With only one style on sale, "With rice" reads better than "Gravy + rice".
+  const styleName =
+    sizing.styles.length === 1 && activeStyle === 'GRAVY_RICE' ? 'With rice' : sizing.styles.find((s) => s.id === activeStyle)?.label
+
   const pickPet = (p: Pet) => {
     setPetId(p.id)
     const fit = sizeForWeight(sizing, p.weightKg)
@@ -279,7 +283,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 ? 'Choose a size'
                 : missing
                   ? `Choose ${missing.name.toLowerCase()}`
-                  : [size.name, sizing.styles.find((s) => s.id === activeStyle)?.label, ...chosen.map((a) => a.name)].filter(Boolean).join(' · ')}
+                  : [size.name, styleName, ...chosen.map((a) => a.name)].filter(Boolean).join(' · ')}
             </p>
             <p className="text-lg font-black text-gray-900">{total != null ? `₹${rupees(total)}` : '—'}</p>
           </div>
