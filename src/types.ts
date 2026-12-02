@@ -120,6 +120,8 @@ export interface Portion extends PortionChoice {
 
 export interface Product extends FoodDetails {
   id: string
+  /** Web address: /dish/<slug> (older API builds don't send it; the id works too). */
+  slug?: string | null
   name: string
   description: string
   price: number // paise; for a sized dish, its cheapest day
@@ -135,6 +137,7 @@ export interface Product extends FoodDetails {
 
 export interface Dish extends FoodDetails {
   id: string
+  slug?: string | null
   name: string
   description: string
   price: number // paise

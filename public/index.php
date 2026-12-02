@@ -1,0 +1,69 @@
+<?php
+/*
+ * Nom Nom Tails: page tags for search engines and link previews.
+ *
+ * The site is a single-page app. WhatsApp, Facebook and X don't run JavaScript when they build a
+ * link preview, so every page address comes through here first: we ask the API for that page's
+ * tags (title, description, share photo, Google data) and write them into index.html before it is
+ * sent. If the API is slow or down, the last good copy is used, or else the page is sent as built.
+ * People get exactly the same app either way.
+ */
+const API_ORIGIN = '__API_ORIGIN__';
+const CACHE_SECONDS = 300;
+
+$html = @file_get_contents(__DIR__ . '/index.html');
+if ($html === false) {
+    http_response_code(500);
+    exit('Site files are missing.');
+}
+
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+if (!is_string($path) || $path === '') $path = '/';
+$path = substr($path, 0, 300);
+
+function nnt_fetch(string $url): ?string {
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+        $body = curl_exec($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ($body !== false && $code === 200) ? $body : null;
+    }
+    $ctx = stream_context_create(['http' => ['timeout' => 3, 'header' => "Accept: application/json\r\n"]]);
+    $body = @file_get_contents($url, false, $ctx);
+    return $body === false ? null : $body;
+}
+
+$cacheFile = sys_get_temp_dir() . '/nnt-seo-' . md5(API_ORIGIN . $path) . '.json';
+$fresh = is_file($cacheFile) && (time() - filemtime($cacheFile)) < CACHE_SECONDS;
+$json = $fresh ? @file_get_contents($cacheFile) : null;
+if (!$json) {
+    $json = nnt_fetch(API_ORIGIN . '/api/seo/page?path=' . rawurlencode($path));
+    if ($json) @file_put_contents($cacheFile, $json, LOCK_EX);
+    elseif (is_file($cacheFile)) $json = @file_get_contents($cacheFile); // API down: last good copy
+}
+
+$status = 200;
+$data = $json ? json_decode($json, true) : null;
+$page = is_array($data) && isset($data['data']) && is_array($data['data']) ? $data['data'] : null;
+if ($page && isset($page['head']) && is_string($page['head']) && $page['head'] !== '') {
+    $head = $page['head'];
+    $html = preg_replace_callback('#<!--seo-->.*?<!--/seo-->#s', function () use ($head) {
+        return $head;
+    }, $html, 1);
+    // Tells the app these tags already match this page.
+    $html = preg_replace('#<html lang="en"#', '<html lang="en" data-seo-path="' . htmlspecialchars($path, ENT_QUOTES) . '"', $html, 1);
+    if (isset($page['status']) && (int)$page['status'] === 404) $status = 404;
+}
+
+http_response_code($status);
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: no-cache, no-store, must-revalidate');
+header('CDN-Cache-Control: no-store');
+echo $html;

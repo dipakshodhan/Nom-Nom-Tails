@@ -25,6 +25,7 @@ import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { addonsSchema, jsonList } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
+import { pageMeta, productSeoSchema, seoSettings, seoSettingsSchema, slugSchema, uniqueSlug } from '../seo.js'
 
 export const adminRouter = Router()
 // Owners open everything; staff logins only the sections the owner gave them (see adminStaff.ts).
@@ -129,7 +130,18 @@ const productSchema = z.object({
   sizing: sizingSchema.nullable().default(null),
   /** Add-on groups customers can pick (extra chicken...); null or [] = none. */
   addons: addonsSchema.nullable().default(null),
+  /** Web address: nomnomtails.in/dish/<slug>. Empty = made from the name. */
+  slug: z.union([slugSchema, z.literal('')]).optional(),
+  /** What Google and link previews show for this dish. */
+  seo: productSeoSchema.nullable().optional(),
 })
+
+/** A web address the owner typed, if no other dish uses it. */
+async function freeSlug(slug: string, exceptId: string | null) {
+  const taken = await one('SELECT name FROM products WHERE slug = $1 AND ($2::text IS NULL OR id <> $2)', [slug, exceptId])
+  if (taken) throw conflict(`"${taken.name}" already uses this web address. Pick another.`, [{ path: 'slug', message: 'Already used by another dish' }])
+  return slug
+}
 
 adminRouter.get('/products', async (_req, res) => {
   ok(res, (await query('SELECT * FROM products ORDER BY sort_order, created_at')).map((r) => product(r, { admin: true })))
@@ -138,12 +150,13 @@ adminRouter.get('/products', async (_req, res) => {
 adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
   const gallery = p.images?.length ? storedImages(p.images) : { images: null, main: storedImage(p.imageUrl) }
+  const slug = p.slug ? await freeSlug(p.slug, null) : await uniqueSlug(p.name)
   const row = await one(
     `INSERT INTO products (name, description, price, image_url, images, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal,
-                           daily_capacity, sizing, addons)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+                           daily_capacity, sizing, addons, slug, seo)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
     [p.name, p.description, p.sizing ? fromPrice(p.sizing) : p.price, gallery.main, gallery.images, p.isActive, p.sortOrder, p.ingredients, p.allergens,
-      p.nutrition, p.benefits, p.isCommunityMeal, p.dailyCapacity, p.sizing, jsonList(p.addons)],
+      p.nutrition, p.benefits, p.isCommunityMeal, p.dailyCapacity, p.sizing, jsonList(p.addons), slug, p.seo ? JSON.stringify(p.seo) : null],
   )
   ok(res, product(row, { admin: true }), 201)
 })
@@ -157,6 +170,8 @@ adminRouter.patch('/products/:id', async (req, res) => {
   const sizing = p.sizing === undefined ? readSizing(current.sizing) : p.sizing
   // Photos: a new list replaces the gallery (its first photo is the main image). Older admin builds
   // send only imageUrl: that changes the main image and drops a gallery it no longer starts.
+  // Web address: a new one must be free; empty makes one from the name; dishes without one get one.
+  const slug = p.slug ? await freeSlug(p.slug, current.id) : p.slug === '' || !current.slug ? await uniqueSlug(p.name ?? current.name, current.id) : current.slug
   let gallery = { images: current.images == null ? null : JSON.stringify(current.images), main: current.image_url as string | null }
   if (p.images !== undefined) gallery = storedImages(p.images)
   else if (p.imageUrl !== undefined) {
@@ -166,7 +181,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
   const row = await one(
     `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
             ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, sizing=$14, addons=$15,
-            images=$16, updated_at=now()
+            images=$16, slug=$17, seo=$18, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
@@ -186,6 +201,8 @@ adminRouter.patch('/products/:id', async (req, res) => {
       sizing,
       jsonList(p.addons === undefined ? current.addons : p.addons),
       gallery.images,
+      slug,
+      p.seo === undefined ? (current.seo == null ? null : JSON.stringify(current.seo)) : p.seo ? JSON.stringify(p.seo) : null,
     ],
   )
   ok(res, product(row, { admin: true }))
@@ -580,4 +597,24 @@ adminRouter.post('/notifications', async (req, res) => {
     body.userId ? [body.title, body.body, body.userId] : [body.title, body.body],
   )
   ok(res, { sent: rows.length }, 201)
+})
+
+// ---- SEO & sharing ----
+
+adminRouter.get('/seo-settings', async (_req, res) => {
+  ok(res, await seoSettings())
+})
+
+adminRouter.put('/seo-settings', async (req, res) => {
+  const value = parse(seoSettingsSchema, req.body)
+  await query(
+    `INSERT INTO settings (key, value) VALUES ('seo', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [JSON.stringify(value)],
+  )
+  ok(res, value)
+})
+
+/** What a page would show in Google and link previews, for the previews in admin. */
+adminRouter.get('/seo-preview', async (req, res) => {
+  ok(res, await pageMeta(req.query.path))
 })

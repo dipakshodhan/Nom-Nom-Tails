@@ -1,3 +1,5 @@
+import { ShareSheet } from '../components/ShareButton'
+import { pageUrl, WEBSITE_SHARE } from '../lib/share'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -16,6 +18,7 @@ import {
   FiTruck,
   FiUser,
   FiXCircle,
+  FiShare2,
 } from 'react-icons/fi'
 import InstallPrompt from '../components/InstallPrompt'
 import InviteFriendsCard from '../components/InviteFriendsCard'
@@ -30,6 +33,7 @@ export default function Profile() {
   const [confirmLogout, setConfirmLogout] = useState(false)
   const { canInstall } = usePwaInstall()
   const [showInstall, setShowInstall] = useState(false)
+  const [showShare, setShowShare] = useState(false)
 
   if (!user) {
     return (
@@ -75,6 +79,7 @@ export default function Profile() {
     { icon: <FiBell size={18} />, label: 'Notifications', action: () => navigate('/profile/notifications') },
     { icon: <FiSettings size={18} />, label: 'Settings', action: () => navigate('/profile/settings') },
     ...(canInstall ? [{ icon: <FiDownload size={18} />, label: 'Install App', action: () => setShowInstall(true) }] : []),
+    { icon: <FiShare2 size={18} />, label: 'Share Nom Nom Tails', action: () => setShowShare(true) },
   ]
 
   return (
@@ -168,6 +173,7 @@ export default function Profile() {
         )}
       </div>
       <InstallPrompt open={showInstall} onClose={() => setShowInstall(false)} />
+      {showShare && <ShareSheet share={{ ...WEBSITE_SHARE, url: pageUrl('/') }} onClose={() => setShowShare(false)} />}
     </div>
   )
 }

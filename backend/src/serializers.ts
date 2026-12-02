@@ -2,6 +2,7 @@ import { config } from './config.js'
 import { query, type Queryable } from './db.js'
 import { publicSizing, readSizing } from './sizing.js'
 import { publicAddons, readAddons } from './addons.js'
+import { readProductSeo } from './seo.js'
 
 /** Stored image paths like /storage/x.jpg become full links; full URLs pass through unchanged. */
 /** Public link to an invoice PDF (unguessable token), safe to send to the customer. */
@@ -31,6 +32,8 @@ export function product(r: any, opts: { admin?: boolean } = {}) {
   const sizing = readSizing(r.sizing)
   return {
     id: r.id,
+    /** The dish's web address: nomnomtails.in/dish/<slug>. */
+    slug: r.slug ?? null,
     name: r.name,
     description: r.description,
     price: r.price,
@@ -50,6 +53,8 @@ export function product(r: any, opts: { admin?: boolean } = {}) {
     sizing: opts.admin ? sizing : publicSizing(sizing),
     /** Add-on groups customers can pick from (extra chicken, extra vegetables...). */
     addons: opts.admin ? readAddons(r.addons) : publicAddons(readAddons(r.addons)),
+    /** What Google and link previews show (admin only; the website gets ready tags from /api/seo/page). */
+    ...(opts.admin ? { seo: readProductSeo(r.seo) } : {}),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }

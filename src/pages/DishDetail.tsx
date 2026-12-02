@@ -12,6 +12,8 @@ import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import SizedDishPicker from '../components/SizedDishPicker'
 import AddonPicker from '../components/AddonPicker'
 import ImageCarousel from '../components/ImageCarousel'
+import ShareButton from '../components/ShareButton'
+import { pageUrl } from '../lib/share'
 import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
 import type { Dish, Nutrition, Pet, Product } from '../types'
 
@@ -53,6 +55,12 @@ export default function DishDetail() {
       .catch(() => setNotFound((nf) => nf || !state?.dish))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
+
+  // Opened by an old id link: show the dish's readable web address instead.
+  useEffect(() => {
+    if (item?.slug && id && id !== item.slug && id === item.id) navigate(`/dish/${item.slug}`, { replace: true, state })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item?.slug, id])
 
   useEffect(() => {
     if (token) petsApi.list(token).then(setPets).catch(() => {})
@@ -117,6 +125,15 @@ export default function DishDetail() {
           >
             <FiArrowLeft size={18} className="text-gray-800" />
           </button>
+          <ShareButton
+            className="absolute top-4 right-4"
+            label={`Share ${item.name}`}
+            share={{
+              url: pageUrl(`/dish/${item.slug || item.id}`),
+              title: `${item.name} | Nom Nom Tails`,
+              text: `${item.name}: fresh, home-cooked dog food from Nom Nom Tails 🐾`,
+            }}
+          />
         </div>
         {/* Several photos are often designed cards with text near the edges, so the sheet doesn't cover them. */}
         <div className={`bg-white relative z-10 px-5 pt-6 pb-32 ${photos.length > 1 ? '' : 'rounded-t-3xl -mt-5'}`}>
