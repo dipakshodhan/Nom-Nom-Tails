@@ -10,6 +10,8 @@ import { toRupees } from '../lib/money'
 import { ALLERGEN_LABELS } from '../lib/petPlan'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import SizedDishPicker from '../components/SizedDishPicker'
+import AddonPicker from '../components/AddonPicker'
+import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
 import type { Dish, Nutrition, Pet, Product } from '../types'
 
 const productsApi = new ProductsApi()
@@ -39,6 +41,8 @@ export default function DishDetail() {
   const { token } = useAuth()
   const { items, addItem, addProductItem, updateQuantity, removeItem } = useCart()
   const { showToast } = useToast()
+  // Add-on option ids picked; required single-choice groups start on their first option.
+  const [picked, setPicked] = useState<string[] | null>(null)
 
   // Always refresh from the API so ingredients are current, even when a card passed the item along.
   useEffect(() => {
@@ -54,6 +58,10 @@ export default function DishDetail() {
     if (token) petsApi.list(token).then(setPets).catch(() => {})
   }, [token])
 
+  useEffect(() => {
+    if (picked == null && item?.addons) setPicked(defaultPicks(item.addons))
+  }, [item, picked])
+
   if (notFound && !item) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
@@ -67,14 +75,21 @@ export default function DishDetail() {
   }
   if (!item) return <div className="min-h-screen bg-gray-50"><div className="h-72 skeleton-shimmer" /></div>
 
-  const qty = items.find((i) => (kind === 'dish' ? i.dish?.id : i.product?.id) === item.id)?.quantity ?? 0
+  const groups = item.sizing ? [] : (item.addons ?? [])
+  const picks = picked ?? []
+  const chosen = chosenAddons(groups, picks)
+  const missing = missingGroup(groups, picks)
+  const unitPrice = item.price + addonsPrice(chosen)
+  // Each add-on choice is its own cart line, so the counter follows the add-ons picked now.
+  const line = lineId(kind === 'dish' ? { dish: item as Dish, addons: chosen } : { product: item as Product, addons: chosen })
+  const qty = items.find((i) => lineId(i) === line)?.quantity ?? 0
   const add = () => {
-    if (kind === 'dish') addItem({ ...item, imageUrl: item.imageUrl ?? '' })
-    else addProductItem(item as Product)
-    showToast(item.name)
+    if (kind === 'dish') addItem({ ...item, imageUrl: item.imageUrl ?? '' }, chosen)
+    else addProductItem(item as Product, chosen)
+    showToast(chosen.length ? `${item.name} · ${chosen.map((a) => a.name).join(', ')}` : item.name)
   }
-  const increment = () => updateQuantity(item.id, qty + 1)
-  const decrement = () => (qty === 1 ? removeItem(item.id) : updateQuantity(item.id, qty - 1))
+  const increment = () => updateQuantity(line, qty + 1)
+  const decrement = () => (qty === 1 ? removeItem(line) : updateQuantity(line, qty - 1))
 
   const ingredients = item.ingredients ?? []
   const allergens = item.allergens ?? []
@@ -139,6 +154,8 @@ export default function DishDetail() {
           </div>
 
           {item.sizing && <SizedDishPicker product={item as Product} pets={pets} />}
+
+          {groups.length > 0 && <AddonPicker groups={groups} picked={picks} onChange={setPicked} />}
 
           {petWarnings.map(({ pet, hits }) => (
             <div key={pet.id} className="flex items-start gap-2 bg-red-50 border border-red-100 text-red-700 rounded-2xl px-3 py-2.5 mb-4 text-sm">
@@ -216,16 +233,16 @@ export default function DishDetail() {
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
         >
           <div className="max-w-sm md:max-w-lg mx-auto flex items-center justify-between gap-4">
-            <div>
-              <p className="text-xs text-gray-400">Total</p>
+            <div className="min-w-0">
+              <p className="text-xs text-gray-400 truncate">{missing ? `Choose ${missing.name.toLowerCase()}` : chosen.length ? `With ${chosen.map((a) => a.name).join(', ')}` : 'Total'}</p>
               <p className="text-lg font-black text-gray-900">
-                ₹{toRupees(item.price * Math.max(qty, 1))}
+                ₹{toRupees(unitPrice * Math.max(qty, 1))}
                 {qty > 1 && <span className="text-sm font-normal text-gray-400 ml-1">× {qty}</span>}
               </p>
             </div>
             {qty === 0 ? (
               <button
-                disabled={!item.isActive}
+                disabled={!item.isActive || !!missing}
                 onClick={add}
                 className="flex-1 max-w-[200px] bg-cocoa hover:bg-cocoa-soft disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors flex items-center justify-center gap-2"
               >

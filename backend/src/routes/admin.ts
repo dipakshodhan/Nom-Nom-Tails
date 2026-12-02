@@ -21,6 +21,7 @@ import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
+import { addonsSchema, jsonList } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 
@@ -113,6 +114,8 @@ const productSchema = z.object({
   dailyCapacity: z.number().int().min(1).max(100000).nullable().default(null),
   /** Sizes by dog weight, with prices and the recipe; null = one price for everyone. */
   sizing: sizingSchema.nullable().default(null),
+  /** Add-on groups customers can pick (extra chicken...); null or [] = none. */
+  addons: addonsSchema.nullable().default(null),
 })
 
 adminRouter.get('/products', async (_req, res) => {
@@ -123,10 +126,10 @@ adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
   const row = await one(
     `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal,
-                           daily_capacity, sizing)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+                           daily_capacity, sizing, addons)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
     [p.name, p.description, p.sizing ? fromPrice(p.sizing) : p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens,
-      p.nutrition, p.benefits, p.isCommunityMeal, p.dailyCapacity, p.sizing],
+      p.nutrition, p.benefits, p.isCommunityMeal, p.dailyCapacity, p.sizing, jsonList(p.addons)],
   )
   ok(res, product(row, { admin: true }), 201)
 })
@@ -140,7 +143,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
   const sizing = p.sizing === undefined ? readSizing(current.sizing) : p.sizing
   const row = await one(
     `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
-            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, sizing=$14, updated_at=now()
+            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, sizing=$14, addons=$15, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
@@ -158,6 +161,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.isCommunityMeal ?? current.is_community_meal,
       p.dailyCapacity === undefined ? current.daily_capacity : p.dailyCapacity,
       sizing,
+      jsonList(p.addons === undefined ? current.addons : p.addons),
     ],
   )
   ok(res, product(row, { admin: true }))

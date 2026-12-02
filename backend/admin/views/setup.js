@@ -49,7 +49,7 @@ export async function products() {
     <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Daily limit</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
       <td data-label="Price">${p.sizing ? `from ${rupees(p.price)}/day<div class="muted">${p.sizing.sizes.length} sizes by dog weight</div>` : rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
-      <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
+      <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small ghost" data-addons="${p.id}">Add-ons${p.addons?.length ? ` (${p.addons.reduce((n, g) => n + g.options.length, 0)})` : ''}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
     </tbody></table></div>`
   document.getElementById('add').onclick = async () => { const v = await openForm('Add dish', fields()); if (v) save(() => api('/admin/products', { method: 'POST', body: toBody(v) })) }
   view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
@@ -61,7 +61,126 @@ export async function products() {
     if (confirm('Remove this dish? If it was ever ordered it is hidden instead, so order history stays.')) save(() => api(`/admin/products/${b.dataset.del}`, { method: 'DELETE' }), 'Removed')
   }))
   view().querySelectorAll('[data-sizes]').forEach((b) => (b.onclick = () => editSizing(list.find((x) => x.id === b.dataset.sizes))))
+  view().querySelectorAll('[data-addons]').forEach((b) => (b.onclick = () => editAddons(list.find((x) => x.id === b.dataset.addons))))
 }
+
+// ---- Add-ons per dish ----
+
+/**
+ * Editor for the extras customers can pick on a dish ("Extra chicken", "Extra vegetables"), in
+ * groups. A group can be required and allow one or several picks. Each option has a price per
+ * portion (per meal for a dish priced by dog weight, where it can differ per size) and the grams of
+ * an ingredient it adds, which the kitchen sheet shows and stock takes off.
+ */
+function editAddons(p) {
+  const sized = p.sizing?.sizes?.length ? [...p.sizing.sizes].sort((a, b) => a.maxWeightKg - b.maxWeightKg) : null
+  const per = sized ? 'meal' : 'portion'
+  const groups = p.addons?.length ? p.addons : []
+  const dialog = $('#dialog')
+  const form = $('#dialog-form')
+  dialog.classList.add('wide')
+  const sizeTable = (o = {}) => !sized ? '' : `<details class="addon-sizes" ${o.sizes ? 'open' : ''}><summary>Price and grams by dog size <span class="muted">(empty = same as above)</span></summary>
+      <div class="addon-size-grid">${sized.map((z) => `<div class="addon-size" data-size="${esc(z.id)}"><span><b>${esc(z.name)}</b> <span class="muted">up to ${z.maxWeightKg} kg</span></span>
+        <label>₹/meal<input name="s-price" type="number" step="0.01" min="0" value="${o.sizes?.[z.id] ? o.sizes[z.id].price / 100 : ''}" inputmode="decimal"></label>
+        <label>g/meal<input name="s-grams" type="number" step="0.1" min="0" value="${o.sizes?.[z.id]?.grams ?? ''}" inputmode="decimal"></label></div>`).join('')}</div>
+      <button type="button" class="small ghost" data-scale>Fill by size from the price and grams above</button>
+      <span class="muted">Scales with each size's base meal (${esc(sized[0].name)} = as above).</span></details>`
+  const optionRow = (o = { isActive: true }) => `<div class="addon-option" data-id="${esc(o.id || '')}">
+      <div class="addon-fields">
+        <label>Add-on<input name="o-name" value="${esc(o.name)}" placeholder="Extra chicken" required></label>
+        <label>₹ per ${per}<input name="o-price" type="number" step="0.01" min="0" value="${o.price != null ? o.price / 100 : ''}" inputmode="decimal" required></label>
+        <label>Grams per ${per}<input name="o-grams" type="number" step="0.1" min="0" value="${o.grams ?? ''}" inputmode="decimal" placeholder="Optional"></label>
+        <label>Kitchen ingredient<input name="o-ingredient" value="${esc(o.ingredient || '')}" placeholder="${esc(o.name || 'Same as the name')}"></label>
+        <label class="check"><input type="checkbox" name="o-active" ${o.isActive !== false ? 'checked' : ''}> <span>On sale</span></label>
+        <button type="button" class="icon-btn" data-drop-option aria-label="Delete add-on">${icon('x')}</button>
+      </div>${sizeTable(o)}
+    </div>`
+  const groupCard = (g = { required: false, multiple: true, options: [{ isActive: true }] }) => `<div class="addon-group" data-id="${esc(g.id || '')}">
+      <div class="addon-group-head">
+        <label>Group name<input name="g-name" value="${esc(g.name)}" placeholder="Extras" required></label>
+        <label class="check"><input type="checkbox" name="g-required" ${g.required ? 'checked' : ''}> <span>Must pick one</span></label>
+        <label class="check"><input type="checkbox" name="g-multiple" ${g.multiple !== false ? 'checked' : ''}> <span>Can pick more than one</span></label>
+        <button type="button" class="small ghost" data-drop-group>Delete group</button>
+      </div>
+      <div class="addon-options">${g.options.map(optionRow).join('')}</div>
+      <button type="button" class="small ghost" data-add-option>${icon('plus')} Add option</button>
+    </div>`
+  form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: add-ons</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
+    <div class="dialog-body">
+      <p class="muted">Extras customers can pick on this dish, like extra chicken or extra vegetables. The price is added to each ${per}${sized ? ' (so twice a day at 2 meals a day)' : ''}. Grams and the kitchen ingredient show on the kitchen sheet and come off stock (name the ingredient as it is in Stock). Untick "On sale" to pause an add-on without deleting it.</p>
+      <div id="addon-groups">${groups.map(groupCard).join('') || '<p class="muted" id="no-groups">No add-ons yet. Add a group, for example "Extras".</p>'}</div>
+      <button type="button" class="ghost" id="add-group">${icon('plus')} Add group</button>
+    </div>
+    <p class="error" id="dialog-error"></p>
+    <div class="dialog-actions"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button value="ok">Save</button></div>`
+
+  const read = () => $$('.addon-group', form).map((gc) => ({
+    ...(gc.dataset.id ? { id: gc.dataset.id } : {}),
+    name: gc.querySelector('[name="g-name"]').value.trim(),
+    required: gc.querySelector('[name="g-required"]').checked,
+    multiple: gc.querySelector('[name="g-multiple"]').checked,
+    options: $$('.addon-option', gc).map((oc) => {
+      const f = (n) => oc.querySelector(`[name="${n}"]`).value
+      const sizes = {}
+      for (const row of $$('.addon-size', oc)) {
+        const price = row.querySelector('[name="s-price"]').value
+        const grams = row.querySelector('[name="s-grams"]').value
+        if (price !== '') sizes[row.dataset.size] = { price: toPaise(price), grams: grams === '' ? null : Number(grams) }
+      }
+      return {
+        ...(oc.dataset.id ? { id: oc.dataset.id } : {}),
+        name: f('o-name').trim(),
+        price: toPaise(f('o-price')),
+        grams: f('o-grams') === '' ? null : Number(f('o-grams')),
+        ingredient: f('o-ingredient').trim() || null,
+        isActive: oc.querySelector('[name="o-active"]').checked,
+        ...(Object.keys(sizes).length ? { sizes } : {}),
+      }
+    }),
+  }))
+  form.addEventListener('click', (e) => {
+    const t = e.target.closest('button')
+    if (!t) return
+    if (t.matches('[data-drop-option]')) t.closest('.addon-option').replaceWith()
+    else if (t.matches('[data-drop-group]')) t.closest('.addon-group').replaceWith()
+    else if (t.matches('[data-add-option]')) t.closest('.addon-group').querySelector('.addon-options').insertAdjacentHTML('beforeend', optionRow())
+    else if (t.matches('[data-scale]')) {
+      // Each size gets the price and grams scaled by its base meal, against the smallest size.
+      const oc = t.closest('.addon-option')
+      const price = Number(oc.querySelector('[name="o-price"]').value || 0)
+      const grams = oc.querySelector('[name="o-grams"]').value
+      for (const row of $$('.addon-size', oc)) {
+        const z = sized.find((x) => x.id === row.dataset.size)
+        const k = z.baseGrams / sized[0].baseGrams
+        row.querySelector('[name="s-price"]').value = Math.round(price * k * 100) / 100
+        row.querySelector('[name="s-grams"]').value = grams === '' ? '' : Math.round(Number(grams) * k * 10) / 10
+      }
+    }
+  })
+  $('#add-group', form).onclick = () => {
+    $('#no-groups', form)?.replaceWith()
+    $('#addon-groups', form).insertAdjacentHTML('beforeend', groupCard())
+  }
+  form.onsubmit = async (e) => {
+    if (e.submitter?.value !== 'ok') return
+    e.preventDefault()
+    try {
+      await api(`/admin/products/${p.id}`, { method: 'PATCH', body: { addons: read() } })
+      dialog.close('saved')
+      toast('Add-ons saved')
+      refresh()
+    } catch (err) {
+      $('#dialog-error', form).textContent = err.message
+    }
+  }
+  dialog.addEventListener('close', function onClose() {
+    dialog.removeEventListener('close', onClose)
+    dialog.classList.remove('wide')
+    form.onsubmit = null
+  })
+  dialog.showModal()
+}
+
 
 // ---- Sizes by dog weight ----
 
@@ -100,7 +219,7 @@ function editSizing(p) {
     </div>`
   form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: sizes &amp; prices</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">
-      <p class="muted">Customers pick their dog's size and gravy only or gravy + rice. They can order one trial day, then subscribe weekly or monthly, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
+      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe weekly or monthly, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
       <div class="size-grid">
         <label>Meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required></label>
         <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="0.01" min="0" value="${s.deliveryFeePerDay / 100}" required inputmode="decimal"></label>
@@ -108,6 +227,9 @@ function editSizing(p) {
         <label>Monthly discount on food (%)<input name="monthlyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.monthlyDiscountPct}"></label>
       </div>
       <label class="check"><input type="checkbox" name="trial" ${s.trial ? 'checked' : ''}> <span>Allow one trial day per customer</span></label>
+      <div class="offer-styles"><b>Customers can choose:</b>
+        ${STYLES.map(([k, label]) => `<label class="check"><input type="checkbox" name="offer-${k}" ${!s.offeredStyles || s.offeredStyles.includes(k) ? 'checked' : ''}> <span>${label}</span></label>`).join('')}
+        <span class="muted">Untick a style to stop selling it. Its prices stay saved here, and orders already placed keep it.</span></div>
       <div class="section-title"><h2>Sizes</h2><button type="button" class="small ghost" id="add-size">${icon('plus')} Add size</button></div>
       <div id="sizes">${s.sizes.map(sizeCard).join('')}</div>
       <div class="section-title"><h2>Recipe</h2><button type="button" class="small ghost" id="add-ing">${icon('plus')} Add ingredient</button></div>
@@ -125,6 +247,7 @@ function editSizing(p) {
       trial: form.querySelector('[name="trial"]').checked,
       weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
       monthlyDiscountPct: Number(v('monthlyDiscountPct') || 0),
+      offeredStyles: STYLES.map(([k]) => k).filter((k) => form.querySelector(`[name="offer-${k}"]`).checked),
     }
     const sizes = $$('.size-card', form).map((card) => {
       const f = (n) => card.querySelector(`[name="${n}"]`).value
@@ -149,7 +272,7 @@ function editSizing(p) {
     try { sz = read() } catch { return }
     $$('.size-card', form).forEach((card, i) => {
       const z = sz.sizes[i]
-      card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k]).map(([k, label]) => {
+      card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).map(([k, label]) => {
         const day = z.options[k].mealPrice * sz.mealsPerDay
         const month = Math.round((day * 30 * (1 - sz.monthlyDiscountPct / 100) + sz.deliveryFeePerDay * 30) / 100) * 100
         return `${label}: ${rupees(day)}/day + delivery · ${rupees(month)}/month`

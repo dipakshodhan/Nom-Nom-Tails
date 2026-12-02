@@ -6,7 +6,8 @@ import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js
 import { allergenList } from '../petFood.js'
 import { address, pet, product } from '../serializers.js'
 import { ensureReferralCode, referralSettings, welcomeDiscount } from '../offers.js'
-import { portionChoice, readSizing, resolvePortion, type Portion, type PortionChoice } from '../sizing.js'
+import { portionChoice, readSizing, resolvePortion, withAddons, type Portion, type PortionChoice } from '../sizing.js'
+import { addonChoice, addonsKey, jsonList, readAddons, resolveAddons, type ResolvedAddon } from '../addons.js'
 
 export const meRouter = Router()
 meRouter.use(requireUser)
@@ -58,17 +59,21 @@ const cartRef = z
     productId: z.string().min(1).optional(),
     /** Size and style for a dish priced by the dog's weight (its one trial day). */
     portion: portionChoice.optional(),
+    /** Add-on option ids picked for this line. The same dish with other add-ons is another line. */
+    addons: addonChoice.optional(),
   })
   .refine((v) => !!(v.dishId ?? v.productId), { message: 'dishId or productId is required' })
 
 /**
- * The saved cart. A sized dish's line carries its resolved portion (size, grams, day price); one
- * whose size no longer exists is dropped, so the customer picks the size again.
+ * The saved cart. A sized dish's line carries its resolved portion (size, grams, day price); every
+ * line carries its add-ons, priced. A line whose size or add-ons are no longer on offer is dropped,
+ * so the customer picks again.
  */
 async function cartView(userId: string, db?: Queryable) {
   const rows = await query(
-    `SELECT c.kind, c.quantity, c.portion AS cart_portion, p.* FROM cart_items c JOIN products p ON p.id = c.product_id
-      WHERE c.user_id = $1 AND p.is_active ORDER BY c.created_at`,
+    `SELECT c.kind, c.quantity, c.portion AS cart_portion, c.addons AS cart_addons, c.line_key, p.*
+       FROM cart_items c JOIN products p ON p.id = c.product_id
+      WHERE c.user_id = $1 AND p.is_active ORDER BY c.created_at, c.line_key`,
     [userId],
     db,
   )
@@ -77,28 +82,45 @@ async function cartView(userId: string, db?: Queryable) {
     const p = product(r)
     const sizing = readSizing(r.sizing)
     let portion: Portion | undefined
-    if (sizing) {
-      try {
-        portion = resolvePortion(sizing, r.cart_portion, r.name)
-      } catch {
-        await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [userId, r.id], db)
-        continue
-      }
+    let addons: ResolvedAddon[]
+    try {
+      addons = resolveAddons(readAddons(r.addons), r.cart_addons, r.name, sizing ? r.cart_portion?.sizeId : undefined)
+      if (sizing) portion = withAddons(resolvePortion(sizing, r.cart_portion, r.name), addons)
+    } catch {
+      await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2 AND line_key = $3', [userId, r.id, r.line_key], db)
+      continue
     }
-    out.push(r.kind === 'product' ? { product: p, quantity: r.quantity, portion } : { dish: p, quantity: r.quantity, portion })
+    const line = { quantity: r.quantity, portion, addons: addons.length ? addons : undefined, key: r.line_key }
+    out.push(r.kind === 'product' ? { product: p, ...line } : { dish: p, ...line })
   }
   return out
 }
 
-/** Checks the item is on the menu; for a sized dish also the size, and returns what to store. */
-async function cartLine(id: string, choice: PortionChoice | undefined, quantity: number, db?: Queryable) {
-  const p = await one('SELECT id, name, sizing FROM products WHERE id = $1 AND is_active', [id], db)
+/** Checks the item is on the menu, with its size and add-ons, and returns what to store. */
+async function cartLine(id: string, choice: PortionChoice | undefined, picked: string[] | undefined, quantity: number, db?: Queryable) {
+  const p = await one('SELECT id, name, sizing, addons FROM products WHERE id = $1 AND is_active', [id], db)
   if (!p) throw notFound('This item is no longer available.')
   const sizing = readSizing(p.sizing)
-  if (!sizing) return { portion: null, quantity }
+  const addons = resolveAddons(readAddons(p.addons), picked, p.name, sizing ? choice?.sizeId : undefined)
+  const ids = addons.map((a) => a.id)
+  const base = { addons: jsonList(ids), key: addonsKey(ids) }
+  if (!sizing) return { ...base, sized: false, portion: null, quantity }
   resolvePortion(sizing, choice, p.name)
   // A sized dish goes in the cart only as its one trial day.
-  return { portion: choice, quantity: 1 }
+  return { ...base, sized: true, portion: choice, quantity: 1 }
+}
+
+/** Puts a line in the cart. A sized dish's trial day replaces any other line of it. */
+async function saveLine(userId: string, id: string, kind: string, line: Awaited<ReturnType<typeof cartLine>>, addUp: boolean, db?: Queryable) {
+  if (line.sized) await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2 AND line_key <> $3', [userId, id, line.key], db)
+  await query(
+    `INSERT INTO cart_items (user_id, product_id, kind, quantity, portion, addons, line_key) VALUES ($1, $2, $3, $4, $5, $6, $7)
+     ON CONFLICT (user_id, product_id, line_key) DO UPDATE SET
+       quantity = ${addUp ? 'CASE WHEN EXCLUDED.portion IS NULL THEN LEAST(cart_items.quantity + EXCLUDED.quantity, 99) ELSE 1 END' : 'EXCLUDED.quantity'},
+       kind = EXCLUDED.kind, portion = EXCLUDED.portion, addons = EXCLUDED.addons`,
+    [userId, id, kind, line.quantity, line.portion, line.addons, line.key],
+    db,
+  )
 }
 
 meRouter.get('/cart', async (req, res) => ok(res, await cartView(req.user!.id)))
@@ -108,20 +130,17 @@ meRouter.post('/cart/items', async (req, res) => {
   const id = (body.dishId ?? body.productId)!
   const kind = body.dishId ? 'dish' : 'product'
   if (body.quantity === 0) {
-    await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [req.user!.id, id])
+    await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2 AND line_key = $3', [req.user!.id, id, addonsKey(body.addons ?? [])])
   } else {
-    const line = await cartLine(id, body.portion, body.quantity)
-    await query(
-      `INSERT INTO cart_items (user_id, product_id, kind, quantity, portion) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity, kind = EXCLUDED.kind, portion = EXCLUDED.portion`,
-      [req.user!.id, id, kind, line.quantity, line.portion],
-    )
+    await saveLine(req.user!.id, id, kind, await cartLine(id, body.portion, body.addons, body.quantity), false)
   }
   ok(res, await cartView(req.user!.id))
 })
 
+/** Removes a dish from the cart: every line of it, or only the one with ?key= (its add-ons). */
 meRouter.delete('/cart/items/:id', async (req, res) => {
-  await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [req.user!.id, req.params.id])
+  const key = typeof req.query.key === 'string' ? req.query.key : null
+  await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2 AND ($3::text IS NULL OR line_key = $3)', [req.user!.id, req.params.id, key])
   noContent(res)
 })
 
@@ -141,19 +160,12 @@ meRouter.put('/cart/sync', async (req, res) => {
       const id = (item.dishId ?? item.productId)!
       let line
       try {
-        line = await cartLine(id, item.portion, item.quantity, db)
+        line = await cartLine(id, item.portion, item.addons, item.quantity, db)
       } catch {
         continue
       }
       // A sized dish's trial day replaces any saved one instead of adding up.
-      await query(
-        `INSERT INTO cart_items (user_id, product_id, kind, quantity, portion) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (user_id, product_id) DO UPDATE SET
-           quantity = CASE WHEN EXCLUDED.portion IS NULL THEN LEAST(cart_items.quantity + EXCLUDED.quantity, 99) ELSE 1 END,
-           portion = EXCLUDED.portion`,
-        [req.user!.id, id, item.dishId ? 'dish' : 'product', line.quantity, line.portion],
-        db,
-      )
+      await saveLine(req.user!.id, id, item.dishId ? 'dish' : 'product', line, true, db)
     }
     return cartView(req.user!.id, db)
   })

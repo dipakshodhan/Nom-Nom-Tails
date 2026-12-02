@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useAddresses } from '../hooks/useAddresses'
 import { ApiError, SubscriptionsApi } from '../lib/api'
 import { grams, rupees, termPrice } from '../lib/sizing'
+import { addonsPrice, chosenAddons } from '../lib/addons'
 import type { PlanTerm, PortionStyle, Product } from '../types'
 
 const subscriptionsApi = new SubscriptionsApi()
@@ -26,6 +27,8 @@ interface State {
   sizeId: string
   style: PortionStyle
   term: PlanTerm
+  /** Add-on option ids picked on the dish page. */
+  addons?: string[]
 }
 
 /** Confirm a weekly or monthly plan of a dish priced by the dog's weight: start day, price, auto-renew. */
@@ -52,7 +55,9 @@ export default function SubscribeDish() {
   const sizing = product.sizing!
   const size = sizing.sizes.find((s) => s.id === state.sizeId)
   const option = size?.options[style]
-  const price = size ? termPrice(sizing, size, style, term) : null
+  const addons = chosenAddons(product.addons, state.addons ?? [], size?.id)
+  const extra = addonsPrice(addons)
+  const price = size ? termPrice(sizing, size, style, term, extra) : null
   const styleLabel = sizing.styles.find((s) => s.id === style)?.label ?? ''
   // Daily deliveries go to the most recently updated address.
   const address = [...addresses].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0]
@@ -66,6 +71,7 @@ export default function SubscribeDish() {
       const s = await subscriptionsApi.createForDish(token, {
         dishId: product.id,
         portion: { sizeId: size.id, style },
+        ...(addons.length ? { addons: addons.map((a) => a.id) } : {}),
         term,
         startDate,
         isAutoRenew: autoRenew,
@@ -87,6 +93,7 @@ export default function SubscribeDish() {
         <h2 className="text-2xl font-bold text-gray-900 mb-1">You're subscribed! 🎉</h2>
         <p className="text-gray-600 text-sm">
           {product.name}, {size?.name}, {styleLabel.toLowerCase()}
+          {addons.length > 0 && `, with ${addons.map((a) => a.name.toLowerCase()).join(', ')}`}
         </p>
         <p className="text-xs text-gray-400 mt-1 mb-8">
           Every day from {fmt(startDate)} to {fmt(done.endDate)} · ₹{rupees(done.price)}, paid on delivery
@@ -124,6 +131,11 @@ export default function SubscribeDish() {
                 {sizing.mealsPerDay} meals of {grams(option.grams)} every day
               </p>
             )}
+            {addons.length > 0 && (
+              <p className="text-xs text-orange-700 font-semibold mt-0.5">
+                + {addons.map((a) => `${a.name} (₹${rupees(a.price)}/meal)`).join(', ')}
+              </p>
+            )}
           </div>
         </div>
 
@@ -131,7 +143,7 @@ export default function SubscribeDish() {
           <p className="text-sm font-semibold text-gray-800 mb-3">Plan</p>
           <div className="grid grid-cols-2 gap-2">
             {sizing.terms.map((t) => {
-              const p = size ? termPrice(sizing, size, style, t.id) : null
+              const p = size ? termPrice(sizing, size, style, t.id, extra) : null
               return (
                 <button
                   key={t.id}

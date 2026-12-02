@@ -401,3 +401,25 @@ td a[data-edit]:hover { text-decoration: underline; }
 .settings-form input[type=color] { height: 44px; padding: 4px; max-width: 120px; }
 .logo-preview { max-width: 96px; max-height: 96px; border-radius: 12px; border: 1px solid var(--line); }
 .community-card .actions { margin-top: 10px; }
+
+/* Add-ons editor */
+.offer-styles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 8px; }
+.offer-styles .muted { flex-basis: 100%; font-size: 13px; }
+.addon-group { border: 1px solid var(--line, #eee); border-radius: 14px; padding: 12px; margin-bottom: 12px; background: #fffaf5; }
+.addon-group-head { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: end; margin-bottom: 8px; }
+.addon-option { border-top: 1px dashed #ead9c6; padding: 8px 0; }
+.addon-fields { display: grid; grid-template-columns: 1.4fr 0.8fr 0.8fr 1.2fr auto auto; gap: 8px; align-items: end; }
+.addon-fields label, .addon-group-head label { font-size: 12px; }
+.addon-sizes { margin-top: 6px; font-size: 13px; }
+.addon-sizes summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.addon-size-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 6px 0; }
+.addon-size { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #fff; border-radius: 10px; padding: 8px; }
+.addon-size > span { grid-column: 1 / -1; }
+.addon-size label { font-size: 12px; }
+.batch-addons { margin: 8px 0 0; padding: 8px 10px; background: #fff4e6; border-radius: 10px; font-size: 13px; }
+@media (max-width: 760px) {
+  .addon-group-head { grid-template-columns: 1fr 1fr; }
+  .addon-group-head label:first-child { grid-column: 1 / -1; }
+  .addon-fields { grid-template-columns: 1fr 1fr; }
+  .addon-fields label:first-child, .addon-fields label:nth-child(4) { grid-column: 1 / -1; }
+}

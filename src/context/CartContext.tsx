@@ -1,17 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CartApi } from '../lib/api'
-import type { CartItem, Dish, Portion, Product } from '../types'
+import { addonsPrice, lineId, splitLineId } from '../lib/addons'
+import type { CartItem, ChosenAddon, Dish, Portion, Product } from '../types'
 import { useAuth } from './AuthContext'
 
 const CART_KEY = 'nom_nom_cart'
 const cartApi = new CartApi()
 
-function itemId(item: CartItem) {
-  return item.dish?.id ?? item.product!.id
-}
-/** A sized dish's trial line costs its day of food; everything else its menu price. */
+/** A line's id: the dish id, plus its add-ons when it has any (see lineId). */
+const itemId = lineId
+const ids = (a?: ChosenAddon[]) => (a?.length ? a.map((x) => x.id) : undefined)
+/** A sized dish's trial line costs its day of food (add-ons included); everything else its menu price plus add-ons. */
 export function itemPrice(item: CartItem) {
-  return item.portion?.dayPrice ?? item.dish?.price ?? item.product!.price
+  return item.portion?.dayPrice ?? (item.dish?.price ?? item.product!.price) + addonsPrice(item.addons)
 }
 function loadLocalCart(): CartItem[] {
   try {
@@ -30,10 +31,12 @@ function clearLocalCart() {
 
 interface CartContextValue {
   items: CartItem[]
-  addItem: (dish: Dish) => void
-  addProductItem: (product: Product) => void
+  /** Adds one portion, with these add-ons (the same dish with other add-ons is another line). */
+  addItem: (dish: Dish, addons?: ChosenAddon[]) => void
+  addProductItem: (product: Product, addons?: ChosenAddon[]) => void
   /** Puts a sized dish's one trial day in the cart (replacing any other size of it). */
   addTrial: (product: Product, portion: Portion) => void
+  /** id is a line id (lineId): the dish id for a line without add-ons. */
   removeItem: (id: string) => void
   updateQuantity: (id: string, quantity: number) => void
   clearCart: () => void
@@ -73,7 +76,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cartApi
           .syncCart(
             token,
-            local.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity, portion: i.portion })),
+            local.map((i) => ({ dishId: i.dish?.id, productId: i.product?.id, quantity: i.quantity, portion: i.portion, addons: ids(i.addons) })),
           )
           .then((server) => {
             setItems(CartApi.toCartItems(server))
@@ -96,45 +99,39 @@ export function CartProvider({ children }: { children: ReactNode }) {
     })
   }
 
-  const addItem = useCallback(
-    (dish: Dish) => {
+  const addLine = useCallback(
+    (line: CartItem) => {
+      const id = itemId(line)
       setItems((prev) => {
-        const existing = prev.find((i) => i.dish?.id === dish.id)
-        const next: CartItem[] = existing
-          ? prev.map((i) => (i.dish?.id === dish.id ? { ...i, quantity: i.quantity + 1 } : i))
-          : [...prev, { dish, quantity: 1 }]
+        const existing = prev.find((i) => itemId(i) === id)
+        const qty = existing ? existing.quantity + 1 : 1
+        const next: CartItem[] = existing ? prev.map((i) => (itemId(i) === id ? { ...i, quantity: qty } : i)) : [...prev, { ...line, quantity: 1 }]
         if (token) {
-          const qty = existing ? existing.quantity + 1 : 1
-          cartApi.upsertItem(token, dish.id, qty, 'dish').catch(() => {})
+          const thing = line.dish ?? line.product!
+          cartApi.upsertItem(token, thing.id, qty, line.dish ? 'dish' : 'product', undefined, ids(line.addons)).catch(() => {})
         }
         return next
       })
     },
     [token],
   )
-
+  const addItem = useCallback(
+    (dish: Dish, addons?: ChosenAddon[]) => addLine({ dish, quantity: 1, addons: addons?.length ? addons : undefined }),
+    [addLine],
+  )
   const addProductItem = useCallback(
-    (product: Product) => {
-      setItems((prev) => {
-        const existing = prev.find((i) => i.product?.id === product.id)
-        const next: CartItem[] = existing
-          ? prev.map((i) => (i.product?.id === product.id ? { ...i, quantity: i.quantity + 1 } : i))
-          : [...prev, { product, quantity: 1 }]
-        if (token) {
-          const qty = existing ? existing.quantity + 1 : 1
-          cartApi.upsertItem(token, product.id, qty, 'product').catch(() => {})
-        }
-        return next
-      })
-    },
-    [token],
+    (product: Product, addons?: ChosenAddon[]) => addLine({ product, quantity: 1, addons: addons?.length ? addons : undefined }),
+    [addLine],
   )
 
   const addTrial = useCallback(
     (product: Product, portion: Portion) => {
       setItems((prev) => {
-        if (token) cartApi.upsertItem(token, product.id, 1, 'product', portion).catch(() => {})
-        return [...prev.filter((i) => i.product?.id !== product.id && i.dish?.id !== product.id), { product, quantity: 1, portion }]
+        if (token) cartApi.upsertItem(token, product.id, 1, 'product', portion, ids(portion.addons)).catch(() => {})
+        return [
+          ...prev.filter((i) => i.product?.id !== product.id && i.dish?.id !== product.id),
+          { product, quantity: 1, portion, addons: portion.addons?.length ? portion.addons : undefined },
+        ]
       })
     },
     [token],
@@ -143,7 +140,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const removeItem = useCallback(
     (id: string) => {
       setItems((prev) => {
-        if (token) cartApi.removeItem(token, id).catch(() => {})
+        if (token) {
+          const line = splitLineId(id)
+          cartApi.removeItem(token, line.id, line.key).catch(() => {})
+        }
         return prev.filter((i) => itemId(i) !== id)
       })
     },
@@ -160,7 +160,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const existing = prev.find((i) => itemId(i) === id)
         if (existing?.portion) return prev // a trial day is always one
         if (token && existing) {
-          cartApi.upsertItem(token, id, quantity, existing.dish ? 'dish' : 'product').catch(() => {})
+          const thing = existing.dish ?? existing.product!
+          cartApi.upsertItem(token, thing.id, quantity, existing.dish ? 'dish' : 'product', undefined, ids(existing.addons)).catch(() => {})
         }
         return prev.map((i) => (itemId(i) === id ? { ...i, quantity } : i))
       })
@@ -178,7 +179,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           const existing = next.find((i) => itemId(i) === id)
           const quantity = Math.min(99, (existing?.quantity ?? 0) + line.quantity)
           next = existing ? next.map((i) => (itemId(i) === id ? { ...i, quantity } : i)) : [...next, { ...line, quantity }]
-          if (token) cartApi.upsertItem(token, id, quantity, line.dish ? 'dish' : 'product').catch(() => {})
+          if (token) cartApi.upsertItem(token, (line.dish ?? line.product!).id, quantity, line.dish ? 'dish' : 'product', undefined, ids(line.addons)).catch(() => {})
         }
         return next
       })

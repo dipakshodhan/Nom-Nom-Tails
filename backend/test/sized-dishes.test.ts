@@ -39,7 +39,7 @@ before(async () => {
 after(() => pool.end())
 
 describe('EasyBase: dish priced by dog weight', () => {
-  test('is preloaded hidden from the sheet, with 7 sizes, both styles and the recipe for admins only', async () => {
+  test('is preloaded hidden from the sheet, with 7 sizes, sold with rice only, and the recipe for admins only', async () => {
     const list = (await request(app).get('/api/admin/products').set(auth(admin))).body.data
     const eb = list.find((p: any) => p.name === 'EasyBase Daily Fresh Dog Food')
     assert.ok(eb)
@@ -48,8 +48,10 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(eb.sizing.sizes.length, 7)
     assert.equal(eb.sizing.deliveryFeePerDay, 1000)
     assert.equal(eb.sizing.recipe.length, 7)
-    // Menu price is the cheapest day: Minis gravy only, 2 × ₹54.03.
-    assert.equal(eb.price, 10806)
+    // Sold only with rice: menu price is the cheapest day, Minis with rice, 2 × ₹56.91. Gravy-only prices stay saved.
+    assert.deepEqual(eb.sizing.offeredStyles, ['GRAVY_RICE'])
+    assert.equal(eb.sizing.sizes[0].options.GRAVY.mealPrice, 5403)
+    assert.equal(eb.price, 11382)
 
     assert.equal((await request(app).get(`/api/products/${easybase}`)).status, 404)
     const on = await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
@@ -57,8 +59,32 @@ describe('EasyBase: dish priced by dog weight', () => {
     const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
     assert.equal(pub.sizing.sizes[2].name, 'The Classics')
     assert.equal(pub.sizing.recipe, undefined, 'recipe ratios stay private')
-    assert.deepEqual(pub.sizing.styles.map((s: any) => s.id), ['GRAVY_RICE', 'GRAVY'])
+    assert.deepEqual(pub.sizing.styles.map((s: any) => s.id), ['GRAVY_RICE'])
+    assert.equal(pub.sizing.sizes[0].options.GRAVY, undefined, 'gravy-only prices are not shown')
+    assert.equal(pub.sizing.offeredStyles, undefined)
     assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 0], ['MONTH', 30, 5]])
+  })
+
+  test('gravy only is refused while switched off, and the owner can switch it back on', async () => {
+    const off = await request(app)
+      .post('/api/me/cart/items')
+      .set(auth(customer))
+      .send({ dishId: easybase, quantity: 1, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' } })
+    assert.equal(off.status, 400)
+    const eb = (await request(app).get('/api/admin/products').set(auth(admin))).body.data.find((p: any) => p.id === easybase)
+    const none = await request(app)
+      .patch(`/api/admin/products/${easybase}`)
+      .set(auth(admin))
+      .send({ sizing: { ...eb.sizing, offeredStyles: [] } })
+    assert.equal(none.status, 400, 'at least one style must be offered')
+    const both = await request(app)
+      .patch(`/api/admin/products/${easybase}`)
+      .set(auth(admin))
+      .send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
+    assert.equal(both.status, 200)
+    assert.equal(both.body.data.price, 10806, 'from price follows the styles on offer')
+    const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
+    assert.deepEqual(pub.sizing.styles.map((s: any) => s.id), ['GRAVY_RICE', 'GRAVY'])
   })
 
   test('admin validation: sizes need a price, and duplicate weights are refused', async () => {

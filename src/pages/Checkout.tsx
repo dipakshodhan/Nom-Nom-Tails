@@ -28,6 +28,7 @@ import { reverseGeocode } from '../lib/geocode'
 import { kindnessFromOrders } from '../lib/kindness'
 import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
+import { addonsText, lineId } from '../lib/addons'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
 import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponCheck, DishAvailability, Rewards } from '../types'
 
@@ -251,6 +252,7 @@ export default function Checkout() {
             productId: i.product?.id,
             quantity: i.quantity,
             ...(i.portion ? { portion: { sizeId: i.portion.sizeId, style: i.portion.style } } : {}),
+            ...(i.addons?.length ? { addons: i.addons.map((a) => a.id) } : {}),
           })),
           deliveryDate,
           addressId: address.id,
@@ -658,9 +660,10 @@ export default function Checkout() {
           {items.map((item) => {
             const thing = item.dish ?? item.product!
             return (
-              <div key={thing.id} className="flex justify-between text-sm">
+              <div key={lineId(item)} className="flex justify-between text-sm">
                 <span className="text-gray-600">
                   {thing.name} × {item.quantity}
+                  {item.addons?.length ? <span className="block text-xs text-orange-700">+ {addonsText(item.addons)}</span> : null}
                   {item.portion && (
                     <span className="block text-xs text-gray-400">
                       Trial day · {item.portion.sizeName} · {item.portion.styleLabel} · {item.portion.mealsPerDay} × {Math.round(item.portion.mealGrams)} g

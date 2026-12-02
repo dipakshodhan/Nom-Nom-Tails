@@ -9,7 +9,8 @@ import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discou
 import { assertDeliverable } from '../pincodes.js'
 import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
-import { portionChoice, readSizing, resolvePortion, termPrice, TERMS, type Portion } from '../sizing.js'
+import { portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion } from '../sizing.js'
+import { addonChoice, addonsPrice, jsonList, readAddons, resolveAddons, withAddonsName } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
 
 export const customerRouter = Router()
@@ -46,6 +47,8 @@ customerRouter.post('/orders', async (req, res) => {
             quantity: z.number().int().min(1).max(99),
             /** Size and style, for dishes priced by the dog's weight (ordered as a one-off trial day). */
             portion: portionChoice.optional(),
+            /** Add-on option ids picked for this line (extra chicken...). */
+            addons: addonChoice.optional(),
           }),
         )
         .min(1, 'Your cart is empty')
@@ -79,13 +82,16 @@ customerRouter.post('/orders', async (req, res) => {
       if (!p) throw badRequest('An item in your cart is no longer available. Please review your cart.')
       // Dishes priced by the dog's weight are sold one-off only as a single trial day; after that, by subscription.
       const sizing = readSizing(p.sizing)
+      const addons = resolveAddons(readAddons(p.addons), i.addons, p.name, sizing ? i.portion?.sizeId : undefined)
       let portion: Portion | null = null
       if (sizing) {
         if (!sizing.trial) throw badRequest(`${p.name} is available by weekly or monthly subscription.`)
         if (i.quantity !== 1) throw badRequest(`The ${p.name} trial is one day of meals.`)
-        portion = { ...resolvePortion(sizing, i.portion, p.name), trial: true }
+        portion = { ...withAddons(resolvePortion(sizing, i.portion, p.name), addons), trial: true }
       }
-      return { p, kind: i.dishId ? 'dish' : 'product', quantity: i.quantity, portion, price: portion ? portion.dayPrice : p.price }
+      // Add-ons cost extra per portion (per meal for a sized dish, already in its day price).
+      const price = portion ? portion.dayPrice : p.price + addonsPrice(addons)
+      return { p, kind: i.dishId ? 'dish' : 'product', quantity: i.quantity, portion, addons, price }
     })
     const trials = lines.filter((l) => l.portion)
     if (new Set(trials.map((l) => l.p.id)).size !== trials.length) throw badRequest('Each trial can be ordered once.')
@@ -149,11 +155,12 @@ customerRouter.post('/orders', async (req, res) => {
     if (total === 0) await rewardReferrer(userId, order!.id, db)
     for (const l of lines) {
       // A trial line is named with its size, so order history, packing and delivery lists show it.
-      const name = l.portion ? `${l.p.name} · Trial day · ${l.portion.label}` : l.p.name
+      // Add-ons are named too ("Chicken Bowl · Extra chicken"), so invoices and the kitchen see them.
+      const name = l.portion ? `${l.p.name} · Trial day · ${l.portion.label}` : withAddonsName(l.p.name, l.addons)
       await query(
-        `INSERT INTO order_items (order_id, product_id, kind, name, description, price, image_url, quantity, portion)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [order!.id, l.p.id, l.kind, name, l.p.description, l.price, l.p.image_url, l.quantity, l.portion],
+        `INSERT INTO order_items (order_id, product_id, kind, name, description, price, image_url, quantity, portion, addons)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [order!.id, l.p.id, l.kind, name, l.p.description, l.price, l.p.image_url, l.quantity, l.portion, jsonList(l.addons)],
         db,
       )
     }
@@ -256,6 +263,7 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
     z.object({
       dishId: z.string().min(1),
       portion: portionChoice,
+      addons: addonChoice.optional(),
       term: z.enum(['WEEK', 'MONTH']),
       startDate: date,
       isAutoRenew: z.boolean().default(false),
@@ -268,13 +276,14 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   const p = await one('SELECT * FROM products WHERE id = $1 AND is_active', [body.dishId])
   const sizing = p && readSizing(p.sizing)
   if (!p || !sizing) throw notFound('This dish is no longer available.')
-  const portion = resolvePortion(sizing, body.portion, p.name)
+  const addons = resolveAddons(readAddons(p.addons), body.addons, p.name, body.portion.sizeId)
+  const portion = withAddons(resolvePortion(sizing, body.portion, p.name), addons)
   const price = termPrice(sizing, portion, body.term)
   // Daily deliveries go to the customer's latest saved address, which has to be in our delivery area.
   const addr = await one('SELECT pin FROM addresses WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1', [userId])
   if (!addr) throw new HttpError(400, 'Add your delivery address first, so we know where to bring the meals.', [{ path: 'address', message: 'Add an address' }], 'NO_ADDRESS')
   await assertDeliverable(addr.pin)
-  const planName = `${p.name} · ${portion.sizeName} · ${portion.styleLabel}`
+  const planName = withAddonsName(`${p.name} · ${portion.sizeName} · ${portion.styleLabel}`, addons)
   const endDate = addDays(body.startDate, price.days - 1)
   const row = await tx(async (db) => {
     const s = await one(
