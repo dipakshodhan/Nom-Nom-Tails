@@ -18,7 +18,9 @@ let me = { role: 'ADMIN', access: [] }
 export const setMe = (m) => { me = m }
 export const getMe = () => me
 export const isOwner = () => me.role === 'ADMIN'
-export const canOpen = (area) => isOwner() || (me.access || []).includes(area)
+/** The one owner who controls logins and access. */
+export const isSuperAdmin = () => isOwner() && !!me.isSuperAdmin
+export const canOpen = (area) => (area === 'super' ? isSuperAdmin() : isOwner() || (me.access || []).includes(area))
 /** A customer's name, linked to their customer page for the owner only (staff can't open it). */
 export const customerName = (c) => (isOwner() ? `<a href="#/customer/${esc(c.id)}">${esc(c.name)}</a>` : esc(c.name))
 

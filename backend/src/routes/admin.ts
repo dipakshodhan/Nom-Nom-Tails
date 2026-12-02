@@ -4,7 +4,7 @@ import path from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
-import { canOpen, hashPassword, requireUser } from '../auth.js'
+import { canOpen, hashPassword, isSuperAdmin, requireUser } from '../auth.js'
 import { config } from '../config.js'
 import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
@@ -486,6 +486,12 @@ adminRouter.patch('/users/:id', async (req, res) => {
     req.body,
   )
   if (req.params.id === req.user!.id && (body.role === 'CUSTOMER' || body.isActive === false)) throw badRequest('You cannot remove your own admin access.')
+  const target = await one('SELECT role, is_super_admin FROM users WHERE id = $1', [req.params.id])
+  if (!target) throw notFound('User not found')
+  // Who can sign in to the admin app is the super admin's call (on the Staff logins page).
+  const changesAccess = (body.role !== undefined && body.role !== target.role) || (body.isActive !== undefined && target.role !== 'CUSTOMER')
+  if (changesAccess && !isSuperAdmin(req.user)) throw forbidden('Only the super admin can change logins and access.')
+  if (target.is_super_admin && (body.role === 'CUSTOMER' || body.isActive === false)) throw forbidden("The super admin's own access can't be changed or switched off.")
   const row = await one(
     `UPDATE users SET role = COALESCE($2, role), is_loyalty = COALESCE($3, is_loyalty), is_active = COALESCE($4, is_active),
             admin_note = COALESCE($5, admin_note), updated_at = now()
@@ -507,6 +513,7 @@ adminRouter.post('/users', async (req, res) => {
     }),
     req.body,
   )
+  if (body.role === 'ADMIN' && !isSuperAdmin(req.user)) throw forbidden('Only the super admin can add owner logins.')
   const taken = await one('SELECT id FROM users WHERE lower(email) = $1', [body.email])
   if (taken) throw conflict('An account with this email already exists.')
   const row = await one('INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4) RETURNING id, name, email, role', [
