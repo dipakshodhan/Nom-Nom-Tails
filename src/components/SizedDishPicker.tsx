@@ -57,7 +57,9 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const groups = product.addons ?? []
   const [picked, setPicked] = useState<string[]>(() => defaultPicks(product.addons))
   const canTrial = sizing.trial && !trialUsed
-  const [choice, setChoice] = useState<Choice>(sizing.trial ? 'TRIAL' : 'MONTH')
+  // The plan picked when there's no trial: monthly if on sale, else the first plan offered.
+  const defaultTerm: PlanTerm = sizing.terms.find((t) => t.id === 'MONTH')?.id ?? sizing.terms[0]?.id ?? 'MONTH'
+  const [choice, setChoice] = useState<Choice>(sizing.trial ? 'TRIAL' : defaultTerm)
 
   // Start on the first pet's size.
   useEffect(() => {
@@ -74,7 +76,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
       .then((r) => {
         if (r.usedProductIds.includes(product.id)) {
           setTrialUsed(true)
-          setChoice((c) => (c === 'TRIAL' ? 'MONTH' : c))
+          setChoice((c) => (c === 'TRIAL' ? defaultTerm : c))
         }
       })
       .catch(() => {})
@@ -91,9 +93,15 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const extra = addonsPrice(chosen)
   const missing = missingGroup(groups, picked)
   const day = size ? dayPrice(sizing, size, activeStyle, extra) : null
-  const week = size ? termPrice(sizing, size, activeStyle, 'WEEK', extra) : null
-  const month = size ? termPrice(sizing, size, activeStyle, 'MONTH', extra) : null
-  const total = !size || day == null ? null : choice === 'TRIAL' ? day + sizing.deliveryFeePerDay : choice === 'WEEK' ? week?.total : month?.total
+  // Each plan the owner offers (weekly, monthly, quarterly) with its price for this size.
+  const plans = size
+    ? sizing.terms.flatMap((t) => {
+        const price = termPrice(sizing, size, activeStyle, t.id, extra)
+        return price ? [{ term: t, price }] : []
+      })
+    : []
+  const chosenPlan = plans.find((p) => p.term.id === choice)
+  const total = !size || day == null ? null : choice === 'TRIAL' ? day + sizing.deliveryFeePerDay : (chosenPlan?.price.total ?? null)
 
   const pickPet = (p: Pet) => {
     setPetId(p.id)
@@ -119,8 +127,6 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
     navigate('/subscribe-dish', { state: next })
   }
 
-  const monthTerm = sizing.terms.find((t) => t.id === 'MONTH')
-  const weekTerm = sizing.terms.find((t) => t.id === 'WEEK')
 
   return (
     <>
@@ -243,27 +249,18 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 sub={sizing.deliveryFeePerDay ? `incl. ₹${rupees(sizing.deliveryFeePerDay)} delivery` : ''}
               />
             )}
-            {week && weekTerm && (
+            {plans.map(({ term, price }) => (
               <PlanOption
-                selected={choice === 'WEEK'}
-                onClick={() => setChoice('WEEK')}
-                title="Weekly"
-                note={`Every day for ${weekTerm.days} days${weekTerm.discountPct ? ` · ${weekTerm.discountPct}% off food` : ''}`}
-                price={`₹${rupees(week.total)}`}
-                sub={`about ₹${rupees(Math.round(week.total / week.days / 100) * 100)}/day incl. delivery`}
+                key={term.id}
+                selected={choice === term.id}
+                onClick={() => setChoice(term.id)}
+                title={term.label}
+                badge={term.id !== 'WEEK' && term.discountPct ? `Save ${term.discountPct}%` : undefined}
+                note={`Every day for ${term.days} days${term.discountPct ? ` · ${term.discountPct}% off the food` : ''}`}
+                price={`₹${rupees(price.total)}`}
+                sub={`about ₹${rupees(Math.round(price.total / price.days / 100) * 100)}/day incl. delivery`}
               />
-            )}
-            {month && monthTerm && (
-              <PlanOption
-                selected={choice === 'MONTH'}
-                onClick={() => setChoice('MONTH')}
-                title="Monthly"
-                badge={monthTerm.discountPct ? `Save ${monthTerm.discountPct}%` : undefined}
-                note={`Every day for ${monthTerm.days} days`}
-                price={`₹${rupees(month.total)}`}
-                sub={`about ₹${rupees(Math.round(month.total / month.days / 100) * 100)}/day incl. delivery`}
-              />
-            )}
+            ))}
             <p className="text-[11px] text-gray-400">
               Delivered fresh every morning. Pay on delivery by cash or UPI. Pause or skip days any time.
             </p>
@@ -291,7 +288,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
             onClick={go}
             className="flex-1 max-w-[210px] bg-cocoa hover:bg-cocoa-soft disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors"
           >
-            {choice === 'TRIAL' ? 'Add trial to cart' : choice === 'WEEK' ? 'Subscribe weekly' : 'Subscribe monthly'}
+            {choice === 'TRIAL' ? 'Add trial to cart' : `Subscribe ${(chosenPlan?.term.label ?? 'monthly').toLowerCase()}`}
           </button>
         </div>
       </div>

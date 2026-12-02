@@ -18,7 +18,15 @@ export interface Nutrition {
 }
 
 /** Ingredient transparency. Older API builds don't send these, so every field is optional. */
+/** One photo of a dish; alt describes it for screen readers. */
+export interface ProductImage {
+  url: string
+  alt: string
+}
+
 export interface FoodDetails {
+  /** All photos in order, the first is imageUrl (older API builds don't send this). */
+  images?: ProductImage[]
   ingredients?: string[]
   allergens?: Allergen[]
   nutrition?: Nutrition | null
@@ -28,7 +36,7 @@ export interface FoodDetails {
 
 /** Gravy only or gravy + rice, for dishes priced by the dog's weight. */
 export type PortionStyle = 'GRAVY_RICE' | 'GRAVY'
-export type PlanTerm = 'WEEK' | 'MONTH'
+export type PlanTerm = 'WEEK' | 'MONTH' | 'QUARTER'
 
 export interface SizeOption {
   grams: number
@@ -51,8 +59,10 @@ export interface Sizing {
   trial: boolean
   weeklyDiscountPct: number
   monthlyDiscountPct: number
+  quarterlyDiscountPct?: number
   sizes: DishSize[]
   styles: { id: PortionStyle; label: string }[]
+  /** Only the plans on sale now. */
   terms: { id: PlanTerm; label: string; days: number; discountPct: number }[]
 }
 

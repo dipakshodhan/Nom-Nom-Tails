@@ -47,11 +47,21 @@ adminRouter.use(adminInvoicesRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()
+/** A dish's photos in order; the first is the main one. */
+const imageList = z
+  .array(z.object({ url: z.string().trim().min(1).max(1000), alt: z.string().trim().max(300).default('') }).strict())
+  .max(12, 'Up to 12 photos per dish')
 
 /** Image links pointing at this API are stored as /storage/... so they survive a domain change. */
 function storedImage(value: string | null | undefined) {
   if (!value) return null
   return value.startsWith(config.publicUrl) ? value.slice(config.publicUrl.length) : value
+}
+
+/** Photos to save (null = none), and the main image that goes with them. */
+function storedImages(list: { url: string; alt: string }[] | null | undefined) {
+  const images = (list ?? []).map((i) => ({ url: storedImage(i.url)!, alt: i.alt ?? '' }))
+  return { images: images.length ? JSON.stringify(images) : null, main: images[0]?.url ?? null }
 }
 
 // ---- Dashboard ----
@@ -104,6 +114,8 @@ const productSchema = z.object({
   description: z.string().max(10000).default(''),
   price: money,
   imageUrl: imagePath,
+  /** All photos in order (shown as a carousel). When sent, the first becomes imageUrl. */
+  images: imageList.nullable().optional(),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
   ingredients: z.array(z.string().trim().min(1).max(100)).max(40).default([]),
@@ -124,11 +136,12 @@ adminRouter.get('/products', async (_req, res) => {
 
 adminRouter.post('/products', async (req, res) => {
   const p = parse(productSchema, req.body)
+  const gallery = p.images?.length ? storedImages(p.images) : { images: null, main: storedImage(p.imageUrl) }
   const row = await one(
-    `INSERT INTO products (name, description, price, image_url, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal,
+    `INSERT INTO products (name, description, price, image_url, images, is_active, sort_order, ingredients, allergens, nutrition, benefits, is_community_meal,
                            daily_capacity, sizing, addons)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-    [p.name, p.description, p.sizing ? fromPrice(p.sizing) : p.price, storedImage(p.imageUrl), p.isActive, p.sortOrder, p.ingredients, p.allergens,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+    [p.name, p.description, p.sizing ? fromPrice(p.sizing) : p.price, gallery.main, gallery.images, p.isActive, p.sortOrder, p.ingredients, p.allergens,
       p.nutrition, p.benefits, p.isCommunityMeal, p.dailyCapacity, p.sizing, jsonList(p.addons)],
   )
   ok(res, product(row, { admin: true }), 201)
@@ -141,9 +154,18 @@ adminRouter.patch('/products/:id', async (req, res) => {
   const sent = parse(productSchema.partial(), req.body)
   const p = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
   const sizing = p.sizing === undefined ? readSizing(current.sizing) : p.sizing
+  // Photos: a new list replaces the gallery (its first photo is the main image). Older admin builds
+  // send only imageUrl: that changes the main image and drops a gallery it no longer starts.
+  let gallery = { images: current.images == null ? null : JSON.stringify(current.images), main: current.image_url as string | null }
+  if (p.images !== undefined) gallery = storedImages(p.images)
+  else if (p.imageUrl !== undefined) {
+    const main = storedImage(p.imageUrl)
+    gallery = { images: main && main === current.image_url ? gallery.images : null, main }
+  }
   const row = await one(
     `UPDATE products SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7,
-            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, sizing=$14, addons=$15, updated_at=now()
+            ingredients=$8, allergens=$9, nutrition=$10, benefits=$11, is_community_meal=$12, daily_capacity=$13, sizing=$14, addons=$15,
+            images=$16, updated_at=now()
       WHERE id = $1 RETURNING *`,
     [
       current.id,
@@ -151,7 +173,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.description ?? current.description,
       // A sized dish's menu price is always its cheapest day.
       sizing ? fromPrice(sizing) : (p.price ?? current.price),
-      p.imageUrl === undefined ? current.image_url : storedImage(p.imageUrl),
+      gallery.main,
       p.isActive ?? current.is_active,
       p.sortOrder ?? current.sort_order,
       p.ingredients ?? current.ingredients,
@@ -162,6 +184,7 @@ adminRouter.patch('/products/:id', async (req, res) => {
       p.dailyCapacity === undefined ? current.daily_capacity : p.dailyCapacity,
       sizing,
       jsonList(p.addons === undefined ? current.addons : p.addons),
+      gallery.images,
     ],
   )
   ok(res, product(row, { admin: true }))

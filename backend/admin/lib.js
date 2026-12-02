@@ -147,7 +147,8 @@ export function openForm(title, fields, submitLabel = 'Save') {
   form.innerHTML = `<div class="dialog-head"><h3>${esc(title)}</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">${fields.map(fieldHtml).join('')}</div>
     <p class="error" id="dialog-error"></p><div class="dialog-actions"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button value="ok">${esc(submitLabel)}</button></div>`
-  form.querySelectorAll('input[type=file]').forEach((input) => {
+  form.querySelectorAll('[data-gallery]').forEach(bindGallery)
+  form.querySelectorAll('input[type=file][data-target]').forEach((input) => {
     input.addEventListener('change', async () => {
       const target = form.querySelector(`[name="${input.dataset.target}"]`)
       const fd = new FormData()
@@ -167,6 +168,7 @@ export function openForm(title, fields, submitLabel = 'Save') {
       const values = {}
       for (const f of fields) {
         if (f.type === 'checks') values[f.name] = $$(`[name="${f.name}"]:checked`, form).map((c) => c.value)
+        else if (f.type === 'gallery') values[f.name] = JSON.parse(form.querySelector(`[name="${f.name}"]`).value || '[]')
         else if (f.type === 'checkbox') values[f.name] = form.querySelector(`[name="${f.name}"]`).checked
         else if (f.type !== 'file' && f.type !== 'note') values[f.name] = form.querySelector(`[name="${f.name}"]`).value
       }
@@ -186,10 +188,88 @@ export function fieldHtml(f) {
   }
   if (f.type === 'checkbox') return `<label class="check"><input type="checkbox" name="${f.name}" ${f.value ? 'checked' : ''}/> <span>${esc(f.label)}</span></label>`
   if (f.type === 'checks') return `<fieldset><legend>${esc(f.label)}</legend><div class="checks">${f.options.map((o) => `<label class="check"><input type="checkbox" name="${f.name}" value="${esc(o.value)}" ${f.value?.includes(o.value) ? 'checked' : ''}/> <span>${esc(o.label)}</span></label>`).join('') || '<span class="muted">Nothing to choose yet</span>'}</div></fieldset>`
+  if (f.type === 'gallery') {
+    return `<fieldset class="gallery" data-gallery="${f.name}"><legend>${esc(f.label)}</legend>
+      <input type="hidden" name="${f.name}" value="${esc(JSON.stringify(f.value || []))}">
+      <div class="gallery-list"></div>
+      <div class="gallery-add">
+        <label class="gallery-upload">${icon('plus')} Upload photos<input type="file" accept="image/*" multiple hidden data-gallery-upload></label>
+        <input type="url" placeholder="or paste an image link" data-gallery-link aria-label="Image link"><button type="button" class="small ghost" data-gallery-add-link>Add</button>
+      </div>${help}</fieldset>`
+  }
   if (f.type === 'image') return `<label>${esc(f.label)}<input name="${f.name}" value="${v}" placeholder="https://… or upload below" /></label><label>Upload image<input type="file" accept="image/*" data-target="${f.name}" /></label>`
   const extra = [f.pattern && `pattern="${esc(f.pattern)}"`, f.inputmode && `inputmode="${esc(f.inputmode)}"`, f.list && `list="${f.name}-options"`, f.min != null && `min="${f.min}"`, f.placeholder && `placeholder="${esc(f.placeholder)}"`].filter(Boolean).join(' ')
   const datalist = f.list ? `<datalist id="${f.name}-options">${f.list.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : ''
   return `<label>${esc(f.label)}<input name="${f.name}" type="${f.type || 'text'}" value="${v}" ${f.required ? 'required' : ''} ${f.step ? `step="${f.step}"` : ''} ${extra}/>${datalist}${help}</label>`
+}
+
+/**
+ * Photo list editor (type 'gallery'): upload several photos, reorder them (the first is the main
+ * photo customers see on cards), give each a short description for screen readers and search, remove.
+ * The list lives as JSON in the hidden input, so openForm reads it like any other field.
+ */
+function bindGallery(root) {
+  const hidden = root.querySelector('input[type=hidden]')
+  const listEl = root.querySelector('.gallery-list')
+  let items = JSON.parse(hidden.value || '[]')
+  const sync = () => { hidden.value = JSON.stringify(items) }
+  const render = () => {
+    sync()
+    listEl.innerHTML = items.length
+      ? items.map((img, i) => `<div class="gallery-item" data-i="${i}">
+          <div class="gallery-thumb"><img src="${esc(img.url)}" alt="">${i === 0 ? '<span class="gallery-main">Main</span>' : ''}</div>
+          <input value="${esc(img.alt || '')}" placeholder="What the photo shows" aria-label="Photo ${i + 1} description" data-alt>
+          <div class="gallery-actions">
+            <button type="button" class="icon-btn" data-move="-1" ${i === 0 ? 'disabled' : ''} aria-label="Move earlier">${icon('left')}</button>
+            <button type="button" class="icon-btn" data-move="1" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Move later">${icon('right')}</button>
+            <button type="button" class="icon-btn" data-drop aria-label="Remove photo">${icon('x')}</button>
+          </div></div>`).join('')
+      : '<p class="muted">No photos yet. The first photo you add is the main one.</p>'
+  }
+  listEl.addEventListener('input', (e) => {
+    const row = e.target.closest('[data-i]')
+    if (row && e.target.matches('[data-alt]')) { items[Number(row.dataset.i)].alt = e.target.value; sync() }
+  })
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button')
+    const row = btn?.closest('[data-i]')
+    if (!row) return
+    const i = Number(row.dataset.i)
+    if (btn.hasAttribute('data-drop')) items = items.filter((_, k) => k !== i)
+    else {
+      const j = i + Number(btn.dataset.move)
+      if (j < 0 || j >= items.length) return
+      ;[items[i], items[j]] = [items[j], items[i]]
+    }
+    render()
+  })
+  root.querySelector('[data-gallery-upload]').addEventListener('change', async (e) => {
+    const files = [...e.target.files]
+    e.target.value = ''
+    let added = 0
+    for (const file of files) {
+      const fd = new FormData()
+      fd.append('file', file)
+      try {
+        const up = await api('/admin/uploads', { method: 'POST', form: fd })
+        items.push({ url: up.url, alt: '' })
+        added++
+        render()
+      } catch (err) { $('#dialog-error').textContent = `${file.name}: ${err.message}` }
+    }
+    if (added) toast(added === 1 ? 'Photo uploaded. Save to keep it.' : `${added} photos uploaded. Save to keep them.`)
+  })
+  const link = root.querySelector('[data-gallery-link]')
+  const addLink = () => {
+    const url = link.value.trim()
+    if (!/^https?:\/\//i.test(url)) return toast('Paste a full link starting with https://')
+    items.push({ url, alt: '' })
+    link.value = ''
+    render()
+  }
+  root.querySelector('[data-gallery-add-link]').onclick = addLink
+  link.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addLink() } })
+  render()
 }
 
 /** A confirm() that works in installed apps too. */

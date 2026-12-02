@@ -20,7 +20,7 @@ export async function products() {
     { name: 'description', label: 'Description', type: 'textarea', value: p.description },
     { name: 'price', label: 'Price (₹)', type: 'number', step: '0.01', value: p.price != null ? p.price / 100 : '', required: true, inputmode: 'decimal' },
     { name: 'dailyCapacity', label: 'Most you can cook per delivery day (empty = no limit)', type: 'number', min: 1, value: p.dailyCapacity ?? '', inputmode: 'numeric', help: 'When orders for a day reach this, customers can’t pick that day for this dish.' },
-    { name: 'imageUrl', label: 'Image link', type: 'image', value: p.imageUrl },
+    { name: 'images', label: 'Photos', type: 'gallery', value: p.images ?? (p.imageUrl ? [{ url: p.imageUrl, alt: '' }] : []), help: 'Customers swipe through these on the dish page. The first is the main photo on menu cards. Square photos look best.' },
     { name: 'sortOrder', label: 'Display order (lower shows first)', type: 'number', value: p.sortOrder ?? 0 },
     { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: p.isActive ?? true },
     { name: 'isCommunityMeal', label: 'Feeds community dogs (counts towards "dogs fed")', type: 'checkbox', value: p.isCommunityMeal ?? false },
@@ -40,14 +40,14 @@ export async function products() {
       price: toPaise(v.price),
       dailyCapacity: v.dailyCapacity === '' ? null : Number(v.dailyCapacity),
       sortOrder: Number(v.sortOrder || 0),
-      imageUrl: v.imageUrl || null,
+      images: v.images,
       ingredients: String(v.ingredients || '').split(',').map((x) => x.trim()).filter(Boolean),
       nutrition: Object.keys(nutrition).length ? nutrition : null,
     }
   }
   view().innerHTML = `${pageHead('Dishes', 'What customers can order. Set a daily limit to stop orders once the kitchen is full.', `<button id="add">${icon('plus')} Add dish</button>`)}
     <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Daily limit</th><th>Status</th><th></th></tr></thead><tbody>
-    ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
+    ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">${p.images?.length > 1 ? `<div class="muted photo-count">${p.images.length} photos</div>` : ''}` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
       <td data-label="Price">${p.sizing ? `from ${rupees(p.price)}/day<div class="muted">${p.sizing.sizes.length} sizes by dog weight</div>` : rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
       <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small ghost" data-addons="${p.id}">Add-ons${p.addons?.length ? ` (${p.addons.reduce((n, g) => n + g.options.length, 0)})` : ''}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
     </tbody></table></div>`
@@ -185,17 +185,19 @@ function editAddons(p) {
 // ---- Sizes by dog weight ----
 
 const STYLES = [['GRAVY_RICE', 'Gravy + rice'], ['GRAVY', 'Gravy only']]
+/** Subscription plans for dishes priced by weight: id, name, days, discount setting. */
+const TERMS = [['WEEK', 'Weekly', 7, 'weeklyDiscountPct'], ['MONTH', 'Monthly', 30, 'monthlyDiscountPct'], ['QUARTER', 'Quarterly', 84, 'quarterlyDiscountPct']]
 const SHORT = { GRAVY_RICE: 'With rice', GRAVY: 'Gravy only' }
 const num = (v) => (v === '' || v == null ? null : Number(v))
 
 /**
  * Editor for a dish priced by the dog's weight: weight bands with grams and price per meal for each
  * style, the recipe as percentages of the base grams (the kitchen sheet scales it), the delivery
- * charge and the weekly/monthly discounts. "Stop pricing by weight" turns it back into a normal dish.
+ * charge, and which plans (weekly, monthly, quarterly) are on sale with their discounts. "Stop pricing by weight" turns it back into a normal dish.
  */
 function editSizing(p) {
   const s = p.sizing || {
-    mealsPerDay: 2, deliveryFeePerDay: 1000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5,
+    mealsPerDay: 2, deliveryFeePerDay: 1000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5, quarterlyDiscountPct: 12, offeredTerms: ['WEEK', 'MONTH'],
     sizes: [{ name: '', maxWeightKg: '', baseGrams: '', options: {} }], recipe: [{ ingredient: '', percent: '' }],
   }
   const dialog = $('#dialog')
@@ -219,13 +221,17 @@ function editSizing(p) {
     </div>`
   form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: sizes &amp; prices</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">
-      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe weekly or monthly, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
+      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe to the plans you switch on below, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
       <div class="size-grid">
         <label>Meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required></label>
         <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="0.01" min="0" value="${s.deliveryFeePerDay / 100}" required inputmode="decimal"></label>
-        <label>Weekly discount on food (%)<input name="weeklyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.weeklyDiscountPct}"></label>
-        <label>Monthly discount on food (%)<input name="monthlyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.monthlyDiscountPct}"></label>
       </div>
+      <div class="plan-terms"><b>Plans customers can subscribe to</b>
+        ${TERMS.map(([id, label, days, key]) => `<div class="plan-term">
+          <label class="check"><input type="checkbox" name="term-${id}" ${(s.offeredTerms || ['WEEK', 'MONTH']).includes(id) ? 'checked' : ''}> <span>${label} <span class="muted">(${days} days)</span></span></label>
+          <label class="pct">Discount on food <input name="${key}" type="number" step="0.1" min="0" max="90" value="${s[key] ?? 0}" inputmode="decimal"> %</label>
+        </div>`).join('')}
+        <span class="muted">Untick a plan to stop selling it. The discount is kept, and plans already bought are not changed. Delivery is never discounted.</span></div>
       <label class="check"><input type="checkbox" name="trial" ${s.trial ? 'checked' : ''}> <span>Allow one trial day per customer</span></label>
       <div class="offer-styles"><b>Customers can choose:</b>
         ${STYLES.map(([k, label]) => `<label class="check"><input type="checkbox" name="offer-${k}" ${!s.offeredStyles || s.offeredStyles.includes(k) ? 'checked' : ''}> <span>${label}</span></label>`).join('')}
@@ -247,6 +253,8 @@ function editSizing(p) {
       trial: form.querySelector('[name="trial"]').checked,
       weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
       monthlyDiscountPct: Number(v('monthlyDiscountPct') || 0),
+      quarterlyDiscountPct: Number(v('quarterlyDiscountPct') || 0),
+      offeredTerms: TERMS.map(([id]) => id).filter((id) => form.querySelector(`[name="term-${id}"]`).checked),
       offeredStyles: STYLES.map(([k]) => k).filter((k) => form.querySelector(`[name="offer-${k}"]`).checked),
     }
     const sizes = $$('.size-card', form).map((card) => {
@@ -274,8 +282,9 @@ function editSizing(p) {
       const z = sz.sizes[i]
       card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).map(([k, label]) => {
         const day = z.options[k].mealPrice * sz.mealsPerDay
-        const month = Math.round((day * 30 * (1 - sz.monthlyDiscountPct / 100) + sz.deliveryFeePerDay * 30) / 100) * 100
-        return `${label}: ${rupees(day)}/day + delivery · ${rupees(month)}/month`
+        const plans = TERMS.filter(([id]) => sz.offeredTerms.includes(id))
+          .map(([, tl, days, key]) => `${rupees(Math.round((day * days * (1 - sz[key] / 100) + sz.deliveryFeePerDay * days) / 100) * 100)} ${tl.toLowerCase()}`)
+        return `${label}: ${rupees(day)}/day + delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
       }).join(' · ') || 'Add grams and a price for at least one style'
     })
     const pct = (style) => sz.recipe.filter((r) => !r.onlyStyle || r.onlyStyle === style).reduce((n, r) => n + r.percent, 0)

@@ -179,7 +179,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
             </p>
           )}
           <p className="text-xs text-gray-500 mt-0.5">
-            {daily ? `Every day · ${sub.term === 'WEEK' ? 'weekly' : 'monthly'} plan` : sub.deliveryDay ? `Every ${dayName(sub.deliveryDay as Day)}` : 'Weekly'}
+            {daily ? `Every day · ${sub.term === 'WEEK' ? 'weekly' : sub.term === 'QUARTER' ? 'quarterly' : 'monthly'} plan` : sub.deliveryDay ? `Every ${dayName(sub.deliveryDay as Day)}` : 'Weekly'}
             {sub.endDate ? ` · until ${fmt(sub.endDate)}` : ''}
             {typeof sub.price === 'number' ? ` · ₹${toRupees(sub.price)}` : ''}
           </p>

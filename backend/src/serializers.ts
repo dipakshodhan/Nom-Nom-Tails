@@ -15,6 +15,17 @@ export function imageUrl(value: string | null | undefined): string | null {
   return `${config.publicUrl}${value.startsWith('/') ? '' : '/'}${value}`
 }
 
+/** A dish's photos: the saved gallery, or just its main image for dishes set up before galleries. */
+export function productImages(r: { images?: unknown; image_url?: string | null }): { url: string; alt: string }[] {
+  const list = Array.isArray(r.images) ? r.images : []
+  const out = list
+    .map((i: any) => ({ url: imageUrl(typeof i?.url === 'string' ? i.url : null), alt: typeof i?.alt === 'string' ? i.alt : '' }))
+    .filter((i): i is { url: string; alt: string } => !!i.url)
+  if (out.length) return out
+  const main = imageUrl(r.image_url)
+  return main ? [{ url: main, alt: '' }] : []
+}
+
 /** A dish for the menu. Sized dishes (priced by the dog's weight) carry their sizes; admins also get the recipe. */
 export function product(r: any, opts: { admin?: boolean } = {}) {
   const sizing = readSizing(r.sizing)
@@ -24,6 +35,8 @@ export function product(r: any, opts: { admin?: boolean } = {}) {
     description: r.description,
     price: r.price,
     imageUrl: imageUrl(r.image_url),
+    /** All photos in order (the first is imageUrl), for the dish page's carousel. */
+    images: productImages(r),
     isActive: r.is_active,
     sortOrder: r.sort_order,
     ingredients: r.ingredients ?? [],

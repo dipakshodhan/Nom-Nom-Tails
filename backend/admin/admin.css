@@ -423,3 +423,32 @@ td a[data-edit]:hover { text-decoration: underline; }
   .addon-fields { grid-template-columns: 1fr 1fr; }
   .addon-fields label:first-child, .addon-fields label:nth-child(4) { grid-column: 1 / -1; }
 }
+
+/* Dish photos (gallery field) */
+.gallery { display: grid; gap: 10px; }
+.gallery-list { display: grid; gap: 8px; }
+.gallery-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.gallery-thumb { position: relative; width: 64px; height: 64px; }
+.gallery-thumb img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; display: block; }
+.gallery-main { position: absolute; left: 4px; bottom: 4px; background: var(--orange); color: var(--cocoa); font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.gallery-item input { min-width: 0; }
+.gallery-actions { display: flex; gap: 2px; }
+.gallery-actions .icon-btn:disabled { opacity: .3; }
+.gallery-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.gallery-add input[type=url] { flex: 1 1 160px; min-width: 0; }
+.gallery-upload { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; background: var(--orange); color: var(--cocoa); font-weight: 700; cursor: pointer; }
+.gallery-upload svg { width: 16px; height: 16px; }
+.photo-count { font-size: 12px; text-align: center; }
+@media (max-width: 520px) {
+  .gallery-item { grid-template-columns: 56px 1fr; }
+  .gallery-thumb, .gallery-thumb img { width: 56px; height: 56px; }
+  .gallery-actions { grid-column: 2; justify-content: flex-end; margin-top: -4px; }
+}
+
+/* Plans on sale for a dish priced by weight */
+.plan-terms { display: grid; gap: 6px; margin: 4px 0 8px; }
+.plan-term { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.plan-term .check { min-width: 160px; }
+.plan-term .pct { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.plan-term .pct input { width: 84px; }
+.plan-terms > .muted { font-size: 13px; }
