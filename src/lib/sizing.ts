@@ -19,7 +19,7 @@ export function dayPrice(sizing: Sizing, size: DishSize, style: PortionStyle, ex
   return o ? (o.mealPrice + extraPerMeal) * sizing.mealsPerDay : null
 }
 
-/** Weekly or monthly price: discount on the food only, delivery every day, rounded to the rupee. */
+/** Weekly, monthly or quarterly price: discount on the food only, delivery every day, rounded to the rupee. */
 export function termPrice(sizing: Sizing, size: DishSize, style: PortionStyle, term: PlanTerm, extraPerMeal = 0) {
   const t = sizing.terms.find((x) => x.id === term)
   const day = dayPrice(sizing, size, style, extraPerMeal)

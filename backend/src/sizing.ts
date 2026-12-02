@@ -13,8 +13,15 @@ export const STYLES = ['GRAVY_RICE', 'GRAVY'] as const
 export type Style = (typeof STYLES)[number]
 export const STYLE_LABELS: Record<Style, string> = { GRAVY_RICE: 'Gravy + rice', GRAVY: 'Gravy only' }
 
-export const TERMS = { WEEK: { days: 7, label: 'Weekly' }, MONTH: { days: 30, label: 'Monthly' } } as const
+export const TERMS = {
+  WEEK: { days: 7, label: 'Weekly' },
+  MONTH: { days: 30, label: 'Monthly' },
+  QUARTER: { days: 84, label: 'Quarterly' },
+} as const
 export type Term = keyof typeof TERMS
+const TERM_IDS = Object.keys(TERMS) as Term[]
+/** Plans customers can pick when the owner hasn't chosen: quarterly stays off until switched on. */
+const DEFAULT_TERMS: Term[] = ['WEEK', 'MONTH']
 
 const grams = z.number().positive().max(10000)
 const paise = z.number().int('Prices are whole paise').min(0).max(10_000_000)
@@ -30,6 +37,9 @@ export const sizingSchema = z
     trial: z.boolean().default(true),
     weeklyDiscountPct: pct.default(0),
     monthlyDiscountPct: pct.default(0),
+    quarterlyDiscountPct: pct.default(0),
+    /** Plans customers can subscribe to (weekly and monthly when not set). */
+    offeredTerms: z.array(z.enum(TERM_IDS as [Term, ...Term[]])).max(TERM_IDS.length).optional(),
     /** Styles customers can choose now (all priced styles when not set). Prices of the others stay saved. */
     offeredStyles: z.array(z.enum(STYLES)).min(1, 'Offer at least one style').max(STYLES.length).optional(),
     sizes: z
@@ -74,12 +84,13 @@ export const sizingSchema = z
       }
       ids.add(size.id)
     }
+    const offeredTerms = s.offeredTerms ? TERM_IDS.filter((t) => s.offeredTerms!.includes(t)) : undefined
     const offeredStyles = s.offeredStyles ? STYLES.filter((st) => s.offeredStyles!.includes(st)) : undefined
     if (offeredStyles && !sizes.some((z) => offeredStyles.some((st) => z.options[st]))) {
       ctx.addIssue({ code: 'custom', path: ['offeredStyles'], message: 'None of the sizes has a price for the styles you offer.' })
       return z.NEVER
     }
-    return { ...s, offeredStyles, sizes: sizes as (typeof sizes[number] & { id: string })[] }
+    return { ...s, offeredStyles, offeredTerms, sizes: sizes as (typeof sizes[number] & { id: string })[] }
   })
 
 export type Sizing = z.output<typeof sizingSchema>
@@ -114,6 +125,10 @@ export function portionLabel(p: Pick<Portion, 'sizeName' | 'maxWeightKg' | 'styl
 
 /** Styles customers can pick now. */
 export const offeredStyles = (s: Sizing): Style[] => s.offeredStyles ?? [...STYLES]
+export const offeredTerms = (s: Sizing): Term[] => s.offeredTerms ?? DEFAULT_TERMS
+/** The owner's discount on the food for a plan. */
+export const termDiscountPct = (s: Sizing, term: Term) =>
+  term === 'QUARTER' ? s.quarterlyDiscountPct : term === 'MONTH' ? s.monthlyDiscountPct : s.weeklyDiscountPct
 
 /** The full portion for a size and style of this dish, or a 400 if it doesn't exist (any more). */
 export function resolvePortion(sizing: Sizing, choice: PortionChoice | null | undefined, dishName = 'this dish'): Portion {
@@ -154,10 +169,10 @@ export function withAddons(portion: Portion, addons: ResolvedAddon[]): Portion {
   }
 }
 
-/** Price of a weekly or monthly subscription: discount on the food only, delivery charged per day, rounded to the rupee. */
+/** Price of a weekly, monthly or quarterly subscription: discount on the food only, delivery charged per day, rounded to the rupee. */
 export function termPrice(sizing: Sizing, portion: Portion, term: Term) {
   const days = TERMS[term].days
-  const discountPct = term === 'MONTH' ? sizing.monthlyDiscountPct : sizing.weeklyDiscountPct
+  const discountPct = termDiscountPct(sizing, term)
   const food = portion.dayPrice * days
   const discount = Math.round((food * discountPct) / 100)
   const delivery = portion.deliveryFeePerDay * days
@@ -193,7 +208,7 @@ export function readSizing(value: unknown): Sizing | null {
 /** What the public menu shows: everything except the recipe percentages. */
 export function publicSizing(s: Sizing | null) {
   if (!s) return null
-  const { recipe: _recipe, offeredStyles: _offered, ...rest } = s
+  const { recipe: _recipe, offeredStyles: _offered, offeredTerms: _terms, ...rest } = s
   const offered = offeredStyles(s)
   // Styles that aren't offered now are left out altogether, prices included.
   const sizes = s.sizes
@@ -203,11 +218,7 @@ export function publicSizing(s: Sizing | null) {
     ...rest,
     sizes,
     styles: STYLES.filter((st) => sizes.some((z) => (z.options as any)[st])).map((st) => ({ id: st, label: STYLE_LABELS[st] })),
-    terms: (Object.keys(TERMS) as Term[]).map((t) => ({
-      id: t,
-      label: TERMS[t].label,
-      days: TERMS[t].days,
-      discountPct: t === 'MONTH' ? s.monthlyDiscountPct : s.weeklyDiscountPct,
-    })),
+    // Only the plans the owner offers now.
+    terms: offeredTerms(s).map((t) => ({ id: t, label: TERMS[t].label, days: TERMS[t].days, discountPct: termDiscountPct(s, t) })),
   }
 }

@@ -141,7 +141,7 @@ export default function SubscribeDish() {
 
         <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
           <p className="text-sm font-semibold text-gray-800 mb-3">Plan</p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid gap-2 ${sizing.terms.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {sizing.terms.map((t) => {
               const p = size ? termPrice(sizing, size, style, t.id, extra) : null
               return (

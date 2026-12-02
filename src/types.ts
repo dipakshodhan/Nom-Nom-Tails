@@ -36,7 +36,7 @@ export interface FoodDetails {
 
 /** Gravy only or gravy + rice, for dishes priced by the dog's weight. */
 export type PortionStyle = 'GRAVY_RICE' | 'GRAVY'
-export type PlanTerm = 'WEEK' | 'MONTH'
+export type PlanTerm = 'WEEK' | 'MONTH' | 'QUARTER'
 
 export interface SizeOption {
   grams: number
@@ -59,8 +59,10 @@ export interface Sizing {
   trial: boolean
   weeklyDiscountPct: number
   monthlyDiscountPct: number
+  quarterlyDiscountPct?: number
   sizes: DishSize[]
   styles: { id: PortionStyle; label: string }[]
+  /** Only the plans on sale now. */
   terms: { id: PlanTerm; label: string; days: number; discountPct: number }[]
 }
 

@@ -60,6 +60,15 @@ Steady energy: soft cooked broken rice$$,
        updated_at = now()
  WHERE p.name = 'EasyBase Daily Fresh Dog Food' AND p.sizing IS NOT NULL;
 
+-- 3. Quarterly plans (12 weeks) for sized dishes, with their own discount. Each dish chooses which plans
+--    customers can pick (sizing.offeredTerms; weekly and monthly when not set). EasyBase: 12% off the
+--    food quarterly, from the sheet, but switched off for now.
+ALTER TABLE subscriptions DROP CONSTRAINT IF EXISTS subscriptions_term_check;
+ALTER TABLE subscriptions ADD CONSTRAINT subscriptions_term_check CHECK (term IN ('WEEK', 'MONTH', 'QUARTER'));
+UPDATE products
+   SET sizing = sizing || '{"quarterlyDiscountPct": 12, "offeredTerms": ["WEEK", "MONTH"]}'::jsonb
+ WHERE name = 'EasyBase Daily Fresh Home-Made Dog Food (With Rice)' AND sizing IS NOT NULL;
+
 -- The menu's "from ₹…/day" is the cheapest day with rice.
 UPDATE products p
    SET price = COALESCE((SELECT MIN((z->'options'->'GRAVY_RICE'->>'mealPrice')::int * COALESCE((p.sizing->>'mealsPerDay')::int, 2))

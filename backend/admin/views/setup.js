@@ -185,17 +185,19 @@ function editAddons(p) {
 // ---- Sizes by dog weight ----
 
 const STYLES = [['GRAVY_RICE', 'Gravy + rice'], ['GRAVY', 'Gravy only']]
+/** Subscription plans for dishes priced by weight: id, name, days, discount setting. */
+const TERMS = [['WEEK', 'Weekly', 7, 'weeklyDiscountPct'], ['MONTH', 'Monthly', 30, 'monthlyDiscountPct'], ['QUARTER', 'Quarterly', 84, 'quarterlyDiscountPct']]
 const SHORT = { GRAVY_RICE: 'With rice', GRAVY: 'Gravy only' }
 const num = (v) => (v === '' || v == null ? null : Number(v))
 
 /**
  * Editor for a dish priced by the dog's weight: weight bands with grams and price per meal for each
  * style, the recipe as percentages of the base grams (the kitchen sheet scales it), the delivery
- * charge and the weekly/monthly discounts. "Stop pricing by weight" turns it back into a normal dish.
+ * charge, and which plans (weekly, monthly, quarterly) are on sale with their discounts. "Stop pricing by weight" turns it back into a normal dish.
  */
 function editSizing(p) {
   const s = p.sizing || {
-    mealsPerDay: 2, deliveryFeePerDay: 1000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5,
+    mealsPerDay: 2, deliveryFeePerDay: 1000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5, quarterlyDiscountPct: 12, offeredTerms: ['WEEK', 'MONTH'],
     sizes: [{ name: '', maxWeightKg: '', baseGrams: '', options: {} }], recipe: [{ ingredient: '', percent: '' }],
   }
   const dialog = $('#dialog')
@@ -219,13 +221,17 @@ function editSizing(p) {
     </div>`
   form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: sizes &amp; prices</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">
-      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe weekly or monthly, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
+      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe to the plans you switch on below, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
       <div class="size-grid">
         <label>Meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required></label>
         <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="0.01" min="0" value="${s.deliveryFeePerDay / 100}" required inputmode="decimal"></label>
-        <label>Weekly discount on food (%)<input name="weeklyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.weeklyDiscountPct}"></label>
-        <label>Monthly discount on food (%)<input name="monthlyDiscountPct" type="number" step="0.1" min="0" max="90" value="${s.monthlyDiscountPct}"></label>
       </div>
+      <div class="plan-terms"><b>Plans customers can subscribe to</b>
+        ${TERMS.map(([id, label, days, key]) => `<div class="plan-term">
+          <label class="check"><input type="checkbox" name="term-${id}" ${(s.offeredTerms || ['WEEK', 'MONTH']).includes(id) ? 'checked' : ''}> <span>${label} <span class="muted">(${days} days)</span></span></label>
+          <label class="pct">Discount on food <input name="${key}" type="number" step="0.1" min="0" max="90" value="${s[key] ?? 0}" inputmode="decimal"> %</label>
+        </div>`).join('')}
+        <span class="muted">Untick a plan to stop selling it. The discount is kept, and plans already bought are not changed. Delivery is never discounted.</span></div>
       <label class="check"><input type="checkbox" name="trial" ${s.trial ? 'checked' : ''}> <span>Allow one trial day per customer</span></label>
       <div class="offer-styles"><b>Customers can choose:</b>
         ${STYLES.map(([k, label]) => `<label class="check"><input type="checkbox" name="offer-${k}" ${!s.offeredStyles || s.offeredStyles.includes(k) ? 'checked' : ''}> <span>${label}</span></label>`).join('')}
@@ -247,6 +253,8 @@ function editSizing(p) {
       trial: form.querySelector('[name="trial"]').checked,
       weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
       monthlyDiscountPct: Number(v('monthlyDiscountPct') || 0),
+      quarterlyDiscountPct: Number(v('quarterlyDiscountPct') || 0),
+      offeredTerms: TERMS.map(([id]) => id).filter((id) => form.querySelector(`[name="term-${id}"]`).checked),
       offeredStyles: STYLES.map(([k]) => k).filter((k) => form.querySelector(`[name="offer-${k}"]`).checked),
     }
     const sizes = $$('.size-card', form).map((card) => {
@@ -274,8 +282,9 @@ function editSizing(p) {
       const z = sz.sizes[i]
       card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).map(([k, label]) => {
         const day = z.options[k].mealPrice * sz.mealsPerDay
-        const month = Math.round((day * 30 * (1 - sz.monthlyDiscountPct / 100) + sz.deliveryFeePerDay * 30) / 100) * 100
-        return `${label}: ${rupees(day)}/day + delivery · ${rupees(month)}/month`
+        const plans = TERMS.filter(([id]) => sz.offeredTerms.includes(id))
+          .map(([, tl, days, key]) => `${rupees(Math.round((day * days * (1 - sz[key] / 100) + sz.deliveryFeePerDay * days) / 100) * 100)} ${tl.toLowerCase()}`)
+        return `${label}: ${rupees(day)}/day + delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
       }).join(' · ') || 'Add grams and a price for at least one style'
     })
     const pct = (style) => sz.recipe.filter((r) => !r.onlyStyle || r.onlyStyle === style).reduce((n, r) => n + r.percent, 0)

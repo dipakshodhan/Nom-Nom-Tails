@@ -196,6 +196,42 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(change.status, 400)
   })
 
+  test('quarterly plan: off until the owner switches it on, then 84 days at its own discount', async () => {
+    const start = addDays(todayIST(), 3)
+    const eb = (await request(app).get('/api/admin/products').set(auth(admin))).body.data.find((p: any) => p.id === easybase)
+    assert.equal(eb.sizing.quarterlyDiscountPct, 12)
+    assert.deepEqual(eb.sizing.offeredTerms, ['WEEK', 'MONTH'])
+    const quarter = () =>
+      request(app).post('/api/customer/subscriptions/dish').set(auth(customer)).send({ dishId: easybase, portion: classicsRice, term: 'QUARTER', startDate: start })
+    assert.equal((await quarter()).status, 400, 'quarterly is switched off')
+
+    // Owner sells monthly and quarterly only, with a 10% weekly discount saved for later.
+    const on = await request(app)
+      .patch(`/api/admin/products/${easybase}`)
+      .set(auth(admin))
+      .send({ sizing: { ...eb.sizing, weeklyDiscountPct: 10, offeredTerms: ['MONTH', 'QUARTER'] } })
+    assert.equal(on.status, 200)
+    const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
+    assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['MONTH', 30, 5], ['QUARTER', 84, 12]])
+    assert.equal(pub.sizing.offeredTerms, undefined)
+    const weekly = await request(app)
+      .post('/api/customer/subscriptions/dish')
+      .set(auth(customer))
+      .send({ dishId: easybase, portion: classicsRice, term: 'WEEK', startDate: start })
+    assert.equal(weekly.status, 400, 'weekly is switched off')
+
+    const q = await quarter()
+    assert.equal(q.status, 201, JSON.stringify(q.body))
+    assert.equal(q.body.data.term, 'QUARTER')
+    assert.equal(q.body.data.endDate, addDays(start, 83))
+    // 84 × 2 × ₹89.07 = ₹14,963.76, −12% = ₹13,168.11, + 84 × ₹10 = ₹14,008.11 → ₹14,008
+    assert.equal(q.body.data.price, 1400800)
+
+    // Back to weekly and monthly, and the quarterly plan goes so the kitchen counts stay as before.
+    await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: eb.sizing })
+    await pool.query('DELETE FROM subscriptions WHERE id = $1', [q.body.data.id])
+  })
+
   test('kitchen sheet adds up meals per size and raw ingredients', async () => {
     const start = addDays(todayIST(), 3)
     const k = (await request(app).get(`/api/admin/kitchen?date=${start}`).set(auth(admin))).body.data

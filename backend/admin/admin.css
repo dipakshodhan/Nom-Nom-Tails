@@ -444,3 +444,11 @@ td a[data-edit]:hover { text-decoration: underline; }
   .gallery-thumb, .gallery-thumb img { width: 56px; height: 56px; }
   .gallery-actions { grid-column: 2; justify-content: flex-end; margin-top: -4px; }
 }
+
+/* Plans on sale for a dish priced by weight */
+.plan-terms { display: grid; gap: 6px; margin: 4px 0 8px; }
+.plan-term { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.plan-term .check { min-width: 160px; }
+.plan-term .pct { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.plan-term .pct input { width: 84px; }
+.plan-terms > .muted { font-size: 13px; }

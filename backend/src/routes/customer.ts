@@ -9,7 +9,7 @@ import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discou
 import { assertDeliverable } from '../pincodes.js'
 import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
-import { portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion } from '../sizing.js'
+import { offeredTerms, portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion, type Term } from '../sizing.js'
 import { addonChoice, addonsPrice, jsonList, readAddons, resolveAddons, withAddonsName } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
 
@@ -255,7 +255,7 @@ customerRouter.get('/subscriptions', async (req, res) => {
 })
 
 /**
- * Weekly or monthly subscription to a dish priced by the dog's weight: delivered every day from the
+ * Weekly, monthly or quarterly subscription to a dish priced by the dog's weight: delivered every day from the
  * start date, priced from the dish's sizes (discount on the food only, delivery per day).
  */
 customerRouter.post('/subscriptions/dish', async (req, res) => {
@@ -264,7 +264,7 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
       dishId: z.string().min(1),
       portion: portionChoice,
       addons: addonChoice.optional(),
-      term: z.enum(['WEEK', 'MONTH']),
+      term: z.enum(Object.keys(TERMS) as [Term, ...Term[]]),
       startDate: date,
       isAutoRenew: z.boolean().default(false),
     }),
@@ -276,6 +276,9 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   const p = await one('SELECT * FROM products WHERE id = $1 AND is_active', [body.dishId])
   const sizing = p && readSizing(p.sizing)
   if (!p || !sizing) throw notFound('This dish is no longer available.')
+  if (!offeredTerms(sizing).includes(body.term)) {
+    throw badRequest(`The ${TERMS[body.term].label.toLowerCase()} plan isn't available for this dish right now.`, [{ path: 'term', message: 'Pick another plan' }])
+  }
   const addons = resolveAddons(readAddons(p.addons), body.addons, p.name, body.portion.sizeId)
   const portion = withAddons(resolvePortion(sizing, body.portion, p.name), addons)
   const price = termPrice(sizing, portion, body.term)
