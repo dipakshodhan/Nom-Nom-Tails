@@ -13,6 +13,9 @@ import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
+import { adminAccountsRouter } from './adminAccounts.js'
+import { adminPurchasesRouter } from './adminPurchases.js'
+import { adminStockRouter } from './adminStock.js'
 import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
@@ -33,6 +36,10 @@ adminRouter.use('/pincodes', adminPincodesRouter)
 adminRouter.use(adminOpsRouter)
 // Coupons and referral settings
 adminRouter.use(adminOffersRouter)
+// Stock, purchasing and accounts (owner only)
+adminRouter.use(adminStockRouter)
+adminRouter.use(adminPurchasesRouter)
+adminRouter.use(adminAccountsRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()

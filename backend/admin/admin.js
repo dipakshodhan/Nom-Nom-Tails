@@ -12,6 +12,9 @@ import { sales } from './views/sales.js'
 import { coupons } from './views/coupons.js'
 import { products, plans, pincodes, campaigns, announce, exportCsv } from './views/setup.js'
 import { staff } from './views/staff.js'
+import { stock } from './views/stock.js'
+import { purchases } from './views/purchases.js'
+import { accounts } from './views/accounts.js'
 
 /** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only). */
 const PAGES = [
@@ -26,6 +29,9 @@ const PAGES = [
   { id: 'coupons', label: 'Coupons & referrals', short: 'Coupons', icon: 'tag', group: 'Grow', render: coupons },
   { id: 'campaigns', label: 'Kindness', icon: 'heart', group: 'Grow', render: campaigns },
   { id: 'announce', label: 'Announce', icon: 'bell', group: 'Grow', render: announce },
+  { id: 'accounts', label: 'Accounts', icon: 'book', group: 'Money & stock', render: accounts },
+  { id: 'purchases', label: 'Purchasing', icon: 'cart', group: 'Money & stock', render: purchases },
+  { id: 'stock', label: 'Stock', icon: 'archive', group: 'Money & stock', render: stock },
   { id: 'products', label: 'Dishes', icon: 'box', group: 'Menu & setup', render: products },
   { id: 'plans', label: 'Meal plans', icon: 'layers', group: 'Menu & setup', render: plans },
   { id: 'areas', label: 'Delivery areas', short: 'Areas', icon: 'pin', group: 'Menu & setup', render: pincodes },

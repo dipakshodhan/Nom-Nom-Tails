@@ -101,7 +101,7 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
  * For dishes priced by dog weight: how many meals of each size and style to cook (trial orders plus
  * daily subscriptions), and the raw ingredients that takes, from each dish's recipe percentages.
  */
-async function sizedCooking(date: string, subs: any[]) {
+export async function sizedCooking(date: string, subs: any[]) {
   const trialLines = await query(
     `SELECT oi.product_id, oi.quantity, oi.portion, o.id AS order_id, o.user_id, u.name AS customer, o.address->>'pin' AS pin
        FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN users u ON u.id = o.user_id
@@ -581,7 +581,7 @@ adminOpsRouter.get('/sales', async (req, res) => {
 // ---- 10. CSV export ----
 
 /** One CSV cell. Text that a spreadsheet would run as a formula gets a leading apostrophe. */
-function cell(v: unknown) {
+export function cell(v: unknown) {
   if (v === null || v === undefined) return ''
   if (typeof v === 'number') return String(v)
   let s = String(v)
@@ -589,14 +589,14 @@ function cell(v: unknown) {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-function sendCsv(res: Response, name: string, header: string[], rows: unknown[][]) {
+export function sendCsv(res: Response, name: string, header: string[], rows: unknown[][]) {
   const body = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')
   res.setHeader('Content-Type', 'text/csv; charset=utf-8')
   res.setHeader('Content-Disposition', `attachment; filename="${name}"`)
   res.send('﻿' + body + '\r\n') // BOM so Excel reads ₹ and names correctly
 }
 
-const rupeeCell = (paise: number | null | undefined) => (paise == null ? '' : Number((paise / 100).toFixed(2)))
+export const rupeeCell = (paise: number | null | undefined) => (paise == null ? '' : Number((paise / 100).toFixed(2)))
 
 adminOpsRouter.get('/export/orders.csv', async (req, res) => {
   const to = dateOr(req.query.to, addDays(todayIST(), 30))

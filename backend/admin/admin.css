@@ -370,3 +370,22 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .who { margin: 0; font-weight: 800; font-size: 14px; line-height: 1.2; }
 .who small { display: block; font-weight: 600; font-size: 12px; opacity: .7; }
 .more-foot .who { grid-column: 1 / -1; }
+
+/* Stock, purchasing and accounts */
+.chips.tabs { gap: 2px; border-bottom: 2px solid var(--line); border-radius: 0; margin-bottom: 14px; }
+.chips.tabs .chip { border: 0; border-radius: 10px 10px 0 0; background: none; margin-bottom: -2px; border-bottom: 2px solid transparent; }
+.chips.tabs .chip.on { background: none; color: var(--cocoa); border-bottom-color: var(--orange); }
+.po-line { display: grid; grid-template-columns: 1.4fr 1.2fr .8fr .9fr .6fr auto; gap: 8px; align-items: end; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.po-line label { font-size: 12px; }
+.po-amt { display: flex; align-items: center; gap: 4px; min-height: 44px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.po-total { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; font-size: 18px; }
+@media (max-width: 760px) {
+  .po-line { grid-template-columns: 1fr 1fr; }
+  .po-line label:nth-child(1), .po-line label:nth-child(2) { grid-column: 1 / -1; }
+  .po-amt { grid-column: 1 / -1; justify-content: space-between; }
+}
+.pl .total-row td { border-top: 2px solid var(--line); }
+.stock-actions { flex-wrap: nowrap; }
+@media (max-width: 759px) { .stock-actions { flex-wrap: wrap; } }
+td a[data-edit] { color: inherit; text-decoration: none; }
+td a[data-edit]:hover { text-decoration: underline; }
