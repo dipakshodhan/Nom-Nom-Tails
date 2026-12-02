@@ -1,4 +1,5 @@
 // Today: what needs doing now, at a glance.
+import { confirmPaid, openInvoice } from './invoices.js'
 import { addDays, api, barChart, esc, fmtDay, icon, plural, rupees, save, stat, todayIST, view } from '../lib.js'
 
 export async function today() {
@@ -50,14 +51,15 @@ export async function today() {
       </a>` : ''}
     </div>
 
-    <div class="section-title"><h2>New orders to confirm</h2><a href="#/orders">All orders</a></div>
+    <div class="section-title"><h2>New orders waiting for payment</h2><a href="#/orders">All orders</a></div>
     <div class="list">${
       pending.length
         ? pending
             .map((o) => `<div class="item"><div class="item-top"><div><h3>${esc(o.customer.name)}</h3>
               <span class="item-sub">${esc(fmtDay(o.deliveryDate))} · ${o.items.map((i) => `${i.quantity} × ${esc((i.dish || i.product).name)}`).join(', ')}</span></div>
-              <span class="amount">${rupees(o.settlement.totalAmount)}</span></div>
-              <div class="item-actions"><button class="small primary" data-confirm="${o.id}">${icon('check')} Confirm</button>
+              <div style="text-align:right"><span class="amount">${rupees(o.settlement.totalAmount)}</span><br>${o.invoice ? '<span class="pill">Invoice made</span>' : '<span class="pill s-unsettled">No invoice yet</span>'}</div></div>
+              <div class="item-actions"><button class="small primary" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>
+              <button class="small ghost" data-confirm="${o.id}">${icon('check')} ${o.settlement.status === 'SETTLED' ? 'Confirm' : 'Paid · confirm'}</button>
               <a class="btn small ghost" href="#/customer/${o.customer.id}">Customer</a></div></div>`)
             .join('')
         : '<div class="empty"><span>✅</span><p>No new orders waiting.</p></div>'
@@ -69,7 +71,12 @@ export async function today() {
       <span class="muted">${plural(sales.totals.orders, 'order')} · ${sales.totals.newCustomers} new customers</span></div>
       ${barChart(sales.daily.map((d) => ({ label: new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' }), value: d.revenue })), { height: 120, highlightLast: true })}
     </div>`
+  view().querySelectorAll('[data-invoice]').forEach((b) => (b.onclick = () => openInvoice(pending.find((o) => o.id === b.dataset.invoice))))
   view().querySelectorAll('[data-confirm]').forEach((b) =>
-    (b.onclick = () => save(() => api(`/admin/orders/${b.dataset.confirm}`, { method: 'PATCH', body: { status: 'CONFIRMED' } }), 'Confirmed, customer notified')),
+    (b.onclick = () => {
+      const o = pending.find((x) => x.id === b.dataset.confirm)
+      if (o.settlement.status !== 'SETTLED' && !confirm(`Mark ${rupees(o.settlement.totalAmount)} received by UPI and confirm this order?`)) return
+      save(() => confirmPaid(o), 'Confirmed, customer notified')
+    }),
   )
 }

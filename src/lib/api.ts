@@ -3,6 +3,7 @@ import type {
   AddressInput,
   AppNotification,
   Campaign,
+  CommunityMealOffer,
   CouponCheck,
   DishAvailability,
   Rewards,
@@ -282,6 +283,8 @@ export class OrdersApi {
       addressId: string
       couponCode?: string
       useCredit?: boolean
+      /** "Feed a community dog": community dog meals to add to this order. */
+      communityMeals?: number
     },
   ) {
     return handle<Order>(
@@ -297,6 +300,10 @@ export class OrdersApi {
         body: JSON.stringify({ code, subtotal }),
       }),
     )
+  }
+  /** Price of one "Feed a community dog" meal, and whether it is offered right now. */
+  async communityMeal() {
+    return handle<CommunityMealOffer>(await fetch(`${this.baseUrl}/api/community-meal`, { headers: jsonHeaders() }))
   }
   /** Dishes with a daily limit and what's booked per date, so sold-out dates can be greyed out. */
   async availability() {

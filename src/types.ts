@@ -184,6 +184,16 @@ export interface Order {
   creditUsed?: number
   /** Delivery charge (paise), for orders with a sized dish. */
   deliveryFee?: number
+  /** "Feed a community dog" meals added at checkout (paise). */
+  communityMeals?: { count: number; pricePerMeal: number; amount: number } | null
+  /** The GST invoice we sent for this order, once made. */
+  invoice?: { number: string; url: string } | null
+}
+
+/** "Feed a community dog" at checkout: price of one meal (paise) and whether it is offered. */
+export interface CommunityMealOffer {
+  enabled: boolean
+  price: number
 }
 
 /** Invite code, referral credit and what referrals give (amounts in paise). */

@@ -1,0 +1,182 @@
+// Invoices: make an order's GST invoice, send it to the customer on WhatsApp, confirm once paid.
+// Invoice settings (owner only): business details, GSTIN, UPI ID, logo, colours, notes and terms.
+import { $, api, esc, fieldHtml, fmtDate, getToken, icon, isOwner, pageHead, refresh, rupees, toast, view, waLink } from '../lib.js'
+
+// ---- One order's invoice ----
+
+const dialog = () => $('#dialog')
+
+/** Opens the invoice panel for an order: create, send on WhatsApp, share the PDF, confirm payment. */
+export async function openInvoice(order) {
+  let inv
+  try {
+    inv = await api(`/admin/orders/${order.id}/invoice`, { method: 'POST' })
+  } catch (err) {
+    toast(err.message)
+    return
+  }
+  showInvoice(order, inv)
+}
+
+function showInvoice(order, inv) {
+  const form = $('#dialog-form')
+  const paid = inv.due === 0
+  const wa = waLink(inv.phone, inv.whatsappText)
+  const canShare = !!navigator.canShare && !!window.File
+  const gst = inv.gst
+  form.innerHTML = `<div class="dialog-head"><h3>Invoice ${esc(inv.number)}</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
+    <div class="dialog-body">
+      <dl class="kv">
+        <dt class="muted">Customer</dt><dd>${esc(order.customer.name)}${inv.phone ? ` · ${esc(inv.phone)}` : ''}</dd>
+        <dt class="muted">Total</dt><dd><b>${rupees(inv.total)}</b>${gst ? ` <span class="muted">incl. GST ${rupees(gst.cgst + gst.sgst + gst.igst)}</span>` : ''}</dd>
+        <dt class="muted">Status</dt><dd>${paid ? '<span class="pill s-settled">Paid</span>' : `<span class="pill s-unsettled">${rupees(inv.due)} due</span>`}${inv.sentAt ? ` <span class="muted">sent ${esc(fmtDate(inv.sentAt))}</span>` : ''}</dd>
+      </dl>
+      ${!gst ? `<p class="callout">${icon('alert')} <span>No GST is shown because your GSTIN is empty.${isOwner() ? ' Add it in <a href="#/invoice-settings">Invoice settings</a>.' : ''}</span></p>` : ''}
+      ${!inv.upiId && !paid ? `<p class="callout">${icon('alert')} <span>No UPI QR code yet: add your UPI ID${isOwner() ? ' in <a href="#/invoice-settings">Invoice settings</a>' : ' (ask the owner)'}.</span></p>` : ''}
+      <div class="invoice-actions">
+        ${wa ? `<a class="btn" id="inv-wa" href="${wa}" target="_blank" rel="noopener">${icon('message')} Send on WhatsApp</a>` : '<span class="muted">No phone number on this order.</span>'}
+        ${canShare ? `<button type="button" class="ghost" id="inv-share">${icon('download')} Share PDF file</button>` : ''}
+        <a class="btn ghost" href="${esc(inv.url)}" target="_blank" rel="noopener">${icon('printer')} Open PDF</a>
+        <button type="button" class="ghost" id="inv-copy">Copy link</button>
+      </div>
+      <p class="muted" style="margin:0">“Send on WhatsApp” opens a chat with the customer with the invoice link and UPI details typed in.${canShare ? ' “Share PDF file” attaches the PDF itself: pick WhatsApp, then the customer.' : ''}</p>
+      ${!paid && order.status !== 'CANCELLED' ? `<button type="button" id="inv-paid" class="confirm-paid">${icon('check')} Payment received · confirm order</button>` : ''}
+      <button type="button" class="ghost small" id="inv-refresh">Refresh invoice</button>
+      <span class="help muted">Refresh after changing the order or your invoice settings. The invoice number stays the same.</span>
+    </div>
+    <div class="dialog-actions"><button value="cancel" class="ghost" formnovalidate>Close</button></div>`
+  if (!dialog().open) dialog().showModal()
+
+  const markSent = () => api(`/admin/orders/${order.id}/invoice/sent`, { method: 'POST' }).catch(() => {})
+  $('#inv-wa')?.addEventListener('click', markSent)
+  $('#inv-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(`${inv.whatsappText}`)
+      toast('Message with link copied')
+    } catch {
+      toast(inv.url)
+    }
+  }
+  $('#inv-share')?.addEventListener('click', async () => {
+    try {
+      const blob = await (await fetch(inv.url)).blob()
+      const file = new File([blob], `${inv.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`, { type: 'application/pdf' })
+      if (!navigator.canShare({ files: [file] })) throw new Error('This device can’t share files. Use Send on WhatsApp.')
+      await navigator.share({ files: [file], text: inv.whatsappText })
+      markSent()
+    } catch (err) {
+      if (err?.name !== 'AbortError') toast(err.message || 'Could not share')
+    }
+  })
+  $('#inv-refresh').onclick = async () => {
+    try {
+      showInvoice(order, await api(`/admin/orders/${order.id}/invoice`, { method: 'POST' }))
+      toast('Invoice refreshed')
+    } catch (err) {
+      toast(err.message)
+    }
+  }
+  $('#inv-paid')?.addEventListener('click', async () => {
+    if (!confirm(`Mark ${rupees(order.settlement.totalAmount)} received by UPI and confirm the order? The customer is told it's confirmed.`)) return
+    try {
+      await confirmPaid(order)
+      dialog().close()
+      toast('Paid and confirmed, customer notified')
+      refresh()
+    } catch (err) {
+      toast(err.message)
+    }
+  })
+}
+
+/** Records the full amount as received by UPI and moves a new order to Confirmed. */
+export function confirmPaid(order, method = 'UPI') {
+  const body = { paidAmount: order.settlement.totalAmount, paymentMethod: order.settlement.method || method }
+  if (order.status === 'PENDING') body.status = 'CONFIRMED'
+  return api(`/admin/orders/${order.id}`, { method: 'PATCH', body })
+}
+
+// ---- Invoice settings page (owner only) ----
+
+const FIELDS = (s) => [
+  { section: 'Business' },
+  { name: 'businessName', label: 'Business name (big, at the top)', value: s.businessName, required: true },
+  { name: 'legalName', label: 'Registered / legal name (if different)', value: s.legalName },
+  { name: 'address', label: 'Address', type: 'textarea', value: s.address },
+  { name: 'state', label: 'State', value: s.state, help: 'Orders delivered in this state get CGST + SGST; other states get IGST.' },
+  { name: 'phone', label: 'Phone', value: s.phone, inputmode: 'tel' },
+  { name: 'email', label: 'Email', value: s.email, type: 'email' },
+  { name: 'website', label: 'Website', value: s.website },
+  { section: 'GST' },
+  { name: 'gstin', label: 'GSTIN', value: s.gstin, placeholder: '29ABCDE1234F1Z5', help: 'Leave empty if not registered: invoices then show no GST and are titled “Invoice”.' },
+  { name: 'gstRate', label: 'GST rate (%)', type: 'number', step: '0.01', value: s.gstRate, inputmode: 'decimal', help: 'Your prices already include GST. The invoice splits it out of the total.' },
+  { name: 'hsnCode', label: 'HSN / SAC code', value: s.hsnCode, help: 'Printed on each line. Ask your accountant which code applies.' },
+  { section: 'Payment' },
+  { name: 'upiId', label: 'UPI ID (for the QR code)', value: s.upiId, placeholder: 'nomnomtails@okhdfcbank' },
+  { name: 'upiName', label: 'Name shown in the UPI app', value: s.upiName },
+  { section: 'Look' },
+  { name: 'logoUrl', label: 'Logo (PNG or JPG)', type: 'image', value: s.logoUrl },
+  { name: 'accentColor', label: 'Accent colour', type: 'color', value: s.accentColor },
+  { name: 'prefix', label: 'Invoice number prefix', value: s.prefix, help: 'Numbers look like PREFIX/2026-27/0001 and restart each April.' },
+  { section: 'Text' },
+  { name: 'notes', label: 'Note to the customer', type: 'textarea', value: s.notes },
+  { name: 'terms', label: 'Terms', type: 'textarea', value: s.terms },
+  { name: 'signatory', label: 'Signature line', value: s.signatory, help: 'Printed under “For <business name>”. Leave empty to hide.' },
+]
+
+export async function invoiceSettings() {
+  const s = await api('/admin/invoice-settings')
+  const fields = FIELDS(s)
+  view().innerHTML = `${pageHead('Invoice settings', 'What every invoice shows. Changes apply to new and refreshed invoices.', `<button class="ghost" id="preview">${icon('printer')} Preview PDF</button>`)}
+    <form id="inv-form" class="card settings-form">
+      ${fields.map((f) => (f.section ? `<h2 class="form-section">${esc(f.section)}</h2>` : fieldHtml(f))).join('')}
+      ${s.logoUrl ? `<img class="logo-preview" src="${esc(s.logoUrl)}" alt="Current logo">` : '<p class="muted">No logo uploaded: the Nom Nom Tails icon is used.</p>'}
+      <p class="error" id="inv-error"></p>
+      <div class="actions"><button type="submit">Save settings</button></div>
+    </form>`
+  const form = $('#inv-form')
+  const values = () => {
+    const v = {}
+    for (const f of fields) if (f.name) v[f.name] = form.querySelector(`[name="${f.name}"]`).value
+    return { ...v, gstRate: Number(v.gstRate || 0) }
+  }
+  form.querySelector('input[type=file]').addEventListener('change', async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    if (!/^image\/(png|jpeg)$/.test(file.type)) return toast('Use a PNG or JPG logo, so it shows in the PDF.')
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      form.querySelector('[name="logoUrl"]').value = (await api('/admin/uploads', { method: 'POST', form: fd })).url
+      toast('Logo uploaded. Save to use it.')
+    } catch (err) {
+      toast(err.message)
+    }
+  })
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    $('#inv-error').textContent = ''
+    try {
+      await api('/admin/invoice-settings', { method: 'PUT', body: values() })
+      toast('Invoice settings saved')
+      refresh()
+    } catch (err) {
+      $('#inv-error').textContent = err.message
+    }
+  }
+  $('#preview').onclick = async () => {
+    // Save first, so the preview shows what's on screen.
+    const w = window.open('', '_blank')
+    try {
+      await api('/admin/invoice-settings', { method: 'PUT', body: values() })
+      const res = await fetch('/api/admin/invoice-settings/preview.pdf', { headers: { Authorization: `Bearer ${getToken()}` } })
+      if (!res.ok) throw new Error(`Preview failed (${res.status})`)
+      const url = URL.createObjectURL(await res.blob())
+      if (w) w.location = url
+      else window.location.href = url
+    } catch (err) {
+      w?.close()
+      $('#inv-error').textContent = err.message
+    }
+  }
+}

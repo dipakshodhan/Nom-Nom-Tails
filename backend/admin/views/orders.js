@@ -1,7 +1,8 @@
 // Orders: filter, confirm, update status, record payments, export.
 import {
-  addressText, api, contactButtons, customerName, download, esc, fmtDay, icon, isOwner, mapsLink, openForm, pageHead, refresh, rupees, save, statusLabel, statusPill, toast, toPaise, view,
+  addressText, api, canOpen, contactButtons, customerName, download, esc, fmtDay, icon, isOwner, mapsLink, openForm, pageHead, refresh, rupees, save, statusLabel, statusPill, toast, toPaise, view,
 } from '../lib.js'
+import { confirmPaid, openInvoice } from './invoices.js'
 
 export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'READY_FOR_DELIVERY', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED']
 
@@ -16,6 +17,10 @@ export async function recordPayment(kind, id, total, paid, method) {
   save(() => api(path, { method: 'PATCH', body: { paidAmount: toPaise(v.paid), paymentMethod: v.method } }), 'Payment recorded')
 }
 
+/** A new order that isn't paid yet: send the invoice, then confirm once the money comes in. */
+const awaitingPayment = (o) => o.status === 'PENDING' && o.settlement.status !== 'SETTLED'
+const canInvoice = (o) => o.status !== 'CANCELLED' && canOpen('orders')
+
 export function orderCard(o, { showDate = true } = {}) {
   const s = o.settlement
   const due = Math.max(0, s.totalAmount - s.paidAmount)
@@ -28,10 +33,14 @@ export function orderCard(o, { showDate = true } = {}) {
     <ul class="item-lines">${o.items.map((i) => `<li><span>${i.quantity} × ${esc((i.dish || i.product).name)}</span><span class="muted">${rupees((i.dish || i.product).price * i.quantity)}</span></li>`).join('')}
       ${o.discount ? `<li><span>🏷️ ${esc(o.discount.label)}${o.discount.couponCode ? ` (${esc(o.discount.couponCode)})` : ''}</span><span class="muted">−${rupees(o.discount.amount)}</span></li>` : ''}
       ${o.creditUsed ? `<li><span>🎁 Referral credit</span><span class="muted">−${rupees(o.creditUsed)}</span></li>` : ''}
+      ${o.communityMeals ? `<li><span>🐕 Feed a community dog × ${o.communityMeals.count}</span><span class="muted">${rupees(o.communityMeals.amount)}</span></li>` : ''}
       ${(o.contributions || []).map((c) => `<li><span>❤️ ${esc(c.campaign)}</span><span class="muted">${rupees(c.amount)}</span></li>`).join('')}</ul>
+    ${awaitingPayment(o) ? `<span class="item-sub await">⏳ Waiting for payment${o.invoice ? `: invoice ${esc(o.invoice.number)} made` : '. Send the invoice'}</span>` : o.invoice ? `<span class="item-sub">🧾 Invoice ${esc(o.invoice.number)}</span>` : ''}
     <span class="item-sub">${icon('pin')} ${esc(addressText(o.address))}${o.adminNote ? `<br>📝 ${esc(o.adminNote)}` : ''}</span>
     ${due && s.paidAmount ? `<span class="item-sub">${rupees(s.paidAmount)} paid${s.method ? ` by ${esc(s.method)}` : ''}, ${rupees(due)} due</span>` : ''}
     <div class="item-actions">
+      ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
+      ${awaitingPayment(o) && canOpen('orders') ? `<button class="small ghost" data-confirm-paid="${o.id}">${icon('check')} Paid · confirm</button>` : ''}
       <select data-status="${o.id}" aria-label="Order status">${ORDER_STATUSES.map((x) => `<option value="${x}" ${x === o.status ? 'selected' : ''}>${statusLabel(x)}</option>`).join('')}</select>
       <button class="small ghost" data-pay="${o.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
       ${contactButtons(phone, `Hi ${o.customer.name.split(' ')[0]}, this is Nom Nom Tails about your order for ${fmtDay(o.deliveryDate)}.`)}
@@ -55,6 +64,12 @@ export function bindOrderCards(list, root = view()) {
     const o = list.find((x) => x.id === b.dataset.pay)
     recordPayment('order', o.id, o.settlement.totalAmount, o.settlement.paidAmount, o.settlement.method)
   }))
+  root.querySelectorAll('[data-invoice]').forEach((b) => (b.onclick = () => openInvoice(list.find((x) => x.id === b.dataset.invoice))))
+  root.querySelectorAll('[data-confirm-paid]').forEach((b) => (b.onclick = () => {
+    const o = list.find((x) => x.id === b.dataset.confirmPaid)
+    if (!confirm(`Mark ${rupees(o.settlement.totalAmount)} received by UPI and confirm this order? The customer is told it's confirmed.`)) return
+    save(() => confirmPaid(o), 'Paid and confirmed, customer notified')
+  }))
   root.querySelectorAll('[data-note]').forEach((b) => (b.onclick = async () => {
     const o = list.find((x) => x.id === b.dataset.note)
     const v = await openForm('Note for this order', [{ name: 'note', label: 'Only you see this (e.g. "leave at gate")', type: 'textarea', value: o.adminNote || '' }])
@@ -67,8 +82,8 @@ const filter = { status: '', from: '', to: '', search: '' }
 export async function orders() {
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
   const list = await api(`/admin/orders${qs ? '?' + qs : ''}`)
-  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, statusLabel(s)])]
-  view().innerHTML = `${pageHead('Orders', isOwner() ? 'Newest first. Tap a name to see the customer.' : 'Newest first.', isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
+  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, s === 'PENDING' ? 'New · awaiting payment' : statusLabel(s)])]
+  view().innerHTML = `${pageHead('Orders', `New orders wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
     <div class="chips">${chips.map(([v, l]) => `<button class="chip ${v === filter.status ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
       <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">

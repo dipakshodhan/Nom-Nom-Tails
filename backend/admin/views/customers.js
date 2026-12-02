@@ -24,9 +24,9 @@ export async function customers() {
       { name: 'name', label: 'Name', required: true },
       { name: 'email', label: 'Email', type: 'email', required: true },
       { name: 'password', label: 'Temporary password (8+ characters)', required: true },
-      { name: 'role', label: 'Role', type: 'select', options: [{ value: 'CUSTOMER', label: 'Customer (e.g. a phone order)' }, { value: 'ADMIN', label: 'Staff with full admin access' }], value: 'CUSTOMER' },
     ])
-    if (v) save(() => api('/admin/users', { method: 'POST', body: v }), 'Account created')
+    // Owner and staff logins are added by the super admin on the Staff logins page.
+    if (v) save(() => api('/admin/users', { method: 'POST', body: { ...v, role: 'CUSTOMER' } }), 'Account created')
   }
 }
 

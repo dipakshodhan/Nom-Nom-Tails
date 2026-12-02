@@ -4,13 +4,14 @@ import path from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
-import { canOpen, hashPassword, requireUser } from '../auth.js'
+import { canOpen, hashPassword, isSuperAdmin, requireUser } from '../auth.js'
 import { config } from '../config.js'
 import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { adminPincodesRouter } from './adminPincodes.js'
+import { adminInvoicesRouter } from './adminInvoices.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
 import { adminAccountsRouter } from './adminAccounts.js'
@@ -40,6 +41,8 @@ adminRouter.use(adminOffersRouter)
 adminRouter.use(adminStockRouter)
 adminRouter.use(adminPurchasesRouter)
 adminRouter.use(adminAccountsRouter)
+// Invoices, invoice settings and the "Feed a community dog" price
+adminRouter.use(adminInvoicesRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()
@@ -59,7 +62,7 @@ adminRouter.get('/stats', async (_req, res) => {
       (SELECT COUNT(*) FROM orders)::int AS orders,
       (SELECT COUNT(*) FROM orders WHERE status = 'PENDING')::int AS pending_orders,
       (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND status <> 'CANCELLED')::int AS deliveries_today,
-      ((SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status <> 'CANCELLED')
+      ((SELECT COALESCE(SUM(total_amount - community_meals * community_meal_price), 0) FROM orders WHERE status <> 'CANCELLED')
         - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE o.status <> 'CANCELLED'))::bigint AS revenue,
       (SELECT COUNT(*) FROM subscriptions WHERE status = 'ACTIVE')::int AS active_subscriptions`)
   ok(res, {
@@ -493,6 +496,12 @@ adminRouter.patch('/users/:id', async (req, res) => {
     req.body,
   )
   if (req.params.id === req.user!.id && (body.role === 'CUSTOMER' || body.isActive === false)) throw badRequest('You cannot remove your own admin access.')
+  const target = await one('SELECT role, is_super_admin FROM users WHERE id = $1', [req.params.id])
+  if (!target) throw notFound('User not found')
+  // Who can sign in to the admin app is the super admin's call (on the Staff logins page).
+  const changesAccess = (body.role !== undefined && body.role !== target.role) || (body.isActive !== undefined && target.role !== 'CUSTOMER')
+  if (changesAccess && !isSuperAdmin(req.user)) throw forbidden('Only the super admin can change logins and access.')
+  if (target.is_super_admin && (body.role === 'CUSTOMER' || body.isActive === false)) throw forbidden("The super admin's own access can't be changed or switched off.")
   const row = await one(
     `UPDATE users SET role = COALESCE($2, role), is_loyalty = COALESCE($3, is_loyalty), is_active = COALESCE($4, is_active),
             admin_note = COALESCE($5, admin_note), updated_at = now()
@@ -514,6 +523,7 @@ adminRouter.post('/users', async (req, res) => {
     }),
     req.body,
   )
+  if (body.role === 'ADMIN' && !isSuperAdmin(req.user)) throw forbidden('Only the super admin can add owner logins.')
   const taken = await one('SELECT id FROM users WHERE lower(email) = $1', [body.email])
   if (taken) throw conflict('An account with this email already exists.')
   const row = await one('INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4) RETURNING id, name, email, role', [

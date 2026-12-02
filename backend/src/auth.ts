@@ -17,6 +17,8 @@ export interface AuthUser {
   role: 'CUSTOMER' | 'ADMIN' | 'STAFF'
   /** For STAFF: the admin sections this login opens. */
   staff_access: StaffArea[]
+  /** The one owner who controls access: adds, edits and removes owner and staff logins. */
+  is_super_admin: boolean
   session_version: number
   is_loyalty: boolean
   is_active: boolean
@@ -64,6 +66,9 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
 /** Owners can open every section; staff only the ones the owner gave them. */
 export const canOpen = (u: Pick<AuthUser, 'role' | 'staff_access'>, area: StaffArea) =>
   u.role === 'ADMIN' || (u.role === 'STAFF' && (u.staff_access ?? []).includes(area))
+
+/** Only the super admin may change who can sign in to the admin app and what they can open. */
+export const isSuperAdmin = (u: Pick<AuthUser, 'role' | 'is_super_admin'> | undefined) => !!u && u.role === 'ADMIN' && !!u.is_super_admin
 
 export function publicUser(u: AuthUser) {
   return { id: u.id, name: u.name, email: u.email, phone: u.phone, isLoyalty: u.is_loyalty, role: u.role }

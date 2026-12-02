@@ -24,6 +24,7 @@ const SHELL = [
   'views/stock.js',
   'views/purchases.js',
   'views/accounts.js',
+  'views/invoices.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

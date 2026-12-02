@@ -1,14 +1,15 @@
 import type { NextFunction, Request, Response } from 'express'
 import { Router } from 'express'
 import { z } from 'zod'
-import { hashPassword, STAFF_AREAS, type StaffArea } from '../auth.js'
+import { hashPassword, isSuperAdmin, STAFF_AREAS, type StaffArea } from '../auth.js'
 import { one, query } from '../db.js'
-import { conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 
 /**
  * Staff logins. The owner (role ADMIN) opens everything. A STAFF login opens only the sections the
  * owner ticked (orders, kitchen, delivery), and the server checks every admin API call against the
  * list below: anything not listed is owner-only, so a new admin endpoint is closed to staff by default.
+ * Managing logins (owners and staff) is for the super admin only, see requireSuperAdmin.
  */
 const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   // Who am I and what can I open (every staff login).
@@ -17,6 +18,9 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   // Delivery staff may only mark on the way / delivered and record money collected (checked in the handler).
   { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery'] },
   { method: 'PATCH', path: /^\/subscriptions\/[^/]+\/?$/, areas: ['delivery'] },
+  // Orders staff make and send invoices (the invoice settings stay owner-only).
+  { method: 'GET', path: /^\/orders\/[^/]+\/invoice\/?$/, areas: ['orders'] },
+  { method: 'POST', path: /^\/orders\/[^/]+\/invoice(\/sent)?\/?$/, areas: ['orders'] },
   { method: 'GET', path: /^\/kitchen\/?$/, areas: ['kitchen'] },
   { method: 'GET', path: /^\/deliveries\/?$/, areas: ['delivery'] },
   { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery'] },
@@ -45,26 +49,36 @@ export function checkStaffPayment(req: Request, before: number, after: number | 
 
 export const adminStaffRouter = Router()
 
+/** Only the super admin manages logins: other owners and staff get a 403. */
+export function requireSuperAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (!isSuperAdmin(req.user)) throw forbidden('Only the super admin can change logins and access.')
+  next()
+}
+
 /** The signed-in admin app user: name and which sections to show. */
 adminStaffRouter.get('/me', (req, res) => {
   const u = req.user!
+  const superAdmin = isSuperAdmin(u)
   ok(res, {
     id: u.id,
     name: u.name,
     email: u.email,
     role: u.role,
-    access: u.role === 'ADMIN' ? [...STAFF_AREAS, 'owner'] : u.staff_access,
+    isSuperAdmin: superAdmin,
+    access: u.role === 'ADMIN' ? [...STAFF_AREAS, 'owner', ...(superAdmin ? ['super'] : [])] : u.staff_access,
   })
 })
 
-// ---- Staff management (owner only: not in STAFF_ROUTES) ----
+// ---- Login management (super admin only: not in STAFF_ROUTES, and requireSuperAdmin below) ----
 
 const access = z
   .array(z.enum(STAFF_AREAS))
-  .min(1, 'Tick at least one section')
   .transform((a) => [...new Set(a)])
 const password = z.string().min(8, 'Password must be at least 8 characters').max(200)
 const phone = z.string().trim().max(20).nullable().optional()
+/** OWNER = everything except managing logins; STAFF = only the ticked sections. */
+const kind = z.enum(['OWNER', 'STAFF'])
+const roleOf = (k: 'OWNER' | 'STAFF') => (k === 'OWNER' ? 'ADMIN' : 'STAFF')
 
 const staffJson = (u: any) => ({
   id: u.id,
@@ -72,15 +86,21 @@ const staffJson = (u: any) => ({
   email: u.email,
   phone: u.phone,
   role: u.role,
+  isSuperAdmin: !!u.is_super_admin,
   access: u.role === 'ADMIN' ? [...STAFF_AREAS] : u.staff_access,
   isActive: u.is_active,
   createdAt: u.created_at,
 })
 
 const STAFF_SELECT = 'SELECT u.* FROM users u'
+const NEEDS_SECTION = 'Tick at least one section for a staff login'
+
+adminStaffRouter.use('/staff', requireSuperAdmin)
 
 adminStaffRouter.get('/staff', async (_req, res) => {
-  const rows = await query(`${STAFF_SELECT} WHERE u.role IN ('ADMIN', 'STAFF') ORDER BY u.role, u.is_active DESC, lower(u.name)`)
+  const rows = await query(
+    `${STAFF_SELECT} WHERE u.role IN ('ADMIN', 'STAFF') ORDER BY u.role, u.is_super_admin DESC, u.is_active DESC, lower(u.name)`,
+  )
   ok(res, {
     owners: rows.filter((u) => u.role === 'ADMIN').map(staffJson),
     staff: rows.filter((u) => u.role === 'STAFF').map(staffJson),
@@ -94,10 +114,12 @@ adminStaffRouter.post('/staff', async (req, res) => {
       email: z.string().trim().toLowerCase().email('Enter a valid email address'),
       phone,
       password,
-      access,
+      kind: kind.default('STAFF'),
+      access: access.default([]),
     }),
     req.body,
   )
+  if (body.kind === 'STAFF' && !body.access.length) throw badRequest(NEEDS_SECTION, [{ path: 'access', message: NEEDS_SECTION }])
   const taken = await one('SELECT id, role FROM users WHERE lower(email) = $1', [body.email])
   if (taken) {
     throw conflict(
@@ -108,36 +130,50 @@ adminStaffRouter.post('/staff', async (req, res) => {
     )
   }
   const row = await one(
-    `INSERT INTO users (name, email, phone, password_hash, role, staff_access) VALUES ($1, $2, $3, $4, 'STAFF', $5) RETURNING *`,
-    [body.name, body.email, body.phone || null, await hashPassword(body.password), body.access],
+    `INSERT INTO users (name, email, phone, password_hash, role, staff_access) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [body.name, body.email, body.phone || null, await hashPassword(body.password), roleOf(body.kind), body.kind === 'STAFF' ? body.access : []],
   )
   ok(res, staffJson(row), 201)
 })
+
+/** The super admin's own access can't be changed or switched off, so the business is never locked out. */
+async function managedLogin(id: string) {
+  const current = await one(`SELECT * FROM users WHERE id = $1`, [id])
+  if (!current || !['ADMIN', 'STAFF'].includes(current.role)) throw notFound('Login not found')
+  return current
+}
 
 adminStaffRouter.patch('/staff/:id', async (req, res) => {
   const body = parse(
     z.object({
       name: z.string().trim().min(1).max(100).optional(),
       phone,
+      kind: kind.optional(),
       access: access.optional(),
       isActive: z.boolean().optional(),
       password: password.optional(),
     }),
     req.body,
   )
-  const current = await one(`SELECT * FROM users WHERE id = $1`, [req.params.id])
-  if (!current || current.role !== 'STAFF') throw notFound('Staff login not found')
+  const current = await managedLogin(req.params.id)
+  const role = body.kind ? roleOf(body.kind) : current.role
+  if (current.is_super_admin && (role !== 'ADMIN' || body.isActive === false)) {
+    throw forbidden("The super admin's own access can't be changed or switched off.")
+  }
+  const staffAccess = role === 'STAFF' ? (body.access ?? (current.role === 'STAFF' ? current.staff_access : [])) : []
+  if (role === 'STAFF' && !staffAccess.length) throw badRequest(NEEDS_SECTION, [{ path: 'access', message: NEEDS_SECTION }])
   const signOut = body.password !== undefined || body.isActive === false
   await query(
-    `UPDATE users SET name = $2, phone = $3, staff_access = $4, is_active = $5,
-            password_hash = COALESCE($6, password_hash),
-            session_version = session_version + CASE WHEN $7 THEN 1 ELSE 0 END, updated_at = now()
+    `UPDATE users SET name = $2, phone = $3, role = $4, staff_access = $5, is_active = $6,
+            password_hash = COALESCE($7, password_hash),
+            session_version = session_version + CASE WHEN $8 THEN 1 ELSE 0 END, updated_at = now()
       WHERE id = $1`,
     [
       current.id,
       body.name ?? current.name,
       body.phone === undefined ? current.phone : body.phone || null,
-      body.access ?? current.staff_access,
+      role,
+      staffAccess,
       body.isActive ?? current.is_active,
       body.password ? await hashPassword(body.password) : null,
       signOut,
@@ -146,14 +182,14 @@ adminStaffRouter.patch('/staff/:id', async (req, res) => {
   ok(res, staffJson(await one(`${STAFF_SELECT} WHERE u.id = $1`, [current.id])))
 })
 
-/** Removes a staff login. Payments they recorded keep their amounts (recorded_by becomes empty). */
+/** Removes an owner or staff login. Payments they recorded keep their amounts (recorded_by becomes empty). */
 adminStaffRouter.delete('/staff/:id', async (req, res) => {
-  const current = await one(`SELECT id, role FROM users WHERE id = $1`, [req.params.id])
-  if (!current || current.role !== 'STAFF') throw notFound('Staff login not found')
+  const current = await managedLogin(req.params.id)
+  if (current.is_super_admin) throw forbidden("The super admin's login can't be removed.")
   try {
     await query('DELETE FROM users WHERE id = $1', [current.id])
   } catch (err: any) {
-    // They also ordered as a customer with this login: switch it off instead.
+    // They also ordered as a customer with this login, or other records point at it: switch it off instead.
     if (err?.code !== '23503') throw err
     await query('UPDATE users SET is_active = FALSE, session_version = session_version + 1, updated_at = now() WHERE id = $1', [current.id])
     return ok(res, { removed: false, switchedOff: true })

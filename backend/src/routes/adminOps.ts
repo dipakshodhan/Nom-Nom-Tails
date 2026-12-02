@@ -494,8 +494,8 @@ adminOpsRouter.get('/sales', async (req, res) => {
   const today = todayIST()
   const from = addDays(today, -(days - 1))
   const prevFrom = addDays(from, -days)
-  // Revenue = what customers pay for food: order totals (not cancelled) minus kindness contributions added to them.
-  const revenueSql = `o.total_amount - COALESCE((SELECT SUM(cc.amount) FROM campaign_contributions cc WHERE cc.order_id = o.id), 0)`
+  // Revenue = what customers pay for food: order totals (not cancelled) minus community dog meals and kindness contributions added to them.
+  const revenueSql = `o.total_amount - o.community_meals * o.community_meal_price - COALESCE((SELECT SUM(cc.amount) FROM campaign_contributions cc WHERE cc.order_id = o.id), 0)`
   const [daily, subsDaily, prev, top, areas, buyers, newCustomers] = await Promise.all([
     query(
       `SELECT ${istDay('o.created_at')} AS day, COUNT(*)::int AS orders, SUM(${revenueSql})::bigint AS revenue
@@ -608,10 +608,10 @@ adminOpsRouter.get('/export/orders.csv', async (req, res) => {
     res,
     `orders-${from}-to-${to}.csv`,
     ['Order ID', 'Placed at', 'Delivery date', 'Status', 'Customer', 'Phone', 'Email', 'Pincode', 'Area', 'Items',
-      'Items total (₹)', 'Discount (₹)', 'Coupon', 'Credit used (₹)', 'Kindness (₹)', 'Total to pay (₹)', 'Paid (₹)', 'Payment status', 'Payment method'],
+      'Items total (₹)', 'Discount (₹)', 'Coupon', 'Credit used (₹)', 'Community dog meals', 'Kindness (₹)', 'Total to pay (₹)', 'Paid (₹)', 'Payment status', 'Payment method', 'Invoice no.'],
     list.map((o) => {
       const items = o.items.reduce((n: number, i: any) => n + (i.dish ?? i.product).price * i.quantity, 0)
-      const kindness = o.contributions.reduce((n: number, c: any) => n + c.amount, 0)
+      const kindness = o.contributions.reduce((n: number, c: any) => n + c.amount, 0) + (o.communityMeals?.amount ?? 0)
       return [
         o.id,
         new Date(o.createdAt).toISOString(),
@@ -627,11 +627,13 @@ adminOpsRouter.get('/export/orders.csv', async (req, res) => {
         rupeeCell(o.discount?.amount ?? 0),
         o.discount?.couponCode ?? '',
         rupeeCell(o.creditUsed),
+        o.communityMeals?.count ?? 0,
         rupeeCell(kindness),
         rupeeCell(o.settlement.totalAmount),
         rupeeCell(o.settlement.paidAmount),
         o.settlement.status,
         o.settlement.method ?? '',
+        o.invoice?.number ?? '',
       ]
     }),
   )

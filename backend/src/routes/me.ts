@@ -294,20 +294,23 @@ meRouter.get('/impact', async (req, res) => {
             SUM(oi.price * oi.quantity)::bigint AS item_total,
             COALESCE(SUM(oi.quantity) FILTER (WHERE p.is_community_meal), 0)::int AS community_bowls,
             (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc
-              WHERE cc.order_id = o.id AND cc.status = 'SUCCESS')::bigint AS contributed
+              WHERE cc.order_id = o.id AND cc.status = 'SUCCESS')::bigint AS contributed,
+            o.community_meals, o.community_meal_price
        FROM orders o
        JOIN order_items oi ON oi.order_id = o.id
        LEFT JOIN products p ON p.id = oi.product_id
       WHERE o.user_id = $1 AND o.status <> 'CANCELLED' AND o.payment_status = 'SETTLED'
-      GROUP BY o.id`,
+      GROUP BY o.id, o.community_meals, o.community_meal_price`,
     [req.user!.id],
   )
   let kindnessRupees = 0
   let communityBowls = 0
   for (const r of rows) {
-    // 5% of the item total in rupees, rounded per order (as the app has always shown it), plus contributions.
-    kindnessRupees += Math.round((r.item_total / 100) * 0.05) + Math.round(r.contributed / 100)
-    communityBowls += r.community_bowls
+    // 5% of the item total in rupees, rounded per order (as the app has always shown it), plus contributions
+    // and the community dog meals added at checkout (each one feeds one dog).
+    const meals = r.community_meals * r.community_meal_price
+    kindnessRupees += Math.round((r.item_total / 100) * 0.05) + Math.round(r.contributed / 100) + Math.round(meals / 100)
+    communityBowls += r.community_bowls + r.community_meals
   }
   ok(res, { paidOrders: rows.length, communityDogsFed: communityBowls, kindnessRupees })
 })
