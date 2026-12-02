@@ -36,7 +36,10 @@ function orderNumber(id: string) {
 }
 
 function OrderCard({ order, onReorder, busy }: { order: Order; onReorder: (o: Order) => void; busy: boolean }) {
-  const status = STATUS_STYLES[order.status] ?? { label: order.status, className: 'text-gray-500 bg-gray-50 border-gray-200' }
+  const settledPending = order.status === 'PENDING' && order.settlement?.status === 'SETTLED'
+  const status = settledPending
+    ? { label: 'Awaiting confirmation', className: STATUS_STYLES.PENDING.className }
+    : (STATUS_STYLES[order.status] ?? { label: order.status, className: 'text-gray-500 bg-gray-50 border-gray-200' })
   const qty = order.items.reduce((sum, i) => sum + i.quantity, 0)
   const awaitingPayment = order.status === 'PENDING' && order.settlement?.status !== 'SETTLED'
   return (
