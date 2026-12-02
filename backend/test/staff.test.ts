@@ -32,7 +32,7 @@ const tokens: Record<string, string> = {}
 before(async () => {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
   await migrate(() => {})
-  await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Owner', 'owner@example.com', $1, 'ADMIN')`, [
+  await pool.query(`INSERT INTO users (name, email, password_hash, role, is_super_admin) VALUES ('Owner', 'owner@example.com', $1, 'ADMIN', TRUE)`, [
     await hashPassword('owner-password'),
   ])
   owner = (await login('owner@example.com', 'owner-password')).body.data.token

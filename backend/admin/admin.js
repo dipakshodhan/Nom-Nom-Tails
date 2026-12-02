@@ -14,7 +14,7 @@ import { products, plans, pincodes, campaigns, announce, exportCsv } from './vie
 import { staff } from './views/staff.js'
 import { invoiceSettings } from './views/invoices.js'
 
-/** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only). */
+/** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only, 'super' = super admin only). */
 const PAGES = [
   { id: 'today', label: 'Today', icon: 'home', group: 'Daily', tab: true, render: today },
   { id: 'orders', label: 'Orders', icon: 'orders', group: 'Daily', tab: true, area: 'orders', render: orders },
@@ -32,7 +32,7 @@ const PAGES = [
   { id: 'areas', label: 'Delivery areas', short: 'Areas', icon: 'pin', group: 'Menu & setup', render: pincodes },
   { id: 'export', label: 'Export CSV', short: 'Export', icon: 'download', group: 'Menu & setup', render: exportCsv },
   { id: 'invoice-settings', label: 'Invoice settings', short: 'Invoices', icon: 'invoice', group: 'Menu & setup', render: invoiceSettings },
-  { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', render: staff },
+  { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', area: 'super', render: staff },
 ]
 /** The pages this login can open: everything for the owner, only their sections for staff. */
 const visible = () => PAGES.filter((p) => canOpen(p.area || 'owner'))
@@ -151,7 +151,7 @@ async function start() {
   }
   setMe(me)
   buildNav()
-  const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? 'Owner' : 'Staff'}</small>`
+  const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? (me.isSuperAdmin ? 'Super admin' : 'Owner') : 'Staff'}</small>`
   $('#who').innerHTML = who
   $('#who-more').innerHTML = who
   $('#login').hidden = true
