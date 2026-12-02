@@ -18,7 +18,15 @@ export interface Nutrition {
 }
 
 /** Ingredient transparency. Older API builds don't send these, so every field is optional. */
+/** One photo of a dish; alt describes it for screen readers. */
+export interface ProductImage {
+  url: string
+  alt: string
+}
+
 export interface FoodDetails {
+  /** All photos in order, the first is imageUrl (older API builds don't send this). */
+  images?: ProductImage[]
   ingredients?: string[]
   allergens?: Allergen[]
   nutrition?: Nutrition | null

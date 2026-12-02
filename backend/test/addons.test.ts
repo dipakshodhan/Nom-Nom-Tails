@@ -162,7 +162,7 @@ describe('dish add-ons', () => {
 
   test('sized dish: add-on priced per meal and per size, in the trial day and the subscription', async () => {
     const list = (await request(app).get('/api/admin/products').set(auth(admin))).body.data
-    easybase = list.find((p: any) => p.name === 'EasyBase Daily Fresh Dog Food').id
+    easybase = list.find((p: any) => p.name === 'EasyBase Daily Fresh Home-Made Dog Food (With Rice)').id
     const saved = await request(app)
       .patch(`/api/admin/products/${easybase}`)
       .set(auth(admin))
@@ -183,18 +183,18 @@ describe('dish add-ons', () => {
       .send({ items: [{ dishId: easybase, quantity: 1, portion: classics, addons: ['extra-chicken'] }], deliveryDate, addressId })
     assert.equal(trial.status, 201, JSON.stringify(trial.body))
     const line = trial.body.data.items[0]
-    // Classics with rice ₹95.19 a meal + ₹15 extra chicken, 2 meals, plus ₹10 delivery.
-    assert.equal(line.portion.dayPrice, 2 * (9519 + 1500))
-    assert.equal(trial.body.data.settlement.totalAmount, 2 * (9519 + 1500) + 1000)
-    assert.match(line.dish.name, /Gravy \+ rice · 2 × 505 g a day · Extra chicken$/)
+    // Classics with rice ₹89.07 a meal + ₹15 extra chicken, 2 meals, plus ₹10 delivery.
+    assert.equal(line.portion.dayPrice, 2 * (8907 + 1500))
+    assert.equal(trial.body.data.settlement.totalAmount, 2 * (8907 + 1500) + 1000)
+    assert.match(line.dish.name, /Gravy \+ rice · 2 × 506 g a day · Extra chicken$/)
 
     const sub = await request(app)
       .post('/api/customer/subscriptions/dish')
       .set(auth(customer))
       .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY_RICE' }, addons: ['extra-chicken'], term: 'WEEK', startDate: deliveryDate })
     assert.equal(sub.status, 201, JSON.stringify(sub.body))
-    // Minis: ₹56.91 + ₹10 (no size price set, so the base price) a meal, 2 meals, 7 days, + ₹10 delivery a day.
-    assert.equal(sub.body.data.price, Math.round((2 * (5691 + 1000) * 7 + 7000) / 100) * 100)
+    // Minis: ₹53.26 + ₹10 (no size price set, so the base price) a meal, 2 meals, 7 days, + ₹10 delivery a day.
+    assert.equal(sub.body.data.price, Math.round((2 * (5326 + 1000) * 7 + 7000) / 100) * 100)
     assert.equal(sub.body.data.portion.addons[0].grams, 20)
     assert.match(sub.body.data.mealPlanName, /Extra chicken$/)
   })
@@ -208,7 +208,7 @@ describe('dish add-ons', () => {
     )
     assert.equal(byName('Large', 'Chicken Bowl').grams, 200)
     // Trial (2 meals × 35 g) and the weekly plan's first day (2 meals × 20 g).
-    const eb = byName('Extra chicken', 'EasyBase Daily Fresh Dog Food')
+    const eb = byName('Extra chicken', 'EasyBase Daily Fresh Home-Made Dog Food (With Rice)')
     assert.equal(eb.count, 4)
     assert.equal(eb.grams, 110)
     assert.equal(k.addonIngredients.find((i: any) => i.name === 'Boneless chicken cubes').grams, 210)

@@ -82,6 +82,49 @@ describe('UX features', () => {
     assert.deepEqual(plans.body.data.find((m: any) => m.id === planB).dishes[0].allergens, ['fish'])
   })
 
+  test('dish photos: several in order, the first is the main image; older admin builds still work', async () => {
+    const created = await request(app)
+      .post('/api/admin/products')
+      .set(auth(admin))
+      .send({
+        name: 'Photo Bowl',
+        price: 20000,
+        images: [
+          { url: 'https://example.com/a.webp', alt: 'The bowl' },
+          { url: '/storage/uploads/b.webp', alt: '' },
+        ],
+      })
+    assert.equal(created.status, 201)
+    const id = created.body.data.id
+    assert.equal(created.body.data.imageUrl, 'https://example.com/a.webp')
+    const pub = (await request(app).get(`/api/products/${id}`)).body.data
+    assert.equal(pub.images.length, 2)
+    assert.equal(pub.images[0].alt, 'The bowl')
+    assert.match(pub.images[1].url, /^https?:\/\/.+\/storage\/uploads\/b\.webp$/)
+
+    // Reorder: the second photo becomes the main one.
+    const swapped = await request(app)
+      .patch(`/api/admin/products/${id}`)
+      .set(auth(admin))
+      .send({ images: [pub.images[1], pub.images[0]] })
+    assert.equal(swapped.status, 200)
+    assert.equal(swapped.body.data.imageUrl, pub.images[1].url)
+    assert.equal(swapped.body.data.images[1].url, 'https://example.com/a.webp')
+
+    // An older admin sending the same main image keeps the gallery; a new main image replaces it.
+    const same = await request(app).patch(`/api/admin/products/${id}`).set(auth(admin)).send({ imageUrl: swapped.body.data.imageUrl, name: 'Photo Bowl 2' })
+    assert.equal(same.body.data.images.length, 2)
+    const other = await request(app).patch(`/api/admin/products/${id}`).set(auth(admin)).send({ imageUrl: 'https://example.com/c.webp' })
+    assert.deepEqual(other.body.data.images, [{ url: 'https://example.com/c.webp', alt: '' }])
+
+    // No photos at all.
+    const none = await request(app).patch(`/api/admin/products/${id}`).set(auth(admin)).send({ images: [] })
+    assert.equal(none.body.data.imageUrl, null)
+    assert.deepEqual(none.body.data.images, [])
+    assert.equal((await request(app).patch(`/api/admin/products/${id}`).set(auth(admin)).send({ images: Array(13).fill({ url: 'https://example.com/x.webp' }) })).status, 400)
+    await request(app).delete(`/api/admin/products/${id}`).set(auth(admin))
+  })
+
   test('pet profiles: create, validate, update, delete, private to the owner', async () => {
     const res = await request(app)
       .post('/api/me/pets')

@@ -57,7 +57,7 @@ before(async () => {
       .send({ fullName: 'Home', phone: '9876543210', line1: '1 Main Rd', city: 'Bengaluru', state: 'Karnataka', pin: '560092' })
   ).body.data.id
   const products = (await get('/products')).body.data
-  easybase = products.find((p: any) => p.name === 'EasyBase Daily Fresh Dog Food').id
+  easybase = products.find((p: any) => p.name === 'EasyBase Daily Fresh Home-Made Dog Food (With Rice)').id
   await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
   bowl = (await post('/products', { name: 'Chicken Bowl', price: 21000 })).body.data.id
 })

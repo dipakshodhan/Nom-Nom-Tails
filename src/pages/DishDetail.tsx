@@ -11,12 +11,12 @@ import { ALLERGEN_LABELS } from '../lib/petPlan'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import SizedDishPicker from '../components/SizedDishPicker'
 import AddonPicker from '../components/AddonPicker'
+import ImageCarousel from '../components/ImageCarousel'
 import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
 import type { Dish, Nutrition, Pet, Product } from '../types'
 
 const productsApi = new ProductsApi()
 const petsApi = new PetsApi()
-const FALLBACK_IMG = 'https://placehold.co/600x300/f97316/white?text=🐾'
 
 const NUTRITION_ROWS: { key: keyof Nutrition; label: string; unit: string }[] = [
   { key: 'kcalPer100g', label: 'Energy', unit: ' kcal/100 g' },
@@ -94,6 +94,7 @@ export default function DishDetail() {
   const ingredients = item.ingredients ?? []
   const allergens = item.allergens ?? []
   const nutrition = NUTRITION_ROWS.filter((r) => typeof item.nutrition?.[r.key] === 'number')
+  const photos = item.images?.length ? item.images : item.imageUrl ? [{ url: item.imageUrl, alt: '' }] : []
   const hasDetails = ingredients.length > 0 || nutrition.length > 0 || !!item.benefits
   const petWarnings = pets
     .map((p) => ({ pet: p, hits: p.allergies.filter((a) => allergens.includes(a)) }))
@@ -103,15 +104,12 @@ export default function DishDetail() {
     <div className="min-h-screen bg-gray-100 flex justify-center">
       <div className="w-full max-w-sm md:max-w-lg bg-gray-50 relative">
         <div className="relative">
-          <img
-            src={item.imageUrl || FALLBACK_IMG}
-            alt={item.name}
-            className="w-full h-72 object-cover"
-            onError={(e) => {
-              ;(e.target as HTMLImageElement).src = FALLBACK_IMG
-            }}
+          <ImageCarousel
+            images={photos}
+            name={item.name}
+            className={photos.length > 1 ? 'aspect-square max-h-[32rem] w-full' : 'h-72 w-full'}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+          {photos.length <= 1 && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />}
           <button
             onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
             className="absolute top-4 left-4 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md"
@@ -120,7 +118,8 @@ export default function DishDetail() {
             <FiArrowLeft size={18} className="text-gray-800" />
           </button>
         </div>
-        <div className="bg-white rounded-t-3xl -mt-5 relative z-10 px-5 pt-6 pb-32">
+        {/* Several photos are often designed cards with text near the edges, so the sheet doesn't cover them. */}
+        <div className={`bg-white relative z-10 px-5 pt-6 pb-32 ${photos.length > 1 ? '' : 'rounded-t-3xl -mt-5'}`}>
           <div className="flex items-start justify-between gap-3 mb-3">
             <h1 className="text-2xl font-black text-gray-900 leading-tight flex-1">{item.name}</h1>
             {item.sizing ? (
@@ -133,7 +132,7 @@ export default function DishDetail() {
               <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(item.price)}</span>
             )}
           </div>
-          <p className="text-gray-500 text-sm leading-relaxed mb-4">{item.description}</p>
+          <p className="text-gray-500 text-sm leading-relaxed mb-4 whitespace-pre-line">{item.description}</p>
           <div className="flex flex-wrap gap-2 mb-5">
             <span className="text-xs bg-orange-50 text-orange-700 px-3 py-1 rounded-full border border-orange-100 font-medium">
               🐾 Pet-friendly

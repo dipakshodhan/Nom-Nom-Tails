@@ -20,7 +20,7 @@ export async function products() {
     { name: 'description', label: 'Description', type: 'textarea', value: p.description },
     { name: 'price', label: 'Price (₹)', type: 'number', step: '0.01', value: p.price != null ? p.price / 100 : '', required: true, inputmode: 'decimal' },
     { name: 'dailyCapacity', label: 'Most you can cook per delivery day (empty = no limit)', type: 'number', min: 1, value: p.dailyCapacity ?? '', inputmode: 'numeric', help: 'When orders for a day reach this, customers can’t pick that day for this dish.' },
-    { name: 'imageUrl', label: 'Image link', type: 'image', value: p.imageUrl },
+    { name: 'images', label: 'Photos', type: 'gallery', value: p.images ?? (p.imageUrl ? [{ url: p.imageUrl, alt: '' }] : []), help: 'Customers swipe through these on the dish page. The first is the main photo on menu cards. Square photos look best.' },
     { name: 'sortOrder', label: 'Display order (lower shows first)', type: 'number', value: p.sortOrder ?? 0 },
     { name: 'isActive', label: 'Show on the website', type: 'checkbox', value: p.isActive ?? true },
     { name: 'isCommunityMeal', label: 'Feeds community dogs (counts towards "dogs fed")', type: 'checkbox', value: p.isCommunityMeal ?? false },
@@ -40,14 +40,14 @@ export async function products() {
       price: toPaise(v.price),
       dailyCapacity: v.dailyCapacity === '' ? null : Number(v.dailyCapacity),
       sortOrder: Number(v.sortOrder || 0),
-      imageUrl: v.imageUrl || null,
+      images: v.images,
       ingredients: String(v.ingredients || '').split(',').map((x) => x.trim()).filter(Boolean),
       nutrition: Object.keys(nutrition).length ? nutrition : null,
     }
   }
   view().innerHTML = `${pageHead('Dishes', 'What customers can order. Set a daily limit to stop orders once the kitchen is full.', `<button id="add">${icon('plus')} Add dish</button>`)}
     <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Daily limit</th><th>Status</th><th></th></tr></thead><tbody>
-    ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
+    ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">${p.images?.length > 1 ? `<div class="muted photo-count">${p.images.length} photos</div>` : ''}` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
       <td data-label="Price">${p.sizing ? `from ${rupees(p.price)}/day<div class="muted">${p.sizing.sizes.length} sizes by dog weight</div>` : rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
       <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small ghost" data-addons="${p.id}">Add-ons${p.addons?.length ? ` (${p.addons.reduce((n, g) => n + g.options.length, 0)})` : ''}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
     </tbody></table></div>`

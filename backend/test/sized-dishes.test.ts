@@ -41,17 +41,21 @@ after(() => pool.end())
 describe('EasyBase: dish priced by dog weight', () => {
   test('is preloaded hidden from the sheet, with 7 sizes, sold with rice only, and the recipe for admins only', async () => {
     const list = (await request(app).get('/api/admin/products').set(auth(admin))).body.data
-    const eb = list.find((p: any) => p.name === 'EasyBase Daily Fresh Dog Food')
+    const eb = list.find((p: any) => p.name === 'EasyBase Daily Fresh Home-Made Dog Food (With Rice)')
     assert.ok(eb)
     easybase = eb.id
     assert.equal(eb.isActive, false)
     assert.equal(eb.sizing.sizes.length, 7)
     assert.equal(eb.sizing.deliveryFeePerDay, 1000)
-    assert.equal(eb.sizing.recipe.length, 7)
-    // Sold only with rice: menu price is the cheapest day, Minis with rice, 2 × ₹56.91. Gravy-only prices stay saved.
+    assert.equal(eb.sizing.recipe.length, 8)
+    assert.ok(eb.sizing.recipe.some((r: any) => r.ingredient === 'Organic turmeric' && r.percent === 0.2))
+    assert.equal(eb.images.length, 5, 'five photos from the listing sheet')
+    assert.equal(eb.imageUrl, eb.images[0].url)
+    assert.equal(eb.nutrition.kcalPer100g, 82)
+    // Sold only with rice: menu price is the cheapest day, Minis with rice, 2 × ₹53.26. Gravy-only prices stay saved.
     assert.deepEqual(eb.sizing.offeredStyles, ['GRAVY_RICE'])
     assert.equal(eb.sizing.sizes[0].options.GRAVY.mealPrice, 5403)
-    assert.equal(eb.price, 11382)
+    assert.equal(eb.price, 10652)
 
     assert.equal((await request(app).get(`/api/products/${easybase}`)).status, 404)
     const on = await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
@@ -82,7 +86,12 @@ describe('EasyBase: dish priced by dog weight', () => {
       .set(auth(admin))
       .send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
     assert.equal(both.status, 200)
-    assert.equal(both.body.data.price, 10806, 'from price follows the styles on offer')
+    assert.equal(both.body.data.price, 10652, 'from price follows the styles on offer')
+    assert.equal(
+      (await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY'] } })).body.data.price,
+      10806,
+    )
+    await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
     const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
     assert.deepEqual(pub.sizing.styles.map((s: any) => s.id), ['GRAVY_RICE', 'GRAVY'])
   })
@@ -117,7 +126,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(cart.status, 200)
     assert.equal(cart.body.data[0].quantity, 1)
     assert.equal(cart.body.data[0].portion.sizeName, 'The Classics')
-    assert.equal(cart.body.data[0].portion.dayPrice, 2 * 9519)
+    assert.equal(cart.body.data[0].portion.dayPrice, 2 * 8907)
     await request(app).delete('/api/me/cart').set(auth(customer))
   })
 
@@ -142,8 +151,8 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(placed.status, 201)
     const o = placed.body.data
     assert.equal(o.deliveryFee, 1000)
-    assert.equal(o.settlement.totalAmount, 2 * 9519 + 1000)
-    assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 505 g/)
+    assert.equal(o.settlement.totalAmount, 2 * 8907 + 1000)
+    assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 506 g/)
     assert.equal(o.items[0].portion.trial, true)
 
     const again = await order({ items: [{ dishId: easybase, quantity: 1, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' } }], deliveryDate, addressId })
@@ -168,9 +177,9 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(s.deliveryDay, 'DAILY')
     assert.equal(s.term, 'MONTH')
     assert.equal(s.endDate, addDays(start, 29))
-    // 30 × 2 × ₹95.19 = ₹5,711.40, −5% = ₹5,425.83, + 30 × ₹10 = ₹5,725.83 → ₹5,726
-    assert.equal(s.price, 572600)
-    assert.equal(s.mealPlanName, 'EasyBase Daily Fresh Dog Food · The Classics · Gravy + rice')
+    // 30 × 2 × ₹89.07 = ₹5,344.20, −5% = ₹5,076.99, + 30 × ₹10 = ₹5,376.99 → ₹5,377
+    assert.equal(s.price, 537700)
+    assert.equal(s.mealPlanName, 'EasyBase Daily Fresh Home-Made Dog Food (With Rice) · The Classics · Gravy + rice')
 
     const weekly = await request(app)
       .post('/api/customer/subscriptions/dish')
@@ -193,13 +202,13 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(k.totals.subscriptionDeliveries, 2)
     const classics = k.sized.find((r: any) => r.size.startsWith('The Classics'))
     assert.equal(classics.meals, 2)
-    assert.equal(classics.mealGrams, 505)
+    assert.equal(classics.mealGrams, 506)
     // Chicken cubes: 24% of the base. Classics 460 g × 2 meals + Minis 275 g × 2 meals.
     const chicken = k.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
     assert.equal(chicken.grams, Math.round(0.24 * (460 * 2 + 275 * 2)))
     // Rice only for the gravy + rice size.
     assert.equal(k.ingredients.find((i: any) => i.name === 'Cooked broken rice').grams, Math.round(0.35 * 460 * 2))
-    assert.ok(k.packing.some((p: any) => /The Classics · Gravy \+ rice · 2 × 505 g/.test(p.items[0])))
+    assert.ok(k.packing.some((p: any) => /The Classics · Gravy \+ rice · 2 × 506 g/.test(p.items[0])))
     // A recipe card per bag: The Classics with rice, 2 meals, chicken 24% of 460 g per meal.
     const card = k.batches.find((b: any) => b.size.startsWith('The Classics'))
     assert.equal(card.customer, 'Asha')
