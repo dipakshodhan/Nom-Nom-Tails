@@ -14,14 +14,14 @@ export const IMPACT_BADGES: ImpactBadge[] = [
   { id: 'street-hero', emoji: '🦸', title: 'Street Hero', goal: 'Feed 25 community dogs', earned: (i) => i.dogs >= 25 },
   { id: 'kitchen-regular', emoji: '🍳', title: 'Kindness Regular', goal: 'Feed 50 community dogs', earned: (i) => i.dogs >= 50 },
   { id: 'champion', emoji: '🏆', title: 'Community Champion', goal: 'Feed 100 community dogs', earned: (i) => i.dogs >= 100 },
-  { id: 'rescue-backer', emoji: '💛', title: 'Rescue Backer', goal: 'Raise ₹500 for rescue', earned: (i) => i.rupees >= 500 },
+  { id: 'rescue-backer', emoji: '💛', title: 'Community Backer', goal: 'Raise ₹500 to feed community dogs', earned: (i) => i.rupees >= 500 },
 ]
 
 const SITE = 'nomnomtails.in'
 
 export function shareText(dogs: number, rupees: number, badge?: ImpactBadge) {
   const fed = dogs > 0 ? `I've fed ${dogs} community dog${dogs === 1 ? '' : 's'}` : "I'm feeding community dogs"
-  return `${badge ? `${badge.emoji} ${badge.title}! ` : ''}${fed}${rupees > 0 ? ` and raised ₹${rupees.toLocaleString('en-IN')} for rescue` : ''} with Nom Nom Tails. Join me: https://${SITE}`
+  return `${badge ? `${badge.emoji} ${badge.title}! ` : ''}${fed}${rupees > 0 ? ` and raised ₹${rupees.toLocaleString('en-IN')} to feed community dogs` : ''} with Nom Nom Tails. Join me: https://${SITE}`
 }
 
 /** Square share card for Instagram/WhatsApp status: the badge, the counts and the site. */
@@ -78,7 +78,7 @@ export function drawImpactBadge(opts: { badge: ImpactBadge; dogs: number; rupees
   ctx.fillText(line, S / 2, 800)
   if (rupees > 0) {
     ctx.font = `500 38px ${display}`
-    ctx.fillText(`and raised ₹${rupees.toLocaleString('en-IN')} for stray dog rescue`, S / 2, 856)
+    ctx.fillText(`and raised ₹${rupees.toLocaleString('en-IN')} to feed community dogs`, S / 2, 856)
   }
 
   ctx.fillStyle = '#fff6ee'

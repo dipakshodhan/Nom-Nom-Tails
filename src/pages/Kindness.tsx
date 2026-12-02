@@ -265,7 +265,7 @@ function GuestKindness() {
   const steps = [
     { emoji: '🛒', text: 'Place an order on Nom Nom Tails' },
     { emoji: '✦', text: '5% of your item total is donated automatically — no extra charge' },
-    { emoji: '🐕', text: 'Funds go to stray dog rescue, vaccination & medical care' },
+    { emoji: '🐕', text: 'Funds help feed community dogs' },
     { emoji: '🍲', text: 'Add ₹15 at checkout to feed one community dog a fresh meal' },
     { emoji: '📊', text: 'Track your personal impact and climb the kindness tiers' },
   ]
@@ -274,9 +274,9 @@ function GuestKindness() {
       <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-3xl px-5 pt-5 pb-4 text-center shadow-sm">
         <p className="text-3xl mb-2 animate-float">🐾</p>
         <h2 className="text-lg font-black text-gray-900 mb-1">Community Kindness Meter</h2>
-        <p className="text-xs text-gray-500 mb-4">Every order automatically donates 5% to stray dog rescue.</p>
+        <p className="text-xs text-gray-500 mb-4">5% of every order helps feed community dogs.</p>
         <p className="text-2xl font-black text-gray-900">₹{MONTHLY_GOAL.toLocaleString('en-IN')}</p>
-        <p className="text-xs font-bold text-orange-700 tracking-widest uppercase mt-0.5 mb-1">Monthly rescue goal</p>
+        <p className="text-xs font-bold text-orange-700 tracking-widest uppercase mt-0.5 mb-1">Monthly feeding goal</p>
         <p className="text-xs text-gray-500">Sign in to see how much your orders have raised.</p>
       </div>
       <div className="bg-white rounded-2xl p-4 shadow-sm">
@@ -345,20 +345,20 @@ function MemberKindness({ total, count }: { total: number; count: number }) {
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <p className="text-sm text-gray-600 leading-relaxed">
             {firstName}'s kindness of <span className="font-bold text-orange-700">₹{total.toLocaleString('en-IN')}</span> (5% of every
-            order plus the community dog meals you added) has fed community dogs and funded rescue and medical care.
+            order plus the community dog meals you added) has helped feed community dogs.
           </p>
         </div>
       ) : (
         <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 text-center">
           <p className="text-3xl mb-2">🛒</p>
           <p className="text-sm font-bold text-gray-700 mb-1">Start your kindness journey!</p>
-          <p className="text-xs text-gray-500">Place your first order — 5% goes straight to rescue.</p>
+          <p className="text-xs text-gray-500">Place your first order — 5% helps feed community dogs.</p>
         </div>
       )}
       <KindnessJourney total={total} />
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4">
         <div className="flex justify-between items-center text-xs mb-1.5">
-          <span className="font-medium text-orange-700">Monthly Rescue Goal</span>
+          <span className="font-medium text-orange-700">Monthly Feeding Goal</span>
           <span className="font-bold text-gray-600">{goalPct}%</span>
         </div>
         <div className="w-full h-2 bg-orange-100 rounded-full overflow-hidden">

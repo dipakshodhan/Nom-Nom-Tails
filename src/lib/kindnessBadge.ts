@@ -52,7 +52,7 @@ export function drawKindnessBadge(opts: {
   ctx.fill()
   ctx.fillStyle = 'rgba(255,255,255,0.3)'
   ctx.font = '11px system-ui'
-  ctx.fillText(`${percent}% of monthly rescue goal`, 32, 158)
+  ctx.fillText(`${percent}% of monthly feeding goal`, 32, 158)
 
   ;[
     { label: 'Total Raised', value: `₹${totalRaised.toLocaleString('en-IN')}`, color: '#f69a50' },
