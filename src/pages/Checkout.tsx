@@ -98,7 +98,7 @@ export default function Checkout() {
   const mealsPaise = mealCount * (mealOffer?.price ?? 0)
   const grandTotal =
     toRupees(perDelivery * deliveryCount - discountPaise - creditPaise + mealsPaise) + (campaign ? toRupees(campaign.costAmount) : 0)
-  const kindness = Math.round(toRupees(totalPrice) * 0.05)
+  const kindness = Math.round((totalPrice / 100) * 0.05)
   const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
   const weeks = useMemo(() => {

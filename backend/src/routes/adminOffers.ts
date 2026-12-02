@@ -4,7 +4,10 @@ import { one, query } from '../db.js'
 import { isValidDate } from '../dates.js'
 import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
 import { normaliseCode, referralSettings } from '../offers.js'
-import { rupeePrice } from '../money.js'
+import { roundRupee, rupeePrice } from '../money.js'
+
+/** A fixed-amount coupon takes off whole rupees (at least ₹1); a percentage stays as it is. */
+const couponValue = (kind: string, value: number) => (kind === 'FLAT' ? Math.max(100, roundRupee(value)) : value)
 
 /** Coupons and referral settings. Mounted inside adminRouter (admin sign-in required). */
 export const adminOffersRouter = Router()
@@ -75,7 +78,7 @@ adminOffersRouter.post('/coupons', async (req, res) => {
   const row = await one(
     `INSERT INTO coupons (code, description, kind, value, max_discount, min_order, starts_on, ends_on, usage_limit, per_customer_limit, first_order_only, is_active)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-    [c.code, c.description, c.kind, c.value, c.maxDiscount, c.minOrder, c.startsOn, c.endsOn, c.usageLimit, c.perCustomerLimit, c.firstOrderOnly, c.isActive],
+    [c.code, c.description, c.kind, couponValue(c.kind, c.value), c.maxDiscount, c.minOrder, c.startsOn, c.endsOn, c.usageLimit, c.perCustomerLimit, c.firstOrderOnly, c.isActive],
   )
   ok(res, (await couponList('WHERE c.id = $1', [row!.id]))[0], 201)
 })
@@ -88,7 +91,7 @@ adminOffersRouter.patch('/coupons/:id', async (req, res) => {
   const c = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
   const next = {
     kind: c.kind ?? current.kind,
-    value: c.value ?? current.value,
+    value: couponValue(c.kind ?? current.kind, c.value ?? current.value),
     startsOn: c.startsOn === undefined ? current.starts_on : c.startsOn,
     endsOn: c.endsOn === undefined ? current.ends_on : c.endsOn,
   }

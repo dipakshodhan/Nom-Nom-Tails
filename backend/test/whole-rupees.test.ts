@@ -78,6 +78,11 @@ describe('whole rupee prices', () => {
     // 7% of ₹199 = ₹13.93 → ₹14
     const check = await request(app).post('/api/customer/coupons/check').set(auth(customer)).send({ code: 'SAVE7', subtotal: 19900 })
     assert.equal(check.body.data.discount, 1400)
+    const flat = await request(app).post('/api/admin/coupons').set(auth(admin)).send({ code: 'TENOFF', kind: 'FLAT', value: 1049 })
+    assert.equal(flat.body.data.value, 1000, 'a fixed amount is saved as whole rupees')
+    const patched = await request(app).patch(`/api/admin/coupons/${flat.body.data.id}`).set(auth(admin)).send({ value: 1250 })
+    assert.equal(patched.status, 200)
+    assert.equal((await pool.query("SELECT value FROM coupons WHERE code = 'TENOFF'")).rows[0].value, 1300)
     const order = await request(app)
       .post('/api/customer/orders')
       .set(auth(customer))
