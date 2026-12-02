@@ -1,3 +1,5 @@
+import ShareButton from '../components/ShareButton'
+import { pageUrl } from '../lib/share'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiCheck, FiLoader, FiLock } from 'react-icons/fi'
@@ -383,7 +385,16 @@ export default function Kindness() {
         <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
           <FiArrowLeft size={20} className="text-gray-700" />
         </button>
-        <h1 className="text-xl font-bold text-gray-900">{token ? 'My Kindness Meter' : 'Community Kindness'}</h1>
+        <h1 className="text-xl font-bold text-gray-900 flex-1">{token ? 'My Kindness Meter' : 'Community Kindness'}</h1>
+        <ShareButton
+          variant="pill"
+          label="Spread the word"
+          share={{
+            url: pageUrl('/kindness'),
+            title: 'Feed community dogs with Nom Nom Tails',
+            text: 'Every Nom Nom Tails order helps feed community dogs in Bengaluru 🐕 Take a look:',
+          }}
+        />
       </div>
       <CommunityStory className="mb-4" />
       {loading ? (

@@ -1,0 +1,15 @@
+# Nom Nom Tails: search engines may read every public page.
+User-agent: *
+Disallow: /cart
+Disallow: /checkout
+Disallow: /login
+Disallow: /signup
+Disallow: /orders
+Disallow: /profile
+Disallow: /pets
+Disallow: /subscriptions
+Disallow: /subscription-checkout
+Disallow: /subscribe-dish
+Disallow: /notifications
+
+Sitemap: https://nomnomtails.in/sitemap.xml

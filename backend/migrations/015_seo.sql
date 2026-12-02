@@ -25,6 +25,11 @@ UPDATE products p
   FROM ranked r
  WHERE r.id = p.id;
 
+-- EasyBase gets the short address nomnomtails.in/dish/easybase.
+UPDATE products SET slug = 'easybase'
+ WHERE id = (SELECT id FROM products WHERE name ILIKE 'EasyBase%' ORDER BY created_at LIMIT 1)
+   AND NOT EXISTS (SELECT 1 FROM products WHERE slug = 'easybase');
+
 CREATE UNIQUE INDEX IF NOT EXISTS products_slug_key ON products (slug);
 
 INSERT INTO settings (key, value) VALUES ('seo', '{}'::jsonb) ON CONFLICT (key) DO NOTHING;

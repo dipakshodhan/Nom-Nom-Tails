@@ -91,7 +91,7 @@ export default function ImageCarousel({ images, name, className = '' }: { images
               />
             ))}
           </div>
-          <span className="absolute top-4 right-4 text-xs font-semibold text-white bg-black/40 rounded-full px-2.5 py-1" aria-hidden>
+          <span className="absolute top-[22px] right-16 text-xs font-semibold text-white bg-black/40 rounded-full px-2.5 py-1" aria-hidden>
             {index + 1}/{list.length}
           </span>
         </>

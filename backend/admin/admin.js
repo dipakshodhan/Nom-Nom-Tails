@@ -16,6 +16,7 @@ import { stock } from './views/stock.js'
 import { purchases } from './views/purchases.js'
 import { accounts } from './views/accounts.js'
 import { invoiceSettings } from './views/invoices.js'
+import { seo } from './views/seo.js'
 
 /** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only, 'super' = super admin only). */
 const PAGES = [
@@ -30,6 +31,7 @@ const PAGES = [
   { id: 'coupons', label: 'Coupons & referrals', short: 'Coupons', icon: 'tag', group: 'Grow', render: coupons },
   { id: 'campaigns', label: 'Kindness', icon: 'heart', group: 'Grow', render: campaigns },
   { id: 'announce', label: 'Announce', icon: 'bell', group: 'Grow', render: announce },
+  { id: 'seo', label: 'SEO & sharing', short: 'SEO', icon: 'globe', group: 'Grow', render: seo },
   { id: 'accounts', label: 'Accounts', icon: 'book', group: 'Money & stock', render: accounts },
   { id: 'purchases', label: 'Purchasing', icon: 'cart', group: 'Money & stock', render: purchases },
   { id: 'stock', label: 'Stock', icon: 'archive', group: 'Money & stock', render: stock },

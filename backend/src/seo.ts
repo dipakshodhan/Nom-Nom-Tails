@@ -50,7 +50,7 @@ export const seoSettingsSchema = z.object({
     .transform((v) => (v && !v.startsWith('@') ? `@${v}` : v)),
   pages: z
     .object({
-      home: page('Fresh home-cooked dog food delivered in North Bengaluru', ''),
+      home: page('Fresh dog food delivered in North Bengaluru', ''),
       premium: page('Dog meal plans and subscriptions', 'Weekly and monthly fresh food plans for your dog, portioned by weight and delivered across North Bengaluru.'),
       kindness: page('Kindness meter: feeding community dogs', 'See how many community dogs Nom Nom Tails customers have helped feed, and add a meal for a community dog with your order.'),
       deliveryAreas: page('Delivery areas in Bengaluru', 'Check whether Nom Nom Tails delivers fresh dog food to your pincode in North Bengaluru.'),
@@ -210,7 +210,7 @@ function clean<T>(v: T): T {
 }
 
 export function defaultImage(s: SeoSettings) {
-  return imageUrl(s.defaultImage) ?? `${s.siteUrl}/og-image.png`
+  return imageUrl(s.defaultImage) ?? `${s.siteUrl}/og-image.jpg`
 }
 
 async function areasServed(s: SeoSettings, db?: Queryable) {
