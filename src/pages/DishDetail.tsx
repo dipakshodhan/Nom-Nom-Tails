@@ -142,7 +142,7 @@ export default function DishDetail() {
             {item.sizing ? (
               <span className="text-right flex-shrink-0">
                 <span className="block text-[11px] text-gray-500">from</span>
-                <span className="text-2xl font-black text-orange-700">₹{Math.round(toRupees(item.price))}</span>
+                <span className="text-2xl font-black text-orange-700">₹{toRupees(item.price + item.sizing.deliveryFeePerDay)}</span>
                 <span className="text-xs text-gray-500">/day</span>
               </span>
             ) : (

@@ -55,7 +55,7 @@ export default function ProductCard({ product }: { product: Product }) {
           {product.sizing ? (
             <span className="text-sm text-gray-900">
               <span className="text-[11px] text-gray-500">from </span>
-              <span className="font-bold">₹{Math.round(toRupees(product.price))}</span>
+              <span className="font-bold">₹{toRupees(product.price + product.sizing.deliveryFeePerDay)}</span>
               <span className="text-[11px] text-gray-500">/day</span>
             </span>
           ) : (

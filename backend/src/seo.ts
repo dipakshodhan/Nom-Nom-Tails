@@ -194,6 +194,8 @@ export function fullTitle(title: string, s: SeoSettings) {
 }
 
 const rupees = (paise: number) => (paise / 100).toFixed(2)
+/** The price customers see: a dish priced by dog weight shows its cheapest day with delivery included. */
+const shownPrice = (r: any) => r.price + (r.sizing?.sizes?.length ? Number(r.sizing.deliveryFeePerDay) || 0 : 0)
 /** Drops empty values so the structured data stays tidy. */
 function clean<T>(v: T): T {
   if (Array.isArray(v)) return v.map(clean).filter((x) => x != null && x !== '' && !(Array.isArray(x) && !x.length)) as T
@@ -266,7 +268,7 @@ function productJsonLd(r: any, url: string, images: string[], s: SeoSettings) {
     category: 'Pet food',
     brand: { '@type': 'Brand', name: s.siteName },
     offers: sized
-      ? { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: rupees(r.price), offerCount: r.sizing.sizes.length, availability, url }
+      ? { '@type': 'AggregateOffer', priceCurrency: 'INR', lowPrice: rupees(shownPrice(r)), offerCount: r.sizing.sizes.length, availability, url }
       : {
           '@type': 'Offer',
           priceCurrency: 'INR',
@@ -377,7 +379,7 @@ export async function pageMeta(rawPath: unknown, db?: Queryable): Promise<PageMe
       keywords: seo.keywords || s.keywords,
       robots: seo.noindex ? 'noindex, follow' : base.robots,
       type: 'product',
-      price: { amount: rupees(r.price), currency: 'INR' },
+      price: { amount: rupees(shownPrice(r)), currency: 'INR' },
       jsonLd: [
         productJsonLd(r, url, photos.length ? photos.map((p) => p.url) : [image], s),
         breadcrumbs([[s.siteName, `${s.siteUrl}/`], [r.name, url]]),

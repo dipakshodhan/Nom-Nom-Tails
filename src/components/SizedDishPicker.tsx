@@ -201,7 +201,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 </span>
                 {o && (
                   <span className="text-right shrink-0">
-                    <span className="block text-sm font-bold text-gray-900">₹{rupees(o.mealPrice * sizing.mealsPerDay)}/day</span>
+                    <span className="block text-sm font-bold text-gray-900">₹{rupees(o.mealPrice * sizing.mealsPerDay + sizing.deliveryFeePerDay)}/day</span>
                     <span className="block text-[11px] text-gray-500">
                       {sizing.mealsPerDay} × {grams(o.grams)}
                     </span>
@@ -250,7 +250,6 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 title="Trial day"
                 note={canTrial ? `${sizing.mealsPerDay} meals, one time only` : "You've had your trial"}
                 price={day != null ? `₹${rupees(day + sizing.deliveryFeePerDay)}` : ''}
-                sub={sizing.deliveryFeePerDay ? `incl. ₹${rupees(sizing.deliveryFeePerDay)} delivery` : ''}
               />
             )}
             {plans.map(({ term, price }) => (
@@ -262,7 +261,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 badge={term.id !== 'WEEK' && term.discountPct ? `Save ${term.discountPct}%` : undefined}
                 note={`Every day for ${term.days} days${term.discountPct ? ` · ${term.discountPct}% off the food` : ''}`}
                 price={`₹${rupees(price.total)}`}
-                sub={`about ₹${rupees(price.total / price.days)}/day incl. delivery`}
+                sub={`about ₹${rupees(price.total / price.days)}/day`}
               />
             ))}
             <p className="text-[11px] text-gray-400">
