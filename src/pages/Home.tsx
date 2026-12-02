@@ -22,10 +22,9 @@ const productsApi = new ProductsApi()
 const ordersApi = new OrdersApi()
 
 const PROMISES = [
-  { emoji: '🍳', text: 'Cooked fresh every morning' },
-  { emoji: '🚚', text: 'Delivered to your door' },
-  { emoji: '🐕', text: '5% of every order to stray rescue' },
-  { emoji: '💳', text: 'Invoice on WhatsApp, pay by UPI' },
+  { emoji: '🍳', text: 'Home made meals cooked fresh daily' },
+  { emoji: '🚚', text: 'Delivered to your door step' },
+  { emoji: '🐕', text: '5% of every order helps feed community dogs' },
 ]
 
 const WHATSAPP_ORDER_URL =
@@ -124,11 +123,11 @@ export default function Home() {
           <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-5 md:mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-5 md:mb-8">
           {PROMISES.map((p, i) => (
             <div
               key={p.text}
-              className="stagger flex flex-col md:flex-row items-start md:items-center gap-2.5 md:gap-3 bg-white border border-orange-100 rounded-2xl p-3.5 md:p-4 shadow-sm"
+              className="stagger flex flex-col md:flex-row items-start md:items-center last:col-span-2 last:flex-row last:items-center lg:last:col-span-1 gap-2.5 md:gap-3 bg-white border border-orange-100 rounded-2xl p-3.5 md:p-4 shadow-sm"
               style={{ '--i': i + 2 } as React.CSSProperties}
             >
               <span
