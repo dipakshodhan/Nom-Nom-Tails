@@ -1,0 +1,6 @@
+# Nom Nom Tails: search engines may read every page. Private pages (cart, checkout, login,
+# profile...) carry a "noindex" tag instead of a Disallow line, so crawlers can see it and drop them.
+User-agent: *
+Allow: /
+
+Sitemap: https://nomnomtails.in/sitemap.xml
