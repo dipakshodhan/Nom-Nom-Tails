@@ -2,6 +2,8 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import path from 'node:path'
 
 export default defineConfig(({ mode }) => {
   // Cache menu requests from whichever API this build talks to. Workbox copies
@@ -20,6 +22,18 @@ export default defineConfig(({ mode }) => {
         if (demo) return
         for (const file of Object.keys(bundle)) {
           if (/^assets\/(products|meal-plans)-.*\.avif$/.test(file)) delete bundle[file]
+        }
+      },
+    },
+    // index.php and sitemap.php (page tags for crawlers) ask this build's API for the tags.
+    {
+      name: 'seo-php-api-origin',
+      apply: 'build',
+      writeBundle(options) {
+        const out = options.dir ?? 'dist'
+        for (const f of ['index.php', 'sitemap.php']) {
+          const file = path.join(out, f)
+          if (existsSync(file)) writeFileSync(file, readFileSync(file, 'utf8').replaceAll('__API_ORIGIN__', apiOrigin))
         }
       },
     },

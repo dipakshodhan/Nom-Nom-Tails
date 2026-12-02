@@ -75,7 +75,7 @@ export default function ImageCarousel({ images, name, className = '' }: { images
             >
               <FiChevronRight size={20} className="text-gray-800" />
             </button>
-            <span className="absolute top-5 right-4 text-[11px] font-medium text-white/90 bg-black/25 rounded-full px-2 py-0.5" aria-hidden>
+            <span className="absolute top-[22px] right-16 text-[11px] font-medium text-white/90 bg-black/25 rounded-full px-2 py-0.5" aria-hidden>
               {index + 1}/{list.length}
             </span>
           </>

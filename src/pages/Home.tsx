@@ -13,6 +13,8 @@ import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { useUserLocation } from '../hooks/useUserLocation'
 import ReorderCard from '../components/ReorderCard'
+import ShareButton from '../components/ShareButton'
+import { pageUrl, WEBSITE_SHARE } from '../lib/share'
 import { lastReorderable } from '../hooks/useReorder'
 import { NotificationsApi, OrdersApi, ProductsApi } from '../lib/api'
 import type { Order, Product } from '../types'
@@ -81,6 +83,7 @@ export default function Home() {
             <span className="text-sm font-semibold text-gray-800 truncate max-w-[200px] leading-tight">{locationLabel}</span>
             <FiChevronDown size={13} className="text-gray-400 shrink-0" />
           </button>
+          <ShareButton variant="pill" label="Share" className="shrink-0 !px-3 !py-1 text-xs" share={{ ...WEBSITE_SHARE, url: pageUrl('/') }} />
           </div>
           {status === 'granted' && location && (
             <p className="text-xs text-gray-400 mb-0.5 truncate max-w-[240px]">Delivering to this location</p>

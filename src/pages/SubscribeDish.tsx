@@ -47,7 +47,7 @@ export default function SubscribeDish() {
 
   useEffect(() => {
     if (!state?.product?.sizing) navigate('/', { replace: true })
-    else if (!token) navigate('/login', { replace: true, state: { from: `/dish/${state.product.id}` } })
+    else if (!token) navigate('/login', { replace: true, state: { from: `/dish/${state.product.slug || state.product.id}` } })
   }, [state, token, navigate])
   if (!state?.product?.sizing) return null
 

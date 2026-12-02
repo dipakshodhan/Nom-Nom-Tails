@@ -125,7 +125,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
     }
     const next = { product, sizeId: size.id, style: activeStyle, term: choice, addons: picked }
     if (!token) {
-      navigate('/login', { state: { from: `/dish/${product.id}` } })
+      navigate('/login', { state: { from: `/dish/${product.slug || product.id}` } })
       return
     }
     navigate('/subscribe-dish', { state: next })

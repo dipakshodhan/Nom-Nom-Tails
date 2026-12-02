@@ -1,3 +1,5 @@
+import ShareButton from '../components/ShareButton'
+import { pageUrl } from '../lib/share'
 import { GiPawPrint } from 'react-icons/gi'
 import type React from 'react'
 import { useEffect, useState } from 'react'
@@ -51,7 +53,13 @@ export default function Premium() {
           <FiStar size={20} className="text-orange-700" />
           <span className="text-orange-700 font-semibold text-sm uppercase tracking-wide">Premium</span>
         </div>
-        <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Meal Plans</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Meal Plans</h1>
+          <ShareButton
+            variant="pill"
+            share={{ url: pageUrl('/premium'), title: 'Dog meal plans | Nom Nom Tails', text: 'Fresh daily dog meal plans from Nom Nom Tails, delivered in North Bengaluru 🐾' }}
+          />
+        </div>
         <p className="text-gray-400 text-sm md:text-base mt-1">Subscribe for daily fresh meals, delivered right to your door 🚪</p>
         {subscribed.size > 0 && (
           <button

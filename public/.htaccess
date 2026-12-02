@@ -1,11 +1,15 @@
-# Single-page app routing for Apache/LiteSpeed (Hostinger shared hosting)
+# Pages go through index.php, which writes each page's title, description and link-preview tags
+# into the app's HTML (see index.php). Files that exist (scripts, photos) are served directly.
+DirectoryIndex index.php index.html
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
-  RewriteRule ^index\.html$ - [L]
+  RewriteRule ^index\.(html|php)$ - [L]
+  RewriteRule ^sitemap\.xml$ sitemap.php [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  RewriteRule . /index.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -15,7 +19,7 @@
   </FilesMatch>
   # The page, the app-update files and the manifest must always be fresh.
   # This block comes last so it wins over the rule above for sw.js and registerSW.js.
-  <FilesMatch "^(index\.html|sw\.js|registerSW\.js|manifest\.webmanifest)$">
+  <FilesMatch "^(index\.html|index\.php|sw\.js|registerSW\.js|manifest\.webmanifest)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
     Header set CDN-Cache-Control "no-store"
   </FilesMatch>
