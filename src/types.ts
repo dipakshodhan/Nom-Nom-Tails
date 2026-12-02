@@ -56,6 +56,35 @@ export interface Sizing {
   terms: { id: PlanTerm; label: string; days: number; discountPct: number }[]
 }
 
+/** An add-on customers can pick on a dish ("Extra chicken"). price is paise per portion, or per meal for a sized dish. */
+export interface AddonOption {
+  id: string
+  name: string
+  price: number
+  grams?: number | null
+  /** Sized dishes: price and grams per meal for each size id (others use price and grams). */
+  sizes?: Record<string, { price: number; grams?: number | null }>
+}
+
+/** A group of add-ons: required = pick at least one; multiple = can pick more than one. */
+export interface AddonGroup {
+  id: string
+  name: string
+  required: boolean
+  multiple: boolean
+  options: AddonOption[]
+}
+
+/** An add-on as picked (priced for the chosen size), on cart lines, order lines and subscriptions. */
+export interface ChosenAddon {
+  groupId?: string
+  group?: string
+  id: string
+  name: string
+  price: number
+  grams?: number | null
+}
+
 export interface PortionChoice {
   sizeId: string
   style: PortionStyle
@@ -74,6 +103,9 @@ export interface Portion extends PortionChoice {
   deliveryFeePerDay: number
   label: string
   trial?: boolean
+  /** Add-ons with it; dayPrice already includes them. */
+  addons?: ChosenAddon[]
+  addonsMealPrice?: number
 }
 
 export interface Product extends FoodDetails {
@@ -85,6 +117,8 @@ export interface Product extends FoodDetails {
   isActive: boolean
   /** Set when the dish is portioned and priced by the dog's weight. */
   sizing?: Sizing | null
+  /** Add-ons customers can pick (older API builds don't send this). */
+  addons?: AddonGroup[]
   createdAt?: string
   updatedAt?: string
 }
@@ -97,6 +131,7 @@ export interface Dish extends FoodDetails {
   imageUrl: string
   isActive: boolean
   sizing?: Sizing | null
+  addons?: AddonGroup[]
 }
 
 export interface MealPlanDish {
@@ -120,10 +155,13 @@ export interface MealPlan {
   dishes: MealPlanDish[]
 }
 
-/** portion is set for a sized dish's trial day (always quantity 1). */
+/**
+ * portion is set for a sized dish's trial day (always quantity 1). addons are the extras picked; the
+ * same dish with other add-ons is another line.
+ */
 export type CartItem =
-  | { dish: Dish; product?: undefined; quantity: number; portion?: Portion }
-  | { product: Product; dish?: undefined; quantity: number; portion?: Portion }
+  | { dish: Dish; product?: undefined; quantity: number; portion?: Portion; addons?: ChosenAddon[] }
+  | { product: Product; dish?: undefined; quantity: number; portion?: Portion; addons?: ChosenAddon[] }
 
 export type AddressType = 'HOME' | 'WORK' | 'OTHER'
 
@@ -161,6 +199,7 @@ export interface OrderItem {
   product?: Product | null
   quantity: number
   portion?: Portion | null
+  addons?: ChosenAddon[] | null
 }
 
 /** The dish or product an order line is for. */

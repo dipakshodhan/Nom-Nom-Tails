@@ -7,17 +7,21 @@ import { useToast } from '../context/ToastContext'
 import { SubscriptionsApi } from '../lib/api'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import { dayPrice, grams, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
-import type { DishSize, Pet, PlanTerm, Portion, PortionStyle, Product, Sizing } from '../types'
+import { addonsPrice, addonsText, chosenAddons, defaultPicks, missingGroup } from '../lib/addons'
+import AddonPicker from './AddonPicker'
+import type { ChosenAddon, DishSize, Pet, PlanTerm, Portion, PortionStyle, Product, Sizing } from '../types'
 
 const subscriptionsApi = new SubscriptionsApi()
 
 type Choice = 'TRIAL' | PlanTerm
 
 /** The portion the server will work out for this size and style, so the cart can show it straight away. */
-export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle): Portion | null {
+export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle, addons: ChosenAddon[] = []): Portion | null {
   const o = size.options[style]
   if (!o) return null
   const styleLabel = sizing.styles.find((s) => s.id === style)?.label ?? style
+  const extra = addonsPrice(addons)
+  const label = `${size.name} (up to ${size.maxWeightKg} kg) · ${styleLabel} · ${sizing.mealsPerDay} × ${Math.round(o.grams)} g a day`
   return {
     sizeId: size.id,
     style,
@@ -27,10 +31,11 @@ export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle
     mealGrams: o.grams,
     mealsPerDay: sizing.mealsPerDay,
     mealPrice: o.mealPrice,
-    dayPrice: o.mealPrice * sizing.mealsPerDay,
+    dayPrice: (o.mealPrice + extra) * sizing.mealsPerDay,
     deliveryFeePerDay: sizing.deliveryFeePerDay,
-    label: `${size.name} (up to ${size.maxWeightKg} kg) · ${styleLabel} · ${sizing.mealsPerDay} × ${Math.round(o.grams)} g a day`,
+    label: addons.length ? `${label} · ${addonsText(addons)}` : label,
     trial: true,
+    ...(addons.length ? { addons, addonsMealPrice: extra } : {}),
   }
 }
 
@@ -49,6 +54,8 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const [sizeId, setSizeId] = useState<string | null>(null)
   const [style, setStyle] = useState<PortionStyle>(sizing.styles[0]?.id ?? 'GRAVY_RICE')
   const [trialUsed, setTrialUsed] = useState(false)
+  const groups = product.addons ?? []
+  const [picked, setPicked] = useState<string[]>(() => defaultPicks(product.addons))
   const canTrial = sizing.trial && !trialUsed
   const [choice, setChoice] = useState<Choice>(sizing.trial ? 'TRIAL' : 'MONTH')
 
@@ -79,9 +86,13 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   // Not every size has to come in both styles.
   const styleOk = (st: PortionStyle) => !size || !!size.options[st]
   const activeStyle = styleOk(style) ? style : (sizing.styles.find((s) => styleOk(s.id))?.id ?? style)
-  const day = size ? dayPrice(sizing, size, activeStyle) : null
-  const week = size ? termPrice(sizing, size, activeStyle, 'WEEK') : null
-  const month = size ? termPrice(sizing, size, activeStyle, 'MONTH') : null
+  // Add-ons are priced per meal, by size.
+  const chosen = chosenAddons(groups, picked, size?.id)
+  const extra = addonsPrice(chosen)
+  const missing = missingGroup(groups, picked)
+  const day = size ? dayPrice(sizing, size, activeStyle, extra) : null
+  const week = size ? termPrice(sizing, size, activeStyle, 'WEEK', extra) : null
+  const month = size ? termPrice(sizing, size, activeStyle, 'MONTH', extra) : null
   const total = !size || day == null ? null : choice === 'TRIAL' ? day + sizing.deliveryFeePerDay : choice === 'WEEK' ? week?.total : month?.total
 
   const pickPet = (p: Pet) => {
@@ -93,14 +104,14 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const go = () => {
     if (!size) return
     if (choice === 'TRIAL') {
-      const portion = buildPortion(sizing, size, activeStyle)
+      const portion = buildPortion(sizing, size, activeStyle, chosen)
       if (!portion) return
       addTrial(product, portion)
       showToast(`${product.name} trial`, 'Added to your cart')
       navigate('/cart')
       return
     }
-    const next = { product, sizeId: size.id, style: activeStyle, term: choice }
+    const next = { product, sizeId: size.id, style: activeStyle, term: choice, addons: picked }
     if (!token) {
       navigate('/login', { state: { from: `/dish/${product.id}` } })
       return
@@ -213,6 +224,8 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
         </section>
       )}
 
+      {groups.length > 0 && <AddonPicker groups={groups} picked={picked} onChange={setPicked} sizeId={size?.id} perMeal />}
+
       <section className="mb-5">
         <h2 className="brand-label text-[11px] text-gray-500 mb-2">How often</h2>
         {!size ? (
@@ -265,12 +278,16 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
         <div className="max-w-sm md:max-w-lg mx-auto flex items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-xs text-gray-400 truncate">
-              {size ? `${size.name} · ${sizing.styles.find((s) => s.id === activeStyle)?.label ?? ''}` : 'Choose a size'}
+              {!size
+                ? 'Choose a size'
+                : missing
+                  ? `Choose ${missing.name.toLowerCase()}`
+                  : [size.name, sizing.styles.find((s) => s.id === activeStyle)?.label, ...chosen.map((a) => a.name)].filter(Boolean).join(' · ')}
             </p>
             <p className="text-lg font-black text-gray-900">{total != null ? `₹${rupees(total)}` : '—'}</p>
           </div>
           <button
-            disabled={!size || total == null || !product.isActive || (choice === 'TRIAL' && !canTrial)}
+            disabled={!size || total == null || !product.isActive || !!missing || (choice === 'TRIAL' && !canTrial)}
             onClick={go}
             className="flex-1 max-w-[210px] bg-cocoa hover:bg-cocoa-soft disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl transition-colors"
           >

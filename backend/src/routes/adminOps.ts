@@ -8,6 +8,7 @@ import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedu
 import { orders, pet, subscription } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { ingredientGrams, readSizing, type Sizing } from '../sizing.js'
+import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
 
 /**
  * Day-to-day running of the business: kitchen sheet, delivery run, payment tracker, subscription
@@ -32,8 +33,9 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
   await resumeDuePauses()
   const [dishes, orderRows, subs] = await Promise.all([
     query(
-      // Sized dishes (trial days) are listed per size, since each size is cooked to its own weight.
-      `SELECT CASE WHEN oi.portion IS NULL THEN COALESCE(p.name, oi.name) ELSE oi.name END AS name,
+      // Sized dishes (trial days) are listed per size, since each size is cooked to its own weight, and
+      // dishes with add-ons per add-on choice ("Chicken Bowl · Extra chicken").
+      `SELECT CASE WHEN oi.portion IS NULL AND oi.addons IS NULL THEN COALESCE(p.name, oi.name) ELSE oi.name END AS name,
               SUM(oi.quantity)::int AS quantity, COUNT(DISTINCT o.id)::int AS orders, MAX(p.daily_capacity) AS daily_capacity
          FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
         WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED'
@@ -54,7 +56,7 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
     p.deliveries++
     plans.set(key, p)
   }
-  const cooking = await sizedCooking(date, subs)
+  const [cooking, extras] = await Promise.all([sizedCooking(date, subs), addonPrep(date, subs)])
   // Pets with allergies among the customers we cook for, so the kitchen can double-check.
   const customerIds = [...new Set([...orderRows.map((o) => o.customer.id), ...subs.map((s) => s.user_id)])]
   const allergyRows = customerIds.length
@@ -74,6 +76,9 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
     ingredients: cooking.ingredients,
     /** Per order / subscription delivery: the dog's size and grams of each ingredient to weigh. */
     batches: cooking.batches,
+    /** Add-ons customers picked (extra chicken...): how many and the grams of each ingredient to add. */
+    addons: extras.addons,
+    addonIngredients: extras.ingredients,
     totals: { orders: orderRows.length, portions: dishes.reduce((n, d) => n + d.quantity, 0), subscriptionDeliveries: subs.length },
     packing: [
       ...orderRows.map((o) => ({
@@ -127,16 +132,18 @@ export async function sizedCooking(date: string, subs: any[]) {
   const batches: any[] = []
   const products = await query('SELECT id, name, sizing FROM products WHERE id = ANY($1)', [[...new Set(servings.map((x) => x.productId).filter(Boolean))]])
   const byId = new Map(products.map((p) => [p.id, p]))
-  const portions = new Map<string, { dish: string; size: string; style: string; mealGrams: number; meals: number; totalGrams: number }>()
+  const portions = new Map<string, { dish: string; size: string; style: string; addons: string; mealGrams: number; meals: number; totalGrams: number }>()
   const ingredients = new Map<string, number>()
   for (const sv of servings) {
     const p = sv.productId ? byId.get(sv.productId) : undefined
     const meals = (sv.portion.mealsPerDay ?? 1) * sv.days
-    const key = `${p?.name}|${sv.portion.sizeId}|${sv.portion.style}`
+    const extras: ResolvedAddon[] = sv.portion.addons ?? []
+    const key = `${p?.name}|${sv.portion.sizeId}|${sv.portion.style}|${extras.map((a) => a.id).sort()}`
     const row = portions.get(key) ?? {
       dish: p?.name ?? 'Removed dish',
       size: `${sv.portion.sizeName} (up to ${sv.portion.maxWeightKg} kg)`,
       style: sv.portion.styleLabel,
+      addons: addonsText(extras),
       mealGrams: Math.round(sv.portion.mealGrams),
       meals: 0,
       totalGrams: 0,
@@ -165,6 +172,8 @@ export async function sizedCooking(date: string, subs: any[]) {
       mealGrams: Math.round(sv.portion.mealGrams),
       ingredients: own.map((i) => ({ name: i.ingredient, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) })),
       hasRecipe: own.length > 0,
+      /** Add-ons for this bag, with the grams to add on top of the recipe. */
+      addons: extras.map((a) => ({ name: a.name, ingredient: a.ingredient, perMeal: a.grams ?? null, total: a.grams ? Math.round(a.grams * meals) : null })),
     })
   }
   return {
@@ -173,6 +182,45 @@ export async function sizedCooking(date: string, subs: any[]) {
       .sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams),
     ingredients: [...ingredients.entries()].map(([name, grams]) => ({ name, grams: Math.round(grams) })),
     batches: batches.sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams || a.customer.localeCompare(b.customer)),
+  }
+}
+
+/**
+ * Add-ons picked on the day's orders and sized-dish deliveries: how many portions (or meals) of each,
+ * and the grams of each ingredient they add, for the kitchen sheet and the stock count.
+ */
+export async function addonPrep(date: string, subs: any[]) {
+  const lines = await query(
+    `SELECT oi.quantity, oi.portion, oi.addons, COALESCE(p.name, oi.name) AS dish
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
+      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND (oi.addons IS NOT NULL OR oi.portion ? 'addons')`,
+    [date],
+  )
+  const servings: { dish: string; addons: ResolvedAddon[]; units: number; perMeal: boolean }[] = [
+    ...lines.map((l) =>
+      l.portion
+        ? { dish: l.dish, addons: l.portion.addons ?? [], units: (l.portion.mealsPerDay ?? 1) * l.quantity, perMeal: true }
+        : { dish: l.dish, addons: l.addons ?? [], units: l.quantity, perMeal: false },
+    ),
+    ...subs
+      .filter((s) => s.product_id && s.portion?.addons?.length)
+      .map((s) => ({ dish: String(s.plan_name ?? s.meal_plan_name).split(' · ')[0], addons: s.portion.addons, units: s.portion.mealsPerDay ?? 1, perMeal: true })),
+  ]
+  const byAddon = new Map<string, { name: string; dish: string; count: number; perMeal: boolean; ingredient: string | null; grams: number }>()
+  const ingredients = new Map<string, number>()
+  for (const sv of servings) {
+    for (const a of sv.addons) {
+      const key = `${sv.dish}|${a.id}|${sv.perMeal}`
+      const row = byAddon.get(key) ?? { name: a.name, dish: sv.dish, count: 0, perMeal: sv.perMeal, ingredient: a.grams ? a.ingredient || a.name : null, grams: 0 }
+      row.count += sv.units
+      row.grams += (a.grams ?? 0) * sv.units
+      byAddon.set(key, row)
+    }
+    for (const g of addonGrams(sv.addons, sv.units)) ingredients.set(g.ingredient, (ingredients.get(g.ingredient) ?? 0) + g.grams)
+  }
+  return {
+    addons: [...byAddon.values()].map((r) => ({ ...r, grams: Math.round(r.grams) })).sort((a, b) => a.dish.localeCompare(b.dish) || a.name.localeCompare(b.name)),
+    ingredients: [...ingredients.entries()].map(([name, grams]) => ({ name, grams: Math.round(grams) })),
   }
 }
 

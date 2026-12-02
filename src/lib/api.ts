@@ -128,6 +128,8 @@ export interface ServerCartItem {
   product?: Product | null
   quantity: number
   portion?: Portion
+  /** Add-ons on this line, priced. */
+  addons?: import('../types').ChosenAddon[]
 }
 
 export class CartApi {
@@ -135,20 +137,26 @@ export class CartApi {
   async getCart(token: string) {
     return handle<ServerCartItem[]>(await fetch(`${this.base}/api/me/cart`, { headers: authHeaders(token) }))
   }
-  async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish', portion?: PortionChoice) {
-    const choice = portion ? { portion: { sizeId: portion.sizeId, style: portion.style } } : {}
+  /** addons are the picked option ids; the same dish with other add-ons is another line. */
+  async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish', portion?: PortionChoice, addons?: string[]) {
+    const choice = {
+      ...(portion ? { portion: { sizeId: portion.sizeId, style: portion.style } } : {}),
+      ...(addons?.length ? { addons } : {}),
+    }
     const body = kind === 'dish' ? { dishId: id, quantity, ...choice } : { productId: id, quantity, ...choice }
     return handle(
       await fetch(`${this.base}/api/me/cart/items`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
   }
-  async removeItem(token: string, id: string) {
-    return handle(await fetch(`${this.base}/api/me/cart/items/${id}`, { method: 'DELETE', headers: authHeaders(token) }))
+  /** Removes one line of a dish: the one with these add-ons (key), or every line when key is undefined. */
+  async removeItem(token: string, id: string, key?: string) {
+    const q = key === undefined ? '' : `?key=${encodeURIComponent(key)}`
+    return handle(await fetch(`${this.base}/api/me/cart/items/${id}${q}`, { method: 'DELETE', headers: authHeaders(token) }))
   }
   async clearCart(token: string) {
     return handle(await fetch(`${this.base}/api/me/cart`, { method: 'DELETE', headers: authHeaders(token) }))
   }
-  async syncCart(token: string, items: { dishId?: string; productId?: string; quantity: number; portion?: PortionChoice }[]) {
+  async syncCart(token: string, items: { dishId?: string; productId?: string; quantity: number; portion?: PortionChoice; addons?: string[] }[]) {
     return handle<ServerCartItem[]>(
       await fetch(`${this.base}/api/me/cart/sync`, { method: 'PUT', headers: authHeaders(token), body: JSON.stringify({ items }) }),
     )
@@ -156,8 +164,8 @@ export class CartApi {
   static toCartItems(items: ServerCartItem[]): import('../types').CartItem[] {
     return items.map((i) =>
       i.dish
-        ? { dish: { ...i.dish, imageUrl: i.dish.imageUrl ?? '' }, quantity: i.quantity, portion: i.portion }
-        : { product: i.product as Product, quantity: i.quantity, portion: i.portion },
+        ? { dish: { ...i.dish, imageUrl: i.dish.imageUrl ?? '' }, quantity: i.quantity, portion: i.portion, addons: i.addons }
+        : { product: i.product as Product, quantity: i.quantity, portion: i.portion, addons: i.addons },
     )
   }
 }
@@ -248,7 +256,7 @@ export class SubscriptionsApi {
   /** Weekly or monthly plan of a dish priced by the dog's weight, delivered every day. */
   async createForDish(
     token: string,
-    body: { dishId: string; portion: PortionChoice; term: PlanTerm; startDate: string; isAutoRenew: boolean },
+    body: { dishId: string; portion: PortionChoice; addons?: string[]; term: PlanTerm; startDate: string; isAutoRenew: boolean },
   ) {
     return handle<Subscription>(
       await fetch(`${this.baseUrl}/api/customer/subscriptions/dish`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify(body) }),
@@ -278,7 +286,7 @@ export class OrdersApi {
   async create(
     token: string,
     body: {
-      items: { dishId?: string; productId?: string; quantity: number; portion?: PortionChoice }[]
+      items: { dishId?: string; productId?: string; quantity: number; portion?: PortionChoice; addons?: string[] }[]
       deliveryDate: string
       addressId: string
       couponCode?: string

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { badRequest } from './http.js'
+import { addonsPrice, addonsText, type ResolvedAddon } from './addons.js'
 
 /**
  * Dishes portioned and priced by the dog's weight. A sized dish has weight bands ("The Minis, up to
@@ -29,6 +30,8 @@ export const sizingSchema = z
     trial: z.boolean().default(true),
     weeklyDiscountPct: pct.default(0),
     monthlyDiscountPct: pct.default(0),
+    /** Styles customers can choose now (all priced styles when not set). Prices of the others stay saved. */
+    offeredStyles: z.array(z.enum(STYLES)).min(1, 'Offer at least one style').max(STYLES.length).optional(),
     sizes: z
       .array(
         z
@@ -71,7 +74,12 @@ export const sizingSchema = z
       }
       ids.add(size.id)
     }
-    return { ...s, sizes: sizes as (typeof sizes[number] & { id: string })[] }
+    const offeredStyles = s.offeredStyles ? STYLES.filter((st) => s.offeredStyles!.includes(st)) : undefined
+    if (offeredStyles && !sizes.some((z) => offeredStyles.some((st) => z.options[st]))) {
+      ctx.addIssue({ code: 'custom', path: ['offeredStyles'], message: 'None of the sizes has a price for the styles you offer.' })
+      return z.NEVER
+    }
+    return { ...s, offeredStyles, sizes: sizes as (typeof sizes[number] & { id: string })[] }
   })
 
 export type Sizing = z.output<typeof sizingSchema>
@@ -95,17 +103,23 @@ export interface Portion {
   deliveryFeePerDay: number
   label: string
   trial?: boolean
+  /** Add-ons chosen with it (prices per meal); dayPrice already includes them. */
+  addons?: ResolvedAddon[]
+  addonsMealPrice?: number
 }
 
 export function portionLabel(p: Pick<Portion, 'sizeName' | 'maxWeightKg' | 'styleLabel' | 'mealsPerDay' | 'mealGrams'>) {
   return `${p.sizeName} (up to ${p.maxWeightKg} kg) · ${p.styleLabel} · ${p.mealsPerDay} × ${Math.round(p.mealGrams)} g a day`
 }
 
+/** Styles customers can pick now. */
+export const offeredStyles = (s: Sizing): Style[] => s.offeredStyles ?? [...STYLES]
+
 /** The full portion for a size and style of this dish, or a 400 if it doesn't exist (any more). */
 export function resolvePortion(sizing: Sizing, choice: PortionChoice | null | undefined, dishName = 'this dish'): Portion {
   if (!choice) throw badRequest(`Choose your dog's size for ${dishName}.`, [{ path: 'portion', message: 'Choose a size' }])
   const size = sizing.sizes.find((s) => s.id === choice.sizeId)
-  const opt = size?.options[choice.style]
+  const opt = offeredStyles(sizing).includes(choice.style) ? size?.options[choice.style] : undefined
   if (!size || !opt) {
     throw badRequest(`That size of ${dishName} is no longer available. Please choose your dog's size again.`, [
       { path: 'portion', message: 'Choose a size' },
@@ -127,6 +141,19 @@ export function resolvePortion(sizing: Sizing, choice: PortionChoice | null | un
   return { ...p, label: portionLabel(p) }
 }
 
+/** The portion with its add-ons: their price per meal is added to every meal of the day. */
+export function withAddons(portion: Portion, addons: ResolvedAddon[]): Portion {
+  if (!addons.length) return portion
+  const addonsMealPrice = addonsPrice(addons)
+  return {
+    ...portion,
+    addons,
+    addonsMealPrice,
+    dayPrice: (portion.mealPrice + addonsMealPrice) * portion.mealsPerDay,
+    label: `${portion.label} · ${addonsText(addons)}`,
+  }
+}
+
 /** Price of a weekly or monthly subscription: discount on the food only, delivery charged per day, rounded to the rupee. */
 export function termPrice(sizing: Sizing, portion: Portion, term: Term) {
   const days = TERMS[term].days
@@ -140,7 +167,12 @@ export function termPrice(sizing: Sizing, portion: Portion, term: Term) {
 /** The cheapest day's food, shown on the menu as "from ₹…/day". */
 export function fromPrice(sizing: Sizing) {
   let min = Infinity
-  for (const s of sizing.sizes) for (const o of Object.values(s.options)) if (o) min = Math.min(min, o.mealPrice * sizing.mealsPerDay)
+  for (const s of sizing.sizes) {
+    for (const st of offeredStyles(sizing)) {
+      const o = s.options[st]
+      if (o) min = Math.min(min, o.mealPrice * sizing.mealsPerDay)
+    }
+  }
   return Number.isFinite(min) ? min : 0
 }
 
@@ -161,10 +193,16 @@ export function readSizing(value: unknown): Sizing | null {
 /** What the public menu shows: everything except the recipe percentages. */
 export function publicSizing(s: Sizing | null) {
   if (!s) return null
-  const { recipe: _recipe, ...rest } = s
+  const { recipe: _recipe, offeredStyles: _offered, ...rest } = s
+  const offered = offeredStyles(s)
+  // Styles that aren't offered now are left out altogether, prices included.
+  const sizes = s.sizes
+    .map((z) => ({ ...z, options: Object.fromEntries(Object.entries(z.options).filter(([st]) => offered.includes(st as Style))) }))
+    .filter((z) => Object.keys(z.options).length > 0)
   return {
     ...rest,
-    styles: STYLES.filter((st) => s.sizes.some((z) => z.options[st])).map((st) => ({ id: st, label: STYLE_LABELS[st] })),
+    sizes,
+    styles: STYLES.filter((st) => sizes.some((z) => (z.options as any)[st])).map((st) => ({ id: st, label: STYLE_LABELS[st] })),
     terms: (Object.keys(TERMS) as Term[]).map((t) => ({
       id: t,
       label: TERMS[t].label,

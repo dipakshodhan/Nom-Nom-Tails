@@ -5,6 +5,7 @@ import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { itemPrice, useCart } from '../context/CartContext'
 import { toRupees } from '../lib/money'
+import { addonsText, lineId } from '../lib/addons'
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, totalItems, totalPrice, deliveryFee } = useCart()
@@ -41,8 +42,9 @@ export default function Cart() {
         {items.map((item, idx) => {
           const thing = item.dish ?? item.product!
           const { quantity } = item
+          const line = lineId(item)
           return (
-            <div key={thing.id} className="stagger bg-white rounded-2xl p-3 md:p-4 flex items-center gap-3 md:gap-4 shadow-sm" style={{ '--i': idx } as React.CSSProperties}>
+            <div key={line} className="stagger bg-white rounded-2xl p-3 md:p-4 flex items-center gap-3 md:gap-4 shadow-sm" style={{ '--i': idx } as React.CSSProperties}>
               {thing.imageUrl ? (
                 <img
                   src={thing.imageUrl}
@@ -64,27 +66,28 @@ export default function Cart() {
                     Trial day · {item.portion.sizeName} · {item.portion.styleLabel} · {item.portion.mealsPerDay} × {Math.round(item.portion.mealGrams)} g
                   </p>
                 )}
+                {item.addons?.length ? <p className="text-xs text-orange-700 font-medium leading-snug">+ {addonsText(item.addons)}</p> : null}
                 <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(itemPrice(item) * quantity)}</p>
               </div>
               <div className="flex items-center gap-2">
                 {!item.portion && (
                 <div className="flex items-center gap-1.5 bg-gray-50 rounded-full px-2 py-1 border border-gray-100">
                   <button
-                    onClick={() => updateQuantity(thing.id, quantity - 1)}
+                    onClick={() => updateQuantity(line, quantity - 1)}
                     className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiMinus size={13} />
                   </button>
                   <span key={quantity} className="text-sm font-semibold w-4 text-center animate-pop">{quantity}</span>
                   <button
-                    onClick={() => updateQuantity(thing.id, quantity + 1)}
+                    onClick={() => updateQuantity(line, quantity + 1)}
                     className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiPlus size={13} />
                   </button>
                 </div>
                 )}
-                <button onClick={() => removeItem(thing.id)} className="text-red-400 hover:text-red-500 transition-colors p-1">
+                <button onClick={() => removeItem(line)} className="text-red-400 hover:text-red-500 transition-colors p-1">
                   <FiTrash2 size={15} />
                 </button>
               </div>

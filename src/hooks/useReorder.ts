@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { ProductsApi } from '../lib/api'
+import { chosenAddons, validPicks } from '../lib/addons'
 import type { CartItem, Order } from '../types'
 
 const productsApi = new ProductsApi()
@@ -45,8 +46,17 @@ export function useReorder() {
             missing.push(old.name)
             continue
           }
+          // Add-ons are repeated at today's prices, if they're still on the menu.
+          const picks = (item.addons ?? []).map((a) => a.id)
+          if (!validPicks(now.addons, picks)) {
+            missing.push(`${now.name} (choose add-ons again)`)
+            continue
+          }
+          const addons = picks.length ? chosenAddons(now.addons, picks) : undefined
           lines.push(
-            item.product ? { product: now, quantity: item.quantity } : { dish: { ...now, imageUrl: now.imageUrl ?? '' }, quantity: item.quantity },
+            item.product
+              ? { product: now, quantity: item.quantity, addons }
+              : { dish: { ...now, imageUrl: now.imageUrl ?? '' }, quantity: item.quantity, addons },
           )
         }
         if (lines.length === 0) {

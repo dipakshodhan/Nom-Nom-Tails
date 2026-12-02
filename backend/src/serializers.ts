@@ -1,6 +1,7 @@
 import { config } from './config.js'
 import { query, type Queryable } from './db.js'
 import { publicSizing, readSizing } from './sizing.js'
+import { publicAddons, readAddons } from './addons.js'
 
 /** Stored image paths like /storage/x.jpg become full links; full URLs pass through unchanged. */
 /** Public link to an invoice PDF (unguessable token), safe to send to the customer. */
@@ -34,6 +35,8 @@ export function product(r: any, opts: { admin?: boolean } = {}) {
     dailyCapacity: r.daily_capacity ?? null,
     /** null for a dish with one price. */
     sizing: opts.admin ? sizing : publicSizing(sizing),
+    /** Add-on groups customers can pick from (extra chicken, extra vegetables...). */
+    addons: opts.admin ? readAddons(r.addons) : publicAddons(readAddons(r.addons)),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }
@@ -150,7 +153,10 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
           isActive: true,
         }
         const portion = l.portion ?? undefined
-        return l.kind === 'product' ? { product: subject, quantity: l.quantity, portion } : { dish: subject, quantity: l.quantity, portion }
+        const addons = l.addons?.length ? l.addons : undefined
+        return l.kind === 'product'
+          ? { product: subject, quantity: l.quantity, portion, addons }
+          : { dish: subject, quantity: l.quantity, portion, addons }
       }),
     contributions: gifts
       .filter((g) => g.order_id === o.id)

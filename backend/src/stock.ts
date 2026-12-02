@@ -1,7 +1,7 @@
 import { one, pool, query, tx, type Queryable } from './db.js'
 import { addDays, todayIST } from './dates.js'
 import { subscriptionDeliveriesOn } from './schedule.js'
-import { sizedCooking } from './routes/adminOps.js'
+import { addonPrep, sizedCooking } from './routes/adminOps.js'
 
 /**
  * Stock of raw ingredients and packaging. On hand is the sum of an item's stock moves. Each delivery
@@ -63,12 +63,17 @@ export async function planUsage(date: string) {
   // Dishes sized by dog weight: recipe grams, matched to items by recipe name.
   const byRecipe = new Map<string, any>()
   for (const i of items) for (const n of [i.name, ...(i.recipe_names ?? [])]) if (!byRecipe.has(norm(n))) byRecipe.set(norm(n), i)
-  const cooking = await sizedCooking(date, subs)
-  for (const ing of cooking.ingredients) {
+  // Add-ons customers picked (extra chicken...) add their grams the same way.
+  const [cooking, extras] = await Promise.all([sizedCooking(date, subs), addonPrep(date, subs)])
+  const weighed = [
+    ...cooking.ingredients.map((i) => ({ ...i, source: `${i.name} (recipe)` })),
+    ...extras.ingredients.map((i) => ({ ...i, source: `${i.name} (add-ons)` })),
+  ]
+  for (const ing of weighed) {
     const item = byRecipe.get(norm(ing.name))
     const perUnit = item && GRAMS[item.unit as Unit]
     if (!item || !perUnit) unmatched.push({ ingredient: ing.name, grams: ing.grams })
-    else add(item, ing.grams / perUnit, `${ing.name} (recipe)`)
+    else add(item, ing.grams / perUnit, ing.source)
   }
   // Packaging and anything else used per delivery bag.
   const bags = (deliveries?.n ?? 0) + subs.length

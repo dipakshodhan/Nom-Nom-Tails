@@ -37,7 +37,7 @@ export async function kitchen() {
     <div class="grid-2">
       <div class="card"><h2>Meals to portion</h2>
         <div class="table-wrap"><table class="sized-table"><thead><tr><th>Size</th><th>Style</th><th>Meals</th><th>g each</th><th>Total</th></tr></thead><tbody>
-        ${k.sized.map((r) => `<tr><td><b>${esc(r.size)}</b><div class="muted">${esc(r.dish)}</div></td><td>${esc(r.style)}</td><td class="num">${r.meals}</td><td class="num">${r.mealGrams} g</td><td class="num">${kg(r.totalGrams)}</td></tr>`).join('')}
+        ${k.sized.map((r) => `<tr><td><b>${esc(r.size)}</b><div class="muted">${esc(r.dish)}</div></td><td>${esc(r.style)}${r.addons ? `<div class="muted">+ ${esc(r.addons)}</div>` : ''}</td><td class="num">${r.meals}</td><td class="num">${r.mealGrams} g</td><td class="num">${kg(r.totalGrams)}</td></tr>`).join('')}
         </tbody></table></div>
         <p class="muted" style="margin:10px 0 0">Trial days and daily subscriptions together. Each delivery is all of that day's meals.</p>
       </div>
@@ -55,7 +55,21 @@ export async function kitchen() {
       ${b.hasRecipe ? `<table class="sized-table"><thead><tr><th>Ingredient (raw)</th><th class="num">Per meal</th><th class="num">Total</th></tr></thead><tbody>
         ${b.ingredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.perMeal} g</td><td class="num"><b>${kg(i.total)}</b></td></tr>`).join('')}
       </tbody></table>` : '<p class="muted">No recipe set for this dish. Add it under Dishes → Sizes &amp; prices.</p>'}
+      ${b.addons?.length ? `<div class="batch-addons"><b>Add-ons:</b> ${b.addons.map((a) => `${esc(a.name)}${a.total ? ` (${a.perMeal} g × ${b.meals} = <b>${kg(a.total)}</b> ${esc(a.ingredient)})` : ''}`).join('; ')}</div>` : ''}
     </div>`).join('')}</div>` : ''}
+    ${k.addons?.length ? `<div class="section-title"><h2>Add-ons</h2><span class="muted">Extras customers picked</span></div>
+    <div class="grid-2">
+      <div class="card"><h2>Add-ons to prepare</h2>
+        <div class="table-wrap"><table class="sized-table"><thead><tr><th>Add-on</th><th class="num">How many</th><th class="num">Total</th></tr></thead><tbody>
+        ${k.addons.map((a) => `<tr><td><b>${esc(a.name)}</b><div class="muted">${esc(a.dish)}</div></td><td class="num">${a.count} ${a.perMeal ? (a.count === 1 ? 'meal' : 'meals') : (a.count === 1 ? 'portion' : 'portions')}</td><td class="num">${a.grams ? kg(a.grams) : '<span class="muted">—</span>'}</td></tr>`).join('')}
+        </tbody></table></div>
+      </div>
+      <div class="card"><h2>Extra ingredients to weigh</h2>
+        ${k.addonIngredients.length ? `<div class="table-wrap"><table class="sized-table"><tbody>${k.addonIngredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num"><b>${kg(i.grams)}</b></td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="muted">Add grams to an add-on under Dishes → Add-ons to see quantities here.</p>'}
+        <p class="muted" style="margin:10px 0 0">On top of the recipes above.</p>
+      </div>
+    </div>` : ''}
     <div class="section-title"><h2>Packing list</h2><span class="muted">${plural(k.packing.length, 'bag')}</span></div>
     ${k.packing.length ? `<div class="table-wrap stack"><table><thead><tr><th>Customer</th><th>Pincode</th><th>What goes in the bag</th><th>Note</th></tr></thead><tbody>
       ${k.packing.map((p) => `<tr><td data-label="Customer"><b>${esc(p.customer)}</b>${p.kind === 'subscription' ? ' <span class="pill">Plan</span>' : ''}</td>
