@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FiAlertTriangle, FiArrowLeft, FiMinus, FiPlus } from 'react-icons/fi'
-import { GiPawPrint } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
@@ -12,6 +11,7 @@ import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import SizedDishPicker from '../components/SizedDishPicker'
 import AddonPicker from '../components/AddonPicker'
 import ImageCarousel from '../components/ImageCarousel'
+import BenefitsList from '../components/BenefitsList'
 import ShareButton from '../components/ShareButton'
 import { pageUrl } from '../lib/share'
 import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
@@ -182,14 +182,7 @@ export default function DishDetail() {
             </div>
           ))}
 
-          {item.benefits ? (
-            <section className="relative overflow-hidden bg-orange-500 kibble text-cocoa rounded-2xl p-4 mb-5">
-              <p className="brand-label text-[10px] mb-1 flex items-center gap-1">
-                <GiPawPrint aria-hidden /> Why it's good for dogs
-              </p>
-              <p className="text-sm leading-relaxed whitespace-pre-line">{item.benefits}</p>
-            </section>
-          ) : null}
+          {item.benefits ? <BenefitsList text={item.benefits} /> : null}
 
           {ingredients.length > 0 && (
             <section className="mb-5">
