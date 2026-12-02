@@ -135,7 +135,8 @@ export function resolveAddons(groups: AddonGroup[], choice: string[] | null | un
         id: o.id,
         name: o.name,
         price: bySize ? bySize.price : o.price,
-        grams: bySize ? bySize.grams : o.grams,
+        // A size with only a price set keeps the add-on's usual grams.
+        grams: bySize?.grams ?? o.grams,
         ingredient: o.ingredient || o.name,
       })
     }

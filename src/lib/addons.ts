@@ -5,7 +5,7 @@ import type { AddonGroup, AddonOption, CartItem, ChosenAddon } from '../types'
 /** Price (paise) and grams of an add-on, for a size of a dish priced by dog weight. */
 export function optionFor(o: AddonOption, sizeId?: string) {
   const bySize = sizeId ? o.sizes?.[sizeId] : undefined
-  return { price: bySize ? bySize.price : o.price, grams: bySize ? (bySize.grams ?? null) : (o.grams ?? null) }
+  return { price: bySize ? bySize.price : o.price, grams: bySize?.grams ?? o.grams ?? null }
 }
 
 /** The picked add-ons in menu order, priced; picks that are no longer on the menu are dropped. */
