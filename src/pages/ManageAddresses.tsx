@@ -6,7 +6,7 @@ import Spinner from '../components/Spinner'
 import { cleanPincode } from '../lib/serviceability'
 import { useAddresses } from '../hooks/useAddresses'
 import { formatAddress } from '../lib/addressStore'
-import { reverseGeocode } from '../lib/geocode'
+import { reverseGeocodeAddress } from '../lib/geocode'
 import type { Address, AddressInput, AddressType } from '../types'
 
 const ADDRESS_TYPES: Record<AddressType, { label: string; icon: ReactNode }> = {
@@ -56,13 +56,18 @@ export default function ManageAddresses() {
       async (pos) => {
         const { latitude, longitude } = pos.coords
         try {
-          const parts = (await reverseGeocode(latitude, longitude)).split(', ')
+          const g = await reverseGeocodeAddress(latitude, longitude)
+          // The customer asked for their current location, so GPS values replace the address
+          // fields; anything GPS can't tell us is left as the customer typed it.
           setForm((f) => ({
             ...f,
             lat: latitude,
             lng: longitude,
-            line1: f.line1 || parts[0] || f.line1,
-            city: f.city || parts[1] || f.city,
+            line1: g.line1 || f.line1,
+            line2: g.line2 || f.line2,
+            city: g.city || f.city,
+            state: g.state || f.state,
+            pin: g.pin || f.pin,
           }))
         } catch {
           setForm((f) => ({ ...f, lat: latitude, lng: longitude }))
