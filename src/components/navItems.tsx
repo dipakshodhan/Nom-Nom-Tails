@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { FiHome, FiShoppingCart, FiStar, FiUser } from 'react-icons/fi'
-import { GiPawPrint } from 'react-icons/gi'
+import { FiHome, FiShoppingCart, FiUser } from 'react-icons/fi'
+import { GiPawPrint, GiSittingDog } from 'react-icons/gi'
 
 export interface NavItem {
   to: string
@@ -10,8 +10,8 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Community', icon: (s) => <FiHome size={s} /> },
-  { to: '/premium', label: 'My Pet', icon: (s) => <FiStar size={s} /> },
+  { to: '/', label: 'Home', icon: (s) => <FiHome size={s} /> },
+  { to: '/premium', label: 'My Pet', icon: (s) => <GiSittingDog size={s} /> },
   { to: '/cart', label: 'Cart', icon: (s) => <FiShoppingCart size={s} />, isCart: true },
   { to: '/kindness', label: 'Kindness', icon: (s) => <GiPawPrint size={s} /> },
   { to: '/profile', label: 'Account', icon: (s) => <FiUser size={s} /> },

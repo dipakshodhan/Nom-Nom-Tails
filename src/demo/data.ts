@@ -11,6 +11,33 @@ const img = (file: string) => photos[`./img/${file}`]
 
 export const products: Product[] = [
   {
+    // SAMPLE sized dish (like EasyBase) so the weight-band pages can be previewed in demo mode.
+    id: 'demo-easybase',
+    slug: 'easybase',
+    name: 'EasyBase: Chicken Gravy with Rice',
+    description: 'Fresh chicken gravy with rice, portioned to your dog\'s weight. Two meals a day.',
+    price: 10600,
+    imageUrl: img('meal-plans-7a5b9598-880d-4e0c-9f39-03c9768bb6b6.avif'),
+    isActive: true,
+    sizing: {
+      mealsPerDay: 2,
+      deliveryFeePerDay: 1000,
+      trial: true,
+      weeklyDiscountPct: 2,
+      monthlyDiscountPct: 5,
+      sizes: [
+        { id: 's', name: 'Small', maxWeightKg: 10, baseGrams: 200, options: { GRAVY_RICE: { grams: 200, mealPrice: 5300 } } },
+        { id: 'm', name: 'Medium', maxWeightKg: 20, baseGrams: 350, options: { GRAVY_RICE: { grams: 350, mealPrice: 8900 } } },
+        { id: 'l', name: 'Large', maxWeightKg: 35, baseGrams: 550, options: { GRAVY_RICE: { grams: 550, mealPrice: 15000 } } },
+      ],
+      styles: [{ id: 'GRAVY_RICE', label: 'With rice' }],
+      terms: [
+        { id: 'WEEK', label: 'Weekly', days: 7, discountPct: 2 },
+        { id: 'MONTH', label: 'Monthly', days: 30, discountPct: 5 },
+      ],
+    },
+  },
+  {
     id: 'cmp4actgq001507ryr3pc7rpy',
     name: 'Classic Chicken Bowl: Daily Meal for Community Dogs',
     description:
