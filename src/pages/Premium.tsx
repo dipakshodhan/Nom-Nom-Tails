@@ -1,123 +1,272 @@
 import ShareButton from '../components/ShareButton'
 import { pageUrl } from '../lib/share'
-import { GiPawPrint } from 'react-icons/gi'
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FiStar } from 'react-icons/fi'
+import { Link, useNavigate } from 'react-router-dom'
+import { FiChevronRight, FiPlus, FiRepeat } from 'react-icons/fi'
+import { GiSittingDog } from 'react-icons/gi'
+import FadeImage from '../components/FadeImage'
 import MealPlanCard from '../components/MealPlanCard'
-import { MealPlanSkeleton } from '../components/Skeletons'
+import ReorderCard from '../components/ReorderCard'
 import { useAuth } from '../context/AuthContext'
-import { MealPlansApi, SubscriptionsApi } from '../lib/api'
-import type { MealPlan } from '../types'
+import { usePlanCatalog } from '../hooks/usePlanCatalog'
+import { lastReorderable } from '../hooks/useReorder'
+import { OrdersApi, PetsApi, ProductsApi, SubscriptionsApi } from '../lib/api'
+import { dayPrice, rupees, sizeForWeight } from '../lib/sizing'
+import type { Order, Pet, Product, Subscription } from '../types'
 
-const mealPlansApi = new MealPlansApi()
+const productsApi = new ProductsApi()
 const subscriptionsApi = new SubscriptionsApi()
+const petsApi = new PetsApi()
+const ordersApi = new OrdersApi()
 
+const todayIST = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
+const isLive = (s: Subscription) => s.status === 'PAUSED' || (s.status === 'ACTIVE' && !!s.endDate && s.endDate > todayIST())
+const fmt = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** Cheapest day of a sized dish for this weight (or from its smallest size), delivery included. */
+function perDay(p: Product, weightKg?: number) {
+  const s = p.sizing
+  if (!s) return null
+  const sizes = weightKg ? [sizeForWeight(s, weightKg)].filter((x) => x != null) : s.sizes
+  const days = sizes.flatMap((size) => s.styles.map((st) => dayPrice(s, size, st.id))).filter((v): v is number => v != null)
+  return days.length ? Math.min(...days) + s.deliveryFeePerDay : null
+}
+
+function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <section className="mb-6 md:mb-8">
+      <div className="flex items-center justify-between mb-2.5">
+        <h2 className="font-display text-lg md:text-xl text-gray-900">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * My Pet: everything for the customer's own dog in one place.
+ * Their dog's profile and daily portion, their plan (pause, skip, change),
+ * the dishes they can subscribe to, and meal plans when the kitchen has any.
+ */
 export default function Premium() {
   const { user, token } = useAuth()
   const navigate = useNavigate()
-  const [plans, setPlans] = useState<MealPlan[]>([])
-  const [subscribed, setSubscribed] = useState<Set<string>>(new Set())
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { plans, recommendFor } = usePlanCatalog()
+  const [dishes, setDishes] = useState<Product[] | null>(null)
+  const [pets, setPets] = useState<Pet[] | null>(null)
+  const [subs, setSubs] = useState<Subscription[]>([])
+  const [lastOrder, setLastOrder] = useState<Order | undefined>()
 
   useEffect(() => {
-    mealPlansApi
+    productsApi
       .list()
-      .then((list) => setPlans(list.filter((p) => p.isActive)))
-      .catch(() => setError('Failed to load meal plans.'))
-      .finally(() => setLoading(false))
+      .then((list) => setDishes(list.filter((p) => p.isActive && p.sizing)))
+      .catch(() => setDishes([]))
   }, [])
 
   useEffect(() => {
-    if (!token) return
-    subscriptionsApi
-      .listMine(token)
-      .then((subs) => setSubscribed(new Set(subs.filter((s) => s.status === 'ACTIVE' || s.status === 'PAUSED').flatMap((s) => (s.mealPlanId ? [s.mealPlanId] : [])))))
-      .catch(() => {})
-  }, [token])
-
-  const onSubscribe = (plan: MealPlan) => {
-    if (!user || !token) {
-      navigate('/login', { state: { from: '/premium' } })
+    if (!token) {
+      setPets([])
+      setSubs([])
+      setLastOrder(undefined)
       return
     }
-    navigate('/subscription-checkout', { state: { plan } })
-  }
+    petsApi.list(token).then(setPets).catch(() => setPets([]))
+    subscriptionsApi.listMine(token).then((l) => setSubs(l.filter(isLive))).catch(() => {})
+    ordersApi.listMine(token).then((l) => setLastOrder(lastReorderable(l))).catch(() => {})
+  }, [token])
+
+  const activePlans = plans ?? []
+  const subscribedPlanIds = new Set(subs.flatMap((s) => (s.mealPlanId ? [s.mealPlanId] : [])))
+  const firstPet = pets?.[0]
+  const go = (to: string) => (token ? navigate(to) : navigate('/login', { state: { from: to } }))
 
   return (
-    <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6">
+    <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6 pb-8">
       <div className="pt-6 pb-4 md:pt-10 md:pb-6">
-        <div className="flex items-center gap-2 mb-1">
-          <FiStar size={20} className="text-orange-700" />
-          <span className="text-orange-700 font-semibold text-sm uppercase tracking-wide">Premium</span>
-        </div>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Meal Plans</h1>
+          <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">
+            {firstPet ? `${firstPet.name}'s corner` : 'My Pet'}
+          </h1>
           <ShareButton
             variant="pill"
-            share={{ url: pageUrl('/premium'), title: 'Dog meal plans | Nom Nom Tails', text: 'Fresh daily dog meal plans from Nom Nom Tails, delivered in North Bengaluru 🐾' }}
+            share={{ url: pageUrl('/premium'), title: 'Dog meal plans | Nom Nom Tails', text: 'Fresh daily dog meals from Nom Nom Tails, delivered in North Bengaluru 🐾' }}
           />
         </div>
-        <p className="text-gray-400 text-sm md:text-base mt-1">Subscribe for daily fresh meals, delivered right to your door 🚪</p>
-        {subscribed.size > 0 && (
-          <button
-            onClick={() => navigate('/subscriptions')}
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-700 bg-orange-50 border border-orange-100 px-3.5 py-1.5 rounded-full"
-          >
-            Pause, skip or change my plan →
-          </button>
-        )}
-        {user && (
-          <button
-            onClick={() => navigate('/pets')}
-            className="mt-3 ml-2 inline-flex items-center gap-1.5 text-sm font-semibold text-gray-600 bg-white border border-gray-200 px-3.5 py-1.5 rounded-full"
-          >
-            Which plan suits my dog?
-          </button>
-        )}
+        <p className="text-gray-500 text-sm md:text-base mt-1">Your dog's profile, daily meals and plan, all in one place.</p>
       </div>
-      <div className="relative overflow-hidden bg-orange-500 kibble rounded-2xl md:rounded-3xl p-4 md:p-6 mb-5 md:mb-8 text-cocoa shadow-lg shadow-orange-200/60">
-        <span className="absolute -right-6 -bottom-8 w-20 h-20 md:w-28 md:h-28 rounded-full bg-peach/50" aria-hidden />
-        <span className="absolute right-4 top-4 w-3 h-3 md:w-4 md:h-4 rounded-full bg-cocoa" aria-hidden />
-        <p className="relative flex items-center gap-2.5 font-display text-lg md:text-2xl mb-1">
-          <span className="w-9 h-9 md:w-11 md:h-11 rounded-full bg-white flex items-center justify-center shrink-0 animate-float" aria-hidden>
-            <GiPawPrint className="text-orange-500 w-5 h-5 md:w-6 md:h-6" />
-          </span>
-          Why subscribe?
-        </p>
-        <div className="relative grid grid-cols-3 gap-2 md:gap-3 text-center text-xs md:text-sm font-semibold mt-2 md:max-w-xl">
-          {['Save up to 20%', 'Daily delivery', 'Auto-renewal'].map((t, i) => (
-            <div key={t} className="stagger bg-white/85 text-cocoa rounded-full py-2 md:py-2.5 px-1" style={{ '--i': i + 1 } as React.CSSProperties}>
-              {t}
+
+      <div className="md:grid md:grid-cols-2 md:gap-6">
+        {/* 1. Your dog */}
+        <Section
+          title="Your dog"
+          action={
+            pets && pets.length > 0 ? (
+              <button onClick={() => navigate('/pets/new')} className="flex items-center gap-1 text-sm font-semibold text-orange-700">
+                <FiPlus size={14} /> Add dog
+              </button>
+            ) : null
+          }
+        >
+          {pets && pets.length > 0 ? (
+            <div className="flex flex-col gap-2.5">
+              {pets.map((pet) => {
+                const rec = recommendFor(pet)
+                return (
+                  <button
+                    key={pet.id}
+                    onClick={() => navigate('/pets')}
+                    className="lift w-full text-left bg-white rounded-2xl shadow-sm p-3.5 flex items-center gap-3"
+                  >
+                    <span className="w-12 h-12 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-display text-xl shrink-0">
+                      {pet.name.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-bold text-gray-900 leading-tight">{pet.name}</span>
+                      <span className="block text-xs text-gray-500">
+                        {pet.weightKg} kg · about {rec.grams} g of food a day
+                      </span>
+                    </span>
+                    <FiChevronRight className="text-gray-300 shrink-0" />
+                  </button>
+                )
+              })}
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="relative overflow-hidden bg-orange-500 kibble rounded-2xl p-4 text-cocoa">
+              <span className="absolute -right-6 -bottom-8 w-20 h-20 rounded-full bg-peach/50" aria-hidden />
+              <div className="relative flex items-center gap-3">
+                <span className="w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0" aria-hidden>
+                  <GiSittingDog className="text-orange-500" size={26} />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-lg leading-tight">Tell us about your dog</p>
+                  <p className="text-xs">We'll show the right size and how much to serve each day.</p>
+                </div>
+              </div>
+              <button onClick={() => go('/pets/new')} className="relative mt-3 w-full bg-cocoa text-white font-bold py-3 rounded-xl text-sm">
+                {user ? 'Add my dog' : 'Log in to add my dog'}
+              </button>
+            </div>
+          )}
+        </Section>
+
+        {/* 2. Your plan */}
+        <Section title="Your plan">
+          {subs.length > 0 ? (
+            <div className="flex flex-col gap-2.5">
+              {subs.map((s) => {
+                const dish = dishes?.find((d) => d.id === s.productId)
+                const name = s.mealPlanName ?? dish?.name ?? 'Meal plan'
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => navigate('/subscriptions')}
+                    className="lift w-full text-left bg-white rounded-2xl shadow-sm p-3.5 flex items-center gap-3"
+                  >
+                    <span className="w-12 h-12 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">
+                      <FiRepeat size={20} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block font-bold text-gray-900 leading-tight truncate">{name}</span>
+                      <span className="block text-xs text-gray-500">
+                        {s.status === 'PAUSED' ? 'Paused' : 'Active'}
+                        {s.endDate ? ` · until ${fmt(s.endDate)}` : ''}
+                      </span>
+                      <span className="block text-xs font-semibold text-orange-700 mt-0.5">Pause, skip or change</span>
+                    </span>
+                    <FiChevronRight className="text-gray-300 shrink-0" />
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl shadow-sm p-4">
+              <p className="font-bold text-gray-900 text-sm">No plan yet</p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Try a dish for one day first. Then pick a weekly or monthly plan and save. You can pause or skip a day any time.
+              </p>
+            </div>
+          )}
+          {lastOrder && (
+            <div className="mt-3">
+              <ReorderCard order={lastOrder} />
+            </div>
+          )}
+        </Section>
       </div>
-      {loading ? (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 pb-8">
-          <MealPlanSkeleton />
-          <MealPlanSkeleton />
-        </div>
-      ) : error ? (
-        <div className="text-center py-16">
-          <p className="text-4xl mb-3">😿</p>
-          <p className="text-gray-500">{error}</p>
-        </div>
-      ) : plans.length === 0 ? (
-        <div className="text-center py-16">
-          <p className="text-4xl mb-3">🌟</p>
-          <p className="text-gray-500">No meal plans available yet. Check back soon!</p>
-        </div>
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 items-start pb-8">
-          {plans.map((plan, i) => (
-            <div key={plan.id} className="stagger" style={{ '--i': i } as React.CSSProperties}>
-            <MealPlanCard plan={plan} isSubscribed={subscribed.has(plan.id)} onSubscribe={onSubscribe} />
-            </div>
-          ))}
-        </div>
+
+      {/* 3. Daily meals you can subscribe to */}
+      <Section title="Daily meals for your dog">
+        {dishes === null ? (
+          <div className="h-28 rounded-2xl skeleton-shimmer" />
+        ) : dishes.length === 0 ? (
+          <p className="text-sm text-gray-500 bg-white rounded-2xl p-4">
+            No daily meals right now. See all dishes on <Link to="/" className="text-orange-700 font-semibold">Home</Link>.
+          </p>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+            {dishes.map((d, i) => {
+              const price = perDay(d, firstPet?.weightKg)
+              const s = d.sizing!
+              const offs = s.terms.filter((t) => t.discountPct > 0).map((t) => `${t.label.toLowerCase()} ${t.discountPct}% off`)
+              return (
+                <Link
+                  key={d.id}
+                  to={`/dish/${d.slug || d.id}`}
+                  state={{ product: d }}
+                  className="stagger lift bg-white rounded-2xl shadow-sm overflow-hidden flex"
+                  style={{ '--i': i } as React.CSSProperties}
+                >
+                  {d.imageUrl ? (
+                    <FadeImage src={d.imageUrl} alt="" className="w-28 h-auto min-h-28 object-cover shrink-0" />
+                  ) : (
+                    <span className="w-28 bg-orange-50 flex items-center justify-center text-3xl shrink-0">🥣</span>
+                  )}
+                  <span className="p-3 flex-1 min-w-0 flex flex-col">
+                    <span className="font-bold text-gray-900 leading-tight">{d.name}</span>
+                    {price != null && (
+                      <span className="text-sm text-gray-700 mt-0.5">
+                        {firstPet ? `For ${firstPet.name}: ` : 'From '}
+                        <b>₹{rupees(price)}</b>/day
+                      </span>
+                    )}
+                    <span className="text-[11px] text-gray-500 mt-0.5">
+                      {s.mealsPerDay} meals a day · delivery included
+                    </span>
+                    <span className="mt-auto pt-2 flex flex-wrap gap-1">
+                      {s.trial && <span className="text-[10px] font-semibold bg-orange-50 text-orange-700 rounded-full px-2 py-0.5">Try 1 day</span>}
+                      {offs.map((o) => (
+                        <span key={o} className="text-[10px] font-semibold bg-orange-50 text-orange-700 rounded-full px-2 py-0.5">
+                          {o.charAt(0).toUpperCase() + o.slice(1)}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        )}
+      </Section>
+
+      {/* 4. Meal plans: only when the kitchen has set some up */}
+      {activePlans.length > 0 && (
+        <Section title="Meal plans">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 items-start">
+            {activePlans.map((plan, i) => (
+              <div key={plan.id} className="stagger" style={{ '--i': i } as React.CSSProperties}>
+                <MealPlanCard
+                  plan={plan}
+                  isSubscribed={subscribedPlanIds.has(plan.id)}
+                  onSubscribe={(p) => (token ? navigate('/subscription-checkout', { state: { plan: p } }) : navigate('/login', { state: { from: '/premium' } }))}
+                />
+              </div>
+            ))}
+          </div>
+        </Section>
       )}
     </div>
   )
