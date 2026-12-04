@@ -211,6 +211,7 @@ describe('running the business', () => {
       .set(auth(asha))
       .send({ mealPlanId: plan, deliveryDay, startDate: addDays(todayIST(), 1), endDate: addDays(todayIST(), 30) })
     subId = sub.body.data.id
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     const k = (await request(app).get(`/api/admin/kitchen?date=${day2}`).set(auth(admin))).body.data
     assert.equal(k.date, day2)
     const bowlRow = k.dishes.find((d: any) => d.name === 'Chicken Bowl')

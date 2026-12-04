@@ -79,16 +79,36 @@ export default function Subscriptions() {
       .catch(() => {})
   }, [token, navigate])
 
+  const pending = subs?.filter((s) => s.status === 'PENDING') ?? []
   const live = subs?.filter(isLive) ?? []
-  const past = subs?.filter((s) => !isLive(s)) ?? []
+  const past = subs?.filter((s) => !isLive(s) && s.status !== 'PENDING') ?? []
 
   return (
     <div className="min-h-screen bg-gray-50">
       <PageHeader title="My meal plans" />
       <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-4">
+        {pending.map((s) => (
+          <div key={s.id} className="bg-white rounded-3xl shadow-sm p-4 border border-amber-100 animate-page-in">
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-bold text-gray-900 leading-tight">{s.mealPlanName ?? 'Meal plan'}</p>
+              <span className="shrink-0 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
+                Awaiting payment
+              </span>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              {s.startDate ? `From ${fmt(s.startDate)}` : ''}
+              {s.endDate ? ` to ${fmt(s.endDate)}` : ''}
+            </p>
+            <p className="text-sm text-gray-600 mt-2">
+              We’ll WhatsApp you the invoice with a UPI QR code. Your plan is confirmed as soon as it’s paid. If it’s paid after the start
+              day, we move the plan so you don’t lose a day.
+            </p>
+          </div>
+        ))}
         {subs === null ? (
           <div className="h-64 rounded-3xl skeleton-shimmer" />
         ) : live.length === 0 ? (
+          pending.length > 0 ? null : (
           <div className="text-center py-14">
             <p className="text-6xl mb-3 animate-float">🥣</p>
             <p className="font-bold text-gray-800">{error || 'No active meal plan'}</p>
@@ -97,6 +117,7 @@ export default function Subscriptions() {
               Go to My Pet
             </button>
           </div>
+          )
         ) : (
           live.map((s) => (
             <SubscriptionCard

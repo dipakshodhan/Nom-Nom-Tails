@@ -44,12 +44,18 @@ export default function Notifications() {
 
   useEffect(() => {
     if (!token) return
-    notificationsApi
-      .list(token)
-      .then(setItems)
-      .catch(() => {})
-      .finally(() => setLoading(false))
-    notificationsApi.markAllRead(token).catch(() => {})
+    const load = () => {
+      notificationsApi
+        .list(token)
+        .then(setItems)
+        .catch(() => {})
+        .finally(() => setLoading(false))
+      notificationsApi.markAllRead(token).catch(() => {})
+    }
+    load()
+    // A new update popped up while this page is open: show it in the list too.
+    window.addEventListener('nnt:notifications', load)
+    return () => window.removeEventListener('nnt:notifications', load)
   }, [token])
 
   return (
@@ -73,7 +79,7 @@ export default function Notifications() {
             {items.map((n) => (
               <div
                 key={n.id}
-                className={`flex items-start gap-3 bg-white rounded-2xl px-4 py-3.5 shadow-sm border ${
+                className={`animate-fade-up flex items-start gap-3 bg-white rounded-2xl px-4 py-3.5 shadow-sm border ${
                   n.isRead ? 'border-gray-50' : 'border-orange-100'
                 }`}
               >

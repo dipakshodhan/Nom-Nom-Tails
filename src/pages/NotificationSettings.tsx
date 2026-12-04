@@ -1,20 +1,10 @@
 import { useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import Toggle from '../components/Toggle'
+import { notificationPrefs, PREFS_KEY as KEY, type NotificationPrefs as Prefs } from '../lib/notificationPrefs'
 
-const KEY = 'nom_nom_notifications'
-
-type Prefs = { orderUpdates: boolean; deliveryUpdates: boolean; promotions: boolean; newDishes: boolean }
-
-function loadPrefs(): Prefs {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw)
-  } catch {
-    /* ignore */
-  }
-  return { orderUpdates: true, deliveryUpdates: true, promotions: false, newDishes: true }
-}
+const loadPrefs = notificationPrefs
+const permission = () => ('Notification' in window ? Notification.permission : 'unsupported')
 
 const OPTIONS: { key: keyof Prefs; label: string; description: string }[] = [
   { key: 'orderUpdates', label: 'Order Updates', description: 'Get notified when your order status changes' },
@@ -25,6 +15,15 @@ const OPTIONS: { key: keyof Prefs; label: string; description: string }[] = [
 
 export default function NotificationSettings() {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
+  const [alerts, setAlerts] = useState(permission)
+  const askAlerts = async () => {
+    try {
+      await Notification.requestPermission()
+    } catch {
+      /* old browsers */
+    }
+    setAlerts(permission())
+  }
   const toggle = (key: keyof Prefs) =>
     setPrefs((p) => {
       const next = { ...p, [key]: !p[key] }
@@ -50,6 +49,25 @@ export default function NotificationSettings() {
             </div>
           ))}
         </div>
+        {alerts !== 'unsupported' && (
+          <div className="bg-white rounded-2xl shadow-sm px-4 py-4 mt-4 flex items-center justify-between gap-4">
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-gray-800">Phone alerts</p>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {alerts === 'granted'
+                  ? 'On. Updates show on your phone even when the app is in the background.'
+                  : alerts === 'denied'
+                    ? 'Blocked. Allow notifications for this site in your browser settings to turn them on.'
+                    : 'Get order updates on your phone even when the app is in the background.'}
+              </p>
+            </div>
+            {alerts === 'default' && (
+              <button onClick={askAlerts} className="shrink-0 bg-cocoa text-white text-sm font-bold px-4 py-2 rounded-xl active:scale-95 transition-transform">
+                Turn on
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

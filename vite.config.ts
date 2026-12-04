@@ -72,6 +72,8 @@ export default defineConfig(({ mode }) => {
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
+        // Opens the right page when a phone notification (order update) is tapped.
+        importScripts: ['/sw-notifications.js'],
         runtimeCaching: [
           {
             // Product and meal-plan photos
