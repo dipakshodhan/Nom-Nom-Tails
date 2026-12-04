@@ -202,11 +202,23 @@ export default function Home() {
           </div>
         ) : (
           <>
-            <p className="text-xs md:text-sm text-gray-400 mb-3">{filtered.length} items available</p>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+            <div className="flex items-baseline justify-between mb-3">
+              <h2 className="font-display text-xl md:text-2xl font-extrabold text-cocoa">Our menu</h2>
+              <p className="text-xs md:text-sm text-gray-400">
+                {filtered.length} {filtered.length === 1 ? 'dish' : 'dishes'}
+              </p>
+            </div>
+            {/* A lone dish gets a wide card instead of half a row of empty space. */}
+            <div
+              className={
+                filtered.length === 1
+                  ? 'grid grid-cols-1 max-w-3xl'
+                  : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5'
+              }
+            >
               {filtered.map((p, i) => (
                 <div key={p.id} className="stagger flex" style={{ '--i': i } as React.CSSProperties}>
-                  <ProductCard product={p} />
+                  <ProductCard product={p} featured={filtered.length === 1} />
                 </div>
               ))}
             </div>

@@ -1,8 +1,8 @@
 export function ProductCardSkeleton() {
   return (
-    <div className="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
-      <div className="w-full h-40 md:h-48 skeleton-shimmer" />
-      <div className="p-3 flex flex-col gap-2">
+    <div className="bg-white rounded-3xl p-2 shadow-sm ring-1 ring-orange-100/70 flex flex-col">
+      <div className="w-full aspect-square rounded-2xl skeleton-shimmer" />
+      <div className="px-1.5 pt-2.5 pb-1 flex flex-col gap-2">
         <div className="h-3.5 w-3/4 rounded-full skeleton-shimmer" />
         <div className="h-3 w-full rounded-full skeleton-shimmer" />
         <div className="flex items-center justify-between pt-2">
