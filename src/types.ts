@@ -253,6 +253,8 @@ export interface Order {
 export interface CommunityMealOffer {
   enabled: boolean
   price: number
+  /** Streetie meals customers have paid for so far (newer API only). */
+  mealsSponsored?: number
 }
 
 /** Invite code, referral credit and what referrals give (amounts in paise). */

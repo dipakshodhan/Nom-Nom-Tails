@@ -10,6 +10,7 @@ import { FiBell, FiChevronDown, FiMapPin, FiSearch, FiX, FiTruck } from 'react-i
 import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
 import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
+import SponsorBanner from '../components/SponsorBanner'
 import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { useUserLocation } from '../hooks/useUserLocation'
@@ -137,13 +138,17 @@ export default function Home() {
 
         {lastOrder && <ReorderCard order={lastOrder} />}
 
-        <div className="grid grid-cols-2 gap-3 md:gap-5 mb-4 md:mb-6">
-          <OrderBanner href={WHATSAPP_ORDER_URL} index={0} />
-          <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
+        {/* On phones the sponsor banner leads, so it shows without scrolling; on wider screens it sits under the two cards. */}
+        <div className="flex flex-col gap-3 md:gap-5 mb-4 md:mb-6">
+          <div className="grid grid-cols-2 gap-3 md:gap-5">
+            <OrderBanner href={WHATSAPP_ORDER_URL} index={0} />
+            <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
+          </div>
+          <SponsorBanner className="order-first md:order-none" />
         </div>
 
         {/* Our three promises: one compact strip, brand icons, same on every screen. */}
-        <ul className="stagger grid grid-cols-3 divide-x divide-orange-100 bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-5 md:mb-8 py-3 md:py-4" style={{ '--i': 2 } as React.CSSProperties}>
+        <ul className="stagger grid grid-cols-3 divide-x divide-orange-100 bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-5 md:mb-8 py-3 md:py-4" style={{ '--i': 3 } as React.CSSProperties}>
           {PROMISES.map((p) => (
             <li key={p.text} className="group flex flex-col md:flex-row items-center md:items-center text-center md:text-left gap-2 md:gap-3 px-2 md:px-5">
               <span

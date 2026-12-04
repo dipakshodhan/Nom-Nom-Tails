@@ -21,9 +21,16 @@ catalogRouter.get('/products/:id', async (req, res) => {
   ok(res, product(row))
 })
 
-/** "Feed a community dog" add-on shown at checkout: price per meal (paise) and whether it is on. */
+/**
+ * "Feed a community dog": price per meal (paise), whether it is on, and how many streetie meals
+ * customers have paid for so far (sponsorships and the checkout add-on), for the home banner.
+ */
 catalogRouter.get('/community-meal', async (_req, res) => {
-  ok(res, await communityMealSettings())
+  const [settings, fed] = await Promise.all([
+    communityMealSettings(),
+    one(`SELECT COALESCE(SUM(community_meals), 0)::int AS n FROM orders WHERE payment_status = 'SETTLED' AND status <> 'CANCELLED'`),
+  ])
+  ok(res, { ...settings, mealsSponsored: fed?.n ?? 0 })
 })
 
 /** Business name, address, GSTIN and contact for the About, Contact and policy pages. */

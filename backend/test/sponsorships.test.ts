@@ -97,6 +97,8 @@ describe('sponsor meals for streeties', () => {
     const row = (await pool.query('SELECT status, payment_status FROM orders WHERE id = $1', [s.id])).rows[0]
     assert.deepEqual(row, { status: 'DELIVERED', payment_status: 'SETTLED' })
     assert.deepEqual(await impact(), { paidOrders: 0, communityDogsFed: 13, kindnessRupees: 195 })
+    // The home banner's public count: only paid meals.
+    assert.equal((await request(app).get('/api/community-meal')).body.data.mealsSponsored, 13)
   })
 
   test('listed under sponsorships, not orders; never in the kitchen or delivery run; in accounts', async () => {
