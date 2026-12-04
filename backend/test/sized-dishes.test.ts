@@ -326,6 +326,7 @@ describe('one meal a day, ₹20 delivery and the midnight cut-off', () => {
     const today2 = await request(app).post('/api/customer/subscriptions/dish').set(auth(c)).send({ dishId: easybase, portion: oneMeal, term: 'WEEK', startDate: todayIST() })
     assert.equal(today2.status, 400)
 
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE id = $1", [sub.body.data.id]) // paid and confirmed by the admin
     // Skip and pause cut-off is midnight: tomorrow can still be skipped today, today cannot.
     const patch = (body: any) => request(app).patch(`/api/customer/subscriptions/${sub.body.data.id}`).set(auth(c)).send(body)
     assert.equal((await patch({ action: 'skip', date: todayIST() })).status, 400)
