@@ -53,6 +53,7 @@ export const seoSettingsSchema = z.object({
       home: page('Fresh home-cooked dog food in North Bengaluru', ''),
       premium: page('Fresh dog food plans: weekly and monthly', 'Daily fresh dog food portioned to your furbaby\'s weight. Weekly or monthly plans across North Bengaluru. Pause or skip any time.'),
       kindness: page('Feed community dogs and streeties in Bengaluru', '5% of every Nom Nom Tails order helps feed community dogs. Add a fresh meal for a streetie to any order.'),
+      sponsor: page('Sponsor meals for streeties in Bengaluru', 'Feed a streetie for ₹15. Your meals go to 100+ volunteer feeders across North Bengaluru. Pick how many, pay, done.'),
       deliveryAreas: page('Dog food delivery areas in North Bengaluru', 'Check if Nom Nom Tails delivers fresh, home-cooked dog food to your pincode in North Bengaluru.'),
     })
     .prefault({}),
@@ -360,7 +361,7 @@ export async function pageMeta(rawPath: unknown, db?: Queryable): Promise<PageMe
     }
   }
 
-  const statics: Record<string, keyof SeoSettings['pages']> = { '/premium': 'premium', '/kindness': 'kindness', '/delivery-areas': 'deliveryAreas' }
+  const statics: Record<string, keyof SeoSettings['pages']> = { '/premium': 'premium', '/kindness': 'kindness', '/sponsor': 'sponsor', '/delivery-areas': 'deliveryAreas' }
   if (statics[path]) {
     const pg = s.pages[statics[path]]
     return {
@@ -468,6 +469,7 @@ export async function sitemapXml(db?: Queryable) {
     { loc: `${s.siteUrl}/`, lastmod: latest, priority: '1.0' },
     { loc: `${s.siteUrl}/premium`, priority: '0.8' },
     { loc: `${s.siteUrl}/kindness`, priority: '0.6' },
+    { loc: `${s.siteUrl}/sponsor`, priority: '0.6' },
     { loc: `${s.siteUrl}/delivery-areas`, priority: '0.6' },
     ...Object.keys(POLICY_PAGES).map((p) => ({ loc: `${s.siteUrl}${p}`, priority: p === '/pricing' || p === '/about' ? '0.5' : '0.3' })),
   ]
