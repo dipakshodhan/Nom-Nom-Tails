@@ -4,7 +4,7 @@ import { GiPawHeart } from 'react-icons/gi'
 /** Price of one community dog meal shown in the story. Checkout reads the live price from the API. */
 export const COMMUNITY_MEAL_RUPEES = 15
 
-const STATS = [
+export const STATS = [
   { value: '12,000+ kg', text: 'food cooked a month' },
   { value: '100+', text: 'feeders supported' },
   { value: '1,000+', text: 'streetie meals a day' },
