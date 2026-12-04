@@ -4,6 +4,7 @@ import { addDays, isValidDate, todayIST } from '../dates.js'
 import { notFound, ok } from '../http.js'
 import { communityMealSettings } from '../community.js'
 import { mealPlans, product } from '../serializers.js'
+import { publicBusinessDetails } from '../invoices.js'
 import { pageMeta, renderHead, seoSettings, sitemapXml } from '../seo.js'
 
 export const catalogRouter = Router()
@@ -23,6 +24,11 @@ catalogRouter.get('/products/:id', async (req, res) => {
 /** "Feed a community dog" add-on shown at checkout: price per meal (paise) and whether it is on. */
 catalogRouter.get('/community-meal', async (_req, res) => {
   ok(res, await communityMealSettings())
+})
+
+/** Business name, address, GSTIN and contact for the About, Contact and policy pages. */
+catalogRouter.get('/business', async (_req, res) => {
+  ok(res, await publicBusinessDetails())
 })
 
 catalogRouter.get('/meal-plans', async (_req, res) => {

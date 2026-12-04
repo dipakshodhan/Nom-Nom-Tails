@@ -57,6 +57,9 @@ export const invoiceSettingsSchema = z.object({
   notes: text(600),
   terms: text(1200),
   signatory: text(80),
+  /** Shown on the website's Contact page (needed for payment gateway approval). */
+  grievanceOfficer: text(80),
+  supportHours: text(120),
 })
 export type InvoiceSettings = z.infer<typeof invoiceSettingsSchema>
 
@@ -65,6 +68,29 @@ const DEFAULTS: InvoiceSettings = invoiceSettingsSchema.parse({ businessName: 'N
 export async function invoiceSettings(db?: Queryable): Promise<InvoiceSettings> {
   const row = await one("SELECT value FROM settings WHERE key = 'invoice'", [], db)
   return { ...DEFAULTS, ...(row?.value ?? {}) }
+}
+
+/**
+ * Public business details for the website's About, Contact and policy pages. Comes from Invoice
+ * settings, falling back to the SEO business profile, so the pages always match the invoices.
+ */
+export async function publicBusinessDetails(db?: Queryable) {
+  const [s, seoRow] = await Promise.all([invoiceSettings(db), one("SELECT value FROM settings WHERE key = 'seo'", [], db)])
+  const b = (seoRow?.value?.business ?? {}) as Record<string, unknown>
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+  const seoAddress = [str(b.street), str(b.locality), str(b.city), str(b.region), str(b.postalCode)].filter(Boolean).join(', ')
+  return {
+    businessName: s.businessName,
+    legalName: s.legalName,
+    gstin: s.gstin,
+    address: s.address || seoAddress,
+    state: s.state || str(b.region),
+    phone: s.phone || str(b.phone) || '+91 99168 69595',
+    email: s.email || str(b.email),
+    website: s.website,
+    grievanceOfficer: s.grievanceOfficer,
+    supportHours: s.supportHours,
+  }
 }
 
 // ---- Invoice data ----

@@ -71,6 +71,8 @@ async function handle(method: string, path: string, headers: Headers, body: any,
     return p ? ok(p) : fail('Product not found', 404)
   }
   if (method === 'GET' && path === '/api/meal-plans') return ok(mealPlans)
+  if (method === 'GET' && path === '/api/business')
+    return ok({ businessName: 'Nom Nom Tails Care Collective', legalName: '', gstin: '', address: '', state: 'Karnataka', phone: '+91 99168 69595', email: '', website: '', grievanceOfficer: '', supportHours: '' })
   if (method === 'GET' && path === '/api/availability') return ok([])
   if (method === 'GET' && path === '/api/community-meal') return ok({ enabled: true, price: 1500 })
   if (method === 'GET' && path === '/api/serviceable-areas') return ok(serviceableAreas)

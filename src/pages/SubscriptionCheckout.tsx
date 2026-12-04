@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiCalendar, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
@@ -280,7 +280,7 @@ export default function SubscriptionCheckout() {
       </div>
 
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-        💳 Payment will be collected at the time of delivery (Cash / UPI)
+        💳 After you subscribe, we'll WhatsApp you an invoice with a UPI QR code. Your plan starts once it's paid.
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4 text-sm text-red-600">{error}</div>}
@@ -296,6 +296,12 @@ export default function SubscriptionCheckout() {
             ? `Subscribe (${daysPerWeek} days/week) · ₹${toRupees(price * daysPerWeek)}`
             : `Subscribe Now · ₹${toRupees(price)}`}
       </button>
+      <p className="text-[11px] text-gray-400 text-center mt-2">
+        By continuing you agree to our{' '}
+        <Link to="/terms" className="underline">Terms</Link>,{' '}
+        <Link to="/refund-policy" className="underline">Refund</Link> and{' '}
+        <Link to="/shipping-policy" className="underline">Delivery</Link> policies.
+      </p>
 
     </div>
   )

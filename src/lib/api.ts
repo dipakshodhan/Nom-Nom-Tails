@@ -245,6 +245,27 @@ export class AddressesApi {
   }
 }
 
+/** GET /api/business: details for the About, Contact and policy pages (from admin Invoice settings). */
+export interface BusinessDetails {
+  businessName: string
+  legalName: string
+  gstin: string
+  address: string
+  state: string
+  phone: string
+  email: string
+  website: string
+  grievanceOfficer: string
+  supportHours: string
+}
+
+export class BusinessApi {
+  constructor(private baseUrl = API_BASE) {}
+  async get() {
+    return handle<BusinessDetails>(await fetch(`${this.baseUrl}/api/business`, { headers: jsonHeaders() }))
+  }
+}
+
 export class MealPlansApi {
   constructor(private baseUrl = API_BASE) {}
   async list() {

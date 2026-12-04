@@ -261,6 +261,12 @@ export default function SubscribeDish() {
         >
           {busy ? 'Subscribing…' : `Subscribe · ₹${price ? rupees(price.total) : ''}`}
         </button>
+        <p className="text-[11px] text-gray-400 text-center mt-2">
+          By continuing you agree to our{' '}
+          <Link to="/terms" className="underline">Terms</Link>,{' '}
+          <Link to="/refund-policy" className="underline">Refund</Link> and{' '}
+          <Link to="/shipping-policy" className="underline">Delivery</Link> policies.
+        </p>
       </div>
     </div>
   )

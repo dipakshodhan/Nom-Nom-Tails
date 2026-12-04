@@ -19,7 +19,11 @@ import {
   FiUser,
   FiXCircle,
   FiShare2,
+  FiFileText,
+  FiPhone,
 } from 'react-icons/fi'
+import { Link } from 'react-router-dom'
+import { POLICY_LINKS } from '../lib/policies'
 import InstallPrompt from '../components/InstallPrompt'
 import InviteFriendsCard from '../components/InviteFriendsCard'
 import KindnessImpactCard from '../components/KindnessImpactCard'
@@ -54,6 +58,13 @@ export default function Profile() {
         >
           Create Account
         </button>
+        <nav aria-label="Policies" className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs max-w-xs">
+          {POLICY_LINKS.map((l) => (
+            <Link key={l.to} to={l.to} className="font-medium text-gray-500 hover:text-orange-700 underline">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     )
   }
@@ -81,6 +92,8 @@ export default function Profile() {
     { icon: <FiSettings size={18} />, label: 'Settings', action: () => navigate('/profile/settings') },
     ...(canInstall ? [{ icon: <FiDownload size={18} />, label: 'Install App', action: () => setShowInstall(true) }] : []),
     { icon: <FiShare2 size={18} />, label: 'Share Nom Nom Tails', action: () => setShowShare(true) },
+    { icon: <FiPhone size={18} />, label: 'Contact Us', action: () => navigate('/contact') },
+    { icon: <FiFileText size={18} />, label: 'Policies & Terms', action: () => navigate('/policies') },
   ]
 
   return (

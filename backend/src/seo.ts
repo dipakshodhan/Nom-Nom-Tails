@@ -162,6 +162,18 @@ export interface PageMeta {
   jsonLd: object[]
 }
 
+/** About, contact, pricing and policy pages: fixed titles, linked in the site footer. */
+export const POLICY_PAGES: Record<string, [string, string]> = {
+  '/about': ['About us', 'Nom Nom Tails Care Collective cooks fresh, home-style dog food in Bengaluru and helps feed community dogs.'],
+  '/contact': ['Contact us', 'Call, WhatsApp or email Nom Nom Tails for orders, meal plans and support in Bengaluru.'],
+  '/pricing': ['Pricing', 'Prices for Nom Nom Tails fresh dog food meals and plans. All prices in ₹, GST and delivery included.'],
+  '/terms': ['Terms and conditions', 'The terms for ordering fresh dog food and meal plans from Nom Nom Tails.'],
+  '/privacy': ['Privacy policy', 'What details Nom Nom Tails collects, why, and how we keep them safe.'],
+  '/refund-policy': ['Cancellation and refund policy', 'How to cancel, skip or pause Nom Nom Tails orders and plans, and how refunds work.'],
+  '/shipping-policy': ['Shipping and delivery policy', 'Where and when Nom Nom Tails delivers fresh dog food in Bengaluru.'],
+  '/policies': ['Policies and help', 'All Nom Nom Tails policies: terms, privacy, refunds, delivery and contact.'],
+}
+
 const PRIVATE: [RegExp, string][] = [
   [/^\/cart$/, 'Your cart'],
   [/^\/checkout$/, 'Checkout'],
@@ -359,6 +371,16 @@ export async function pageMeta(rawPath: unknown, db?: Queryable): Promise<PageMe
     }
   }
 
+  const policy = POLICY_PAGES[path]
+  if (policy) {
+    return {
+      ...base,
+      title: fullTitle(policy[0], s),
+      description: policy[1],
+      jsonLd: [breadcrumbs([[s.siteName, `${s.siteUrl}/`], [policy[0], base.url]])],
+    }
+  }
+
   const dish = /^\/dish\/([^/]+)$/.exec(path)?.[1]
   if (dish) {
     const r = await one('SELECT * FROM products WHERE (slug = lower($1) OR id = $1) AND is_active', [dish], db)
@@ -447,6 +469,7 @@ export async function sitemapXml(db?: Queryable) {
     { loc: `${s.siteUrl}/premium`, priority: '0.8' },
     { loc: `${s.siteUrl}/kindness`, priority: '0.6' },
     { loc: `${s.siteUrl}/delivery-areas`, priority: '0.6' },
+    ...Object.keys(POLICY_PAGES).map((p) => ({ loc: `${s.siteUrl}${p}`, priority: p === '/pricing' || p === '/about' ? '0.5' : '0.3' })),
   ]
   for (const r of dishes) {
     if (readProductSeo(r.seo).noindex) continue
