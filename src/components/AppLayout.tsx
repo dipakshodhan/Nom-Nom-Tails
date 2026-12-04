@@ -6,6 +6,7 @@ import { usePwaInstall } from '../hooks/usePwaInstall'
 import BottomNav from './BottomNav'
 import InstallBanner from './InstallBanner'
 import InstallPrompt from './InstallPrompt'
+import SiteFooter from './SiteFooter'
 import StickyCartBar from './StickyCartBar'
 import TopNav from './TopNav'
 
@@ -33,6 +34,7 @@ export default function AppLayout() {
       {/* Keyed on the path so each tab change replays the entrance animation. */}
       <div key={pathname} className={`${cartBar ? 'pb-40' : 'pb-24'} md:pb-12 animate-page-in`}>
         <Outlet />
+        <SiteFooter />
       </div>
       <InstallPrompt open={showInstall} onClose={() => setShowInstall(false)} />
       {cartBar && <StickyCartBar />}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   FiArrowLeft,
   FiBriefcase,
@@ -913,6 +913,12 @@ export default function Checkout() {
             ? `Place ${selections.length} Orders · ₹${grandTotal}`
             : `Place Order · ₹${grandTotal}`}
       </button>
+      <p className="text-[11px] text-gray-400 text-center mt-2">
+        By continuing you agree to our{' '}
+        <Link to="/terms" className="underline">Terms</Link>,{' '}
+        <Link to="/refund-policy" className="underline">Refund</Link> and{' '}
+        <Link to="/shipping-policy" className="underline">Delivery</Link> policies.
+      </p>
 
     </div>
   )

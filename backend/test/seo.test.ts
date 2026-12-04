@@ -187,6 +187,33 @@ describe('sitemap', () => {
     assert.equal((await page('/dish/chicken-bowl')).robots, 'noindex, follow')
   })
 
+  test('policy pages have their own titles and are in the sitemap', async () => {
+    const terms = await page('/terms')
+    assert.equal(terms.status, 200)
+    assert.match(terms.title, /^Terms and conditions/)
+    assert.notEqual(terms.robots, 'noindex, follow')
+    assert.match((await page('/refund-policy')).title, /refund/i)
+    const map = await request(app).get('/api/seo/sitemap.xml')
+    for (const p of ['about', 'contact', 'pricing', 'terms', 'privacy', 'refund-policy', 'shipping-policy']) assert.match(map.text, new RegExp(`/${p}</loc>`))
+  })
+
+  test('business details for the policy pages come from Invoice settings, with SEO and phone fallbacks', async () => {
+    const before = (await request(app).get('/api/business')).body.data
+    assert.equal(before.businessName, 'Nom Nom Tails Care Collective')
+    assert.ok(before.phone, 'a phone number is always shown')
+    assert.equal(before.upiId, undefined, 'only public fields are sent')
+    const saved = await request(app)
+      .put('/api/admin/invoice-settings')
+      .set(auth(admin))
+      .send({ businessName: 'Nom Nom Tails', legalName: 'NNT Foods', gstin: '29ABCDE1234F1Z5', address: '1 Main Rd, Bengaluru', email: 'hi@example.com', grievanceOfficer: 'A. Person', supportHours: 'Daily 8–8' })
+    assert.equal(saved.status, 200)
+    const b = (await request(app).get('/api/business')).body.data
+    assert.equal(b.legalName, 'NNT Foods')
+    assert.equal(b.gstin, '29ABCDE1234F1Z5')
+    assert.equal(b.grievanceOfficer, 'A. Person')
+    assert.equal(b.supportHours, 'Daily 8–8')
+  })
+
   test('meta descriptions are cut at a word', () => {
     const s = summary('word '.repeat(60))
     assert.ok(s.length <= 160)

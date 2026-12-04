@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiCalendar, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
@@ -296,6 +296,12 @@ export default function SubscriptionCheckout() {
             ? `Subscribe (${daysPerWeek} days/week) · ₹${toRupees(price * daysPerWeek)}`
             : `Subscribe Now · ₹${toRupees(price)}`}
       </button>
+      <p className="text-[11px] text-gray-400 text-center mt-2">
+        By continuing you agree to our{' '}
+        <Link to="/terms" className="underline">Terms</Link>,{' '}
+        <Link to="/refund-policy" className="underline">Refund</Link> and{' '}
+        <Link to="/shipping-policy" className="underline">Delivery</Link> policies.
+      </p>
 
     </div>
   )

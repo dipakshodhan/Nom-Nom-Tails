@@ -30,6 +30,8 @@ import Notifications from './pages/Notifications'
 import Orders from './pages/Orders'
 import PetProfile from './pages/PetProfile'
 import Pets from './pages/Pets'
+import Pricing from './pages/policies/Pricing'
+import { About, Contact, PoliciesHub, Privacy, RefundPolicy, ShippingPolicy, Terms } from './pages/policies/Policies'
 import Premium from './pages/Premium'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
@@ -87,6 +89,14 @@ const routes = createRoutesFromElements(
       <Route path="/profile" element={<Profile />} />
       <Route path="/checkout" element={<Checkout />} />
       <Route path="/delivery-areas" element={<DeliveryAreas />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/contact" element={<Contact />} />
+      <Route path="/pricing" element={<Pricing />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/refund-policy" element={<RefundPolicy />} />
+      <Route path="/shipping-policy" element={<ShippingPolicy />} />
+      <Route path="/policies" element={<PoliciesHub />} />
     </Route>
     <Route path="*" element={<Navigate to="/" replace />} />
   </Route>,
