@@ -1,3 +1,4 @@
+import ConfirmEmailNudge from '../components/ConfirmEmailNudge'
 import { ShareSheet } from '../components/ShareButton'
 import { pageUrl, WEBSITE_SHARE } from '../lib/share'
 import { useState, type ReactNode } from 'react'
@@ -121,6 +122,7 @@ export default function Profile() {
         </svg>
       </div>
       <div className="px-4 -mt-2 max-w-lg md:max-w-2xl mx-auto pb-8">
+        <ConfirmEmailNudge />
         <KindnessImpactCard />
         <InviteFriendsCard />
         <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">

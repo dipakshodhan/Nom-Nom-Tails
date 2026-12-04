@@ -4,6 +4,8 @@ export interface User {
   email: string
   phone?: string | null
   isLoyalty?: boolean
+  /** The customer clicked the link we emailed (or signed in with Google). */
+  emailVerified?: boolean
 }
 
 export const ALLERGENS = ['chicken', 'mutton', 'fish', 'egg', 'dairy', 'wheat', 'rice', 'soy'] as const

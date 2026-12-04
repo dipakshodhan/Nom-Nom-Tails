@@ -37,6 +37,9 @@ import Premium from './pages/Premium'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Signup from './pages/Signup'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
+import VerifyEmail from './pages/VerifyEmail'
 import SubscribeDish from './pages/SubscribeDish'
 import SubscriptionCheckout from './pages/SubscriptionCheckout'
 import Subscriptions from './pages/Subscriptions'
@@ -69,6 +72,9 @@ const routes = createRoutesFromElements(
   <Route element={<Root />}>
     <Route path="/login" element={<Animated><Login /></Animated>} />
     <Route path="/signup" element={<Animated><Signup /></Animated>} />
+    <Route path="/forgot-password" element={<Animated><ForgotPassword /></Animated>} />
+    <Route path="/reset-password" element={<Animated><ResetPassword /></Animated>} />
+    <Route path="/verify-email" element={<Animated><VerifyEmail /></Animated>} />
     <Route path="/orders" element={<Animated><Orders /></Animated>} />
     <Route path="/profile/edit" element={<Animated><EditProfile /></Animated>} />
     <Route path="/profile/address" element={<Animated><ManageAddresses /></Animated>} />
