@@ -22,16 +22,53 @@ catalogRouter.get('/products/:id', async (req, res) => {
 })
 
 /**
- * "Feed a community dog": price per meal (paise), whether it is on, and how many streetie meals
- * customers have paid for so far (sponsorships and the checkout add-on), for the home banner.
+ * "Feed a community dog": price per meal (paise), whether it is on, and two running totals for the
+ * site-wide ticker:
+ * - mealsSponsored: streetie meals paid for directly (sponsorships, the checkout add-on, community bowls).
+ * - mealsServed: those plus the kindness meter (5% of every paid order and meal plan, and campaign
+ *   contributions) turned into meals at the meal price.
+ * - mealsServedThisMonth: mealsServed for orders and plans placed this month (India time).
+ * Only paid, not cancelled orders and started, paid plans count, as on each customer's kindness meter.
  */
 catalogRouter.get('/community-meal', async (_req, res) => {
-  const [settings, fed] = await Promise.all([
-    communityMealSettings(),
-    one(`SELECT COALESCE(SUM(community_meals), 0)::int AS n FROM orders WHERE payment_status = 'SETTLED' AND status <> 'CANCELLED'`),
-  ])
-  ok(res, { ...settings, mealsSponsored: fed?.n ?? 0 })
+  const settings = await communityMealSettings()
+  const mealRupees = Math.max(1, Math.round(settings.price / 100))
+  const [all, month] = await Promise.all([streetieMeals(mealRupees), streetieMeals(mealRupees, true)])
+  ok(res, { ...settings, mealsSponsored: all.sponsored, mealsServed: all.served, mealsServedThisMonth: month.served })
 })
+
+// Start of the current month in India, for "this month" counts.
+const MONTH_START_IST = `date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'`
+
+/** Streetie meals paid for directly, and those plus the kindness rupees in whole meals; optionally this month only. */
+async function streetieMeals(mealRupees: number, thisMonth = false) {
+  const since = thisMonth ? `AND created_at >= ${MONTH_START_IST}` : ''
+  const [orders, plans] = await Promise.all([
+    one(
+      `SELECT COALESCE(SUM(t.direct), 0)::bigint AS direct, COALESCE(SUM(ROUND(t.food * 0.05 / 100)), 0)::bigint AS share,
+              COALESCE(SUM(t.contributed), 0)::bigint AS contributed
+         FROM (
+           SELECT o.community_meals
+                    + COALESCE((SELECT SUM(oi.quantity) FROM order_items oi JOIN products p ON p.id = oi.product_id
+                                 WHERE oi.order_id = o.id AND p.is_community_meal), 0) AS direct,
+                  COALESCE((SELECT SUM(oi.price * oi.quantity) FROM order_items oi JOIN products p ON p.id = oi.product_id
+                             WHERE oi.order_id = o.id AND NOT p.is_community_meal), 0) AS food,
+                  COALESCE((SELECT SUM(cc.amount) FROM campaign_contributions cc
+                             WHERE cc.order_id = o.id AND cc.status = 'SUCCESS'), 0) AS contributed
+             FROM orders o
+            WHERE o.payment_status = 'SETTLED' AND o.status <> 'CANCELLED' ${since.replace('created_at', 'o.created_at')}
+         ) t`,
+    ),
+    one(
+      `SELECT COALESCE(SUM(ROUND(price * 0.05 / 100)), 0)::bigint AS share FROM subscriptions
+        WHERE payment_status = 'SETTLED' AND status NOT IN ('PENDING', 'CANCELLED') ${since}`,
+    ),
+  ])
+  const sponsored = Number(orders?.direct ?? 0)
+  // Kindness rupees (5% shares and contributions) become meals at the meal price, whole meals only.
+  const rupees = Number(orders?.share ?? 0) + Number(plans?.share ?? 0) + Math.round(Number(orders?.contributed ?? 0) / 100)
+  return { sponsored, served: sponsored + Math.floor(rupees / mealRupees) }
+}
 
 /** Business name, address, GSTIN and contact for the About, Contact and policy pages. */
 catalogRouter.get('/business', async (_req, res) => {

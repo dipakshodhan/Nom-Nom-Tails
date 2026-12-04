@@ -255,6 +255,10 @@ export interface CommunityMealOffer {
   price: number
   /** Streetie meals customers have paid for so far (newer API only). */
   mealsSponsored?: number
+  /** All streetie meals served: sponsored meals plus the kindness meter (5% of paid orders and plans) in meals. */
+  mealsServed?: number
+  /** mealsServed for orders and plans placed this month. */
+  mealsServedThisMonth?: number
 }
 
 /** Invite code, referral credit and what referrals give (amounts in paise). */
