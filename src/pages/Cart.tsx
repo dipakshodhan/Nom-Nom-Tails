@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import PincodeChecker from '../components/PincodeChecker'
 import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
-import { itemPrice, useCart } from '../context/CartContext'
+import { shownLinePrice, useCart } from '../context/CartContext'
 import { toRupees } from '../lib/money'
 import { addonsText, lineId } from '../lib/addons'
 import { showFallbackImage } from '../lib/fallbackImage'
@@ -67,7 +67,7 @@ export default function Cart() {
                   </p>
                 )}
                 {item.addons?.length ? <p className="text-xs text-orange-700 font-medium leading-snug">+ {addonsText(item.addons)}</p> : null}
-                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(itemPrice(item) * quantity)}</p>
+                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(shownLinePrice(item, items))}</p>
               </div>
               <div className="flex items-center gap-2">
                 {!item.portion && (
@@ -106,14 +106,8 @@ export default function Cart() {
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex justify-between text-gray-600">
             <span>Subtotal</span>
-            <span>₹{toRupees(totalPrice)}</span>
+            <span>₹{toRupees(payable)}</span>
           </div>
-          {deliveryFee > 0 && (
-            <div className="flex justify-between text-gray-600">
-              <span>Delivery</span>
-              <span>₹{toRupees(deliveryFee)}</span>
-            </div>
-          )}
           <div className="border-t border-gray-100 pt-2 mt-1 flex justify-between font-bold text-gray-900">
             <span>Total</span>
             <span>₹{toRupees(payable)}</span>

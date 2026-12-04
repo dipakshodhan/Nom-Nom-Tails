@@ -183,9 +183,9 @@ describe('dish add-ons', () => {
       .send({ items: [{ dishId: easybase, quantity: 1, portion: classics, addons: ['extra-chicken'] }], deliveryDate, addressId })
     assert.equal(trial.status, 201, JSON.stringify(trial.body))
     const line = trial.body.data.items[0]
-    // Classics with rice ₹89.07 a meal + ₹15 extra chicken, 2 meals, plus ₹10 delivery.
+    // Classics with rice ₹89.07 a meal + ₹15 extra chicken, 2 meals, plus ₹20 delivery.
     assert.equal(line.portion.dayPrice, 2 * (8900 + 1500))
-    assert.equal(trial.body.data.settlement.totalAmount, 2 * (8900 + 1500) + 1000)
+    assert.equal(trial.body.data.settlement.totalAmount, 2 * (8900 + 1500) + 2000)
     assert.match(line.dish.name, /Gravy \+ rice · 2 × 506 g a day · Extra chicken$/)
 
     const sub = await request(app)
@@ -193,15 +193,16 @@ describe('dish add-ons', () => {
       .set(auth(customer))
       .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY_RICE' }, addons: ['extra-chicken'], term: 'WEEK', startDate: deliveryDate })
     assert.equal(sub.status, 201, JSON.stringify(sub.body))
-    // Minis: ₹53 (₹53.26 rounded) + ₹10 (no size price set, so the base price) a meal, 2 meals, 7 days, 2% weekly discount on the food, + ₹10 delivery a day.
+    // Minis: ₹53 (₹53.26 rounded) + ₹10 (no size price set, so the base price) a meal, 2 meals, 7 days, 2% weekly discount on the food, + ₹20 delivery a day.
     const food = 2 * (5300 + 1000) * 7
-    assert.equal(sub.body.data.price, food - Math.round(food * 0.02 / 100) * 100 + 7000)
+    assert.equal(sub.body.data.price, food - Math.round(food * 0.02 / 100) * 100 + 14000)
     assert.equal(sub.body.data.price % 100, 0, 'whole rupees')
     assert.equal(sub.body.data.portion.addons[0].grams, 20)
     assert.match(sub.body.data.mealPlanName, /Extra chicken$/)
   })
 
   test('kitchen sheet lists add-ons and their extra grams; stock takes them off', async () => {
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     const k = (await request(app).get(`/api/admin/kitchen?date=${deliveryDate}`).set(auth(admin))).body.data
     const byName = (n: string, dish: string) => k.addons.find((a: any) => a.name === n && a.dish === dish)
     assert.deepEqual(

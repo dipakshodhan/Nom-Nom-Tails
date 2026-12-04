@@ -16,7 +16,10 @@ import { stock } from './views/stock.js'
 import { purchases } from './views/purchases.js'
 import { accounts } from './views/accounts.js'
 import { invoiceSettings } from './views/invoices.js'
+import { gateway } from './views/gateway.js'
 import { seo } from './views/seo.js'
+import { startBell, stopBell, whenOrderOpened } from './views/notifications.js'
+import { showOrder } from './views/orders.js'
 
 /** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only, 'super' = super admin only). */
 const PAGES = [
@@ -40,6 +43,7 @@ const PAGES = [
   { id: 'areas', label: 'Delivery areas', short: 'Areas', icon: 'pin', group: 'Menu & setup', render: pincodes },
   { id: 'export', label: 'Export CSV', short: 'Export', icon: 'download', group: 'Menu & setup', render: exportCsv },
   { id: 'invoice-settings', label: 'Invoice settings', short: 'Invoices', icon: 'invoice', group: 'Menu & setup', render: invoiceSettings },
+  { id: 'online-payments', label: 'Online payments', short: 'Online pay', icon: 'card', group: 'Menu & setup', area: 'super', render: gateway },
   { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', area: 'super', render: staff },
 ]
 /** The pages this login can open: everything for the owner, only their sections for staff. */
@@ -119,6 +123,7 @@ window.addEventListener('hashchange', () => {
 // ---- Sign in ----
 
 function signOut() {
+  stopBell()
   setToken('')
   $('#app').hidden = true
   $('#login').hidden = false
@@ -170,7 +175,16 @@ async function start() {
     history.replaceState(null, '', `#/${OLD[saved] || saved || visible()[0].id}`)
   }
   render()
+  startBell()
 }
+
+// Tapping an order update opens the Orders page on that order (or Today for logins without Orders).
+whenOrderOpened((id) => {
+  if (!canOpen('orders')) return (location.hash = '#/deliveries')
+  showOrder(id)
+  if (location.hash === '#/orders') render()
+  else location.hash = '#/orders'
+})
 
 // ---- Install as an app ----
 

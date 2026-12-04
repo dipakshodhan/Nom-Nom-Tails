@@ -125,7 +125,7 @@ async function buildData(orderId: string, number: string, date: string, db?: Que
   )
   if (!o) throw notFound('Order not found')
   const s = await invoiceSettings(db)
-  const items = await query('SELECT name, price, quantity FROM order_items WHERE order_id = $1 ORDER BY id', [orderId], db)
+  const items = await query('SELECT name, price, quantity, portion IS NOT NULL AS sized FROM order_items WHERE order_id = $1 ORDER BY id', [orderId], db)
   const gifts = await query(
     `SELECT c.name, cc.amount FROM campaign_contributions cc JOIN campaigns c ON c.id = cc.campaign_id WHERE cc.order_id = $1 AND cc.status <> 'FAILED'`,
     [orderId],
@@ -133,7 +133,14 @@ async function buildData(orderId: string, number: string, date: string, db?: Que
   )
   const hsn = s.hsnCode
   const lines: InvoiceLine[] = items.map((i) => ({ name: i.name, hsn, quantity: i.quantity, rate: i.price, amount: i.price * i.quantity }))
-  if (o.delivery_fee > 0) lines.push({ name: 'Delivery', hsn, quantity: 1, rate: o.delivery_fee, amount: o.delivery_fee })
+  if (o.delivery_fee > 0) {
+    // Customers only see prices with delivery included, so it goes into the dish it came with (its trial day, a single line).
+    const single = lines.filter((l, i) => items[i].sized && l.quantity === 1).sort((a, b) => b.amount - a.amount)[0]
+    if (single) {
+      single.rate += o.delivery_fee
+      single.amount += o.delivery_fee
+    } else lines.push({ name: 'Delivery', hsn, quantity: 1, rate: o.delivery_fee, amount: o.delivery_fee })
+  }
   if (o.community_meals > 0) {
     lines.push({ name: 'Feed a community dog (meal)', hsn, quantity: o.community_meals, rate: o.community_meal_price, amount: o.community_meals * o.community_meal_price })
   }

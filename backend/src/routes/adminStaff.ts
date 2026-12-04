@@ -14,6 +14,9 @@ import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from 
 const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   // Who am I and what can I open (every staff login).
   { method: 'GET', path: /^\/me\/?$/, areas: [] },
+  // The notification bell (each login sees only its own sections' updates, filtered in the handler).
+  { method: 'GET', path: /^\/notifications\/?$/, areas: [] },
+  { method: 'POST', path: /^\/notifications\/read\/?$/, areas: [] },
   { method: 'GET', path: /^\/orders\/?$/, areas: ['orders'] },
   // Delivery staff may only mark on the way / delivered and record money collected (checked in the handler).
   { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery'] },

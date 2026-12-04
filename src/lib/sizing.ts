@@ -14,16 +14,23 @@ export function minWeight(sizing: Sizing, size: DishSize) {
   return lower.length ? Math.max(...lower) : 0
 }
 
-/** One day's food; extraPerMeal is the add-ons' price per meal. */
-export function dayPrice(sizing: Sizing, size: DishSize, style: PortionStyle, extraPerMeal = 0) {
+/** Meals a day customers can pick, smallest first. */
+export function mealOptions(sizing: Sizing) {
+  return sizing.mealOptions?.length ? [...sizing.mealOptions].sort((a, b) => a - b) : [sizing.mealsPerDay]
+}
+
+export const mealsText = (n: number) => `${n} meal${n === 1 ? '' : 's'}`
+
+/** One day's food, without delivery; extraPerMeal is the add-ons' price per meal. */
+export function dayPrice(sizing: Sizing, size: DishSize, style: PortionStyle, extraPerMeal = 0, meals = sizing.mealsPerDay) {
   const o = size.options[style]
-  return o ? (o.mealPrice + extraPerMeal) * sizing.mealsPerDay : null
+  return o ? (o.mealPrice + extraPerMeal) * meals : null
 }
 
 /** Weekly, monthly or quarterly price: discount on the food only (rounded to the rupee), delivery every day. */
-export function termPrice(sizing: Sizing, size: DishSize, style: PortionStyle, term: PlanTerm, extraPerMeal = 0) {
+export function termPrice(sizing: Sizing, size: DishSize, style: PortionStyle, term: PlanTerm, extraPerMeal = 0, meals = sizing.mealsPerDay) {
   const t = sizing.terms.find((x) => x.id === term)
-  const day = dayPrice(sizing, size, style, extraPerMeal)
+  const day = dayPrice(sizing, size, style, extraPerMeal, meals)
   if (!t || day == null) return null
   const food = day * t.days
   const discount = roundRupee((food * t.discountPct) / 100)

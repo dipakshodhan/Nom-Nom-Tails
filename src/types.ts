@@ -54,7 +54,10 @@ export interface DishSize {
 
 /** Sizes, styles and plan terms of a dish priced by the dog's weight. */
 export interface Sizing {
+  /** The usual meals a day (picked first). */
   mealsPerDay: number
+  /** Meals a day customers can choose from (older API builds don't send it: only mealsPerDay). */
+  mealOptions?: number[]
   deliveryFeePerDay: number // paise
   trial: boolean
   weeklyDiscountPct: number
@@ -98,15 +101,17 @@ export interface ChosenAddon {
 export interface PortionChoice {
   sizeId: string
   style: PortionStyle
+  /** Meals a day; the dish's usual number when left out. */
+  mealsPerDay?: number
 }
 
 /** A chosen size, worked out by the server (cart lines, order lines, subscriptions). */
 export interface Portion extends PortionChoice {
+  mealsPerDay: number
   sizeName: string
   maxWeightKg: number
   styleLabel: string
   mealGrams: number
-  mealsPerDay: number
   mealPrice: number
   /** One day's food, without delivery (paise). */
   dayPrice: number
@@ -227,7 +232,7 @@ export interface Order {
   deliveryDate: string
   /** Lines can reference a dish or a product, mirroring the cart. */
   items: OrderItem[]
-  settlement?: { totalAmount: number | null; status?: 'UNSETTLED' | 'PARTIAL' | 'SETTLED' | null } | null
+  settlement?: { totalAmount: number | null; paidAmount?: number | null; status?: 'UNSETTLED' | 'PARTIAL' | 'SETTLED' | null; method?: string | null } | null
   /** Kindness contributions added to this order at checkout. */
   contributions?: { campaign: string; amount: number; status: 'PENDING' | 'SUCCESS' | 'FAILED' }[]
   /** Money off from a coupon or a friend's invite (paise). */
@@ -301,6 +306,8 @@ export interface Subscription {
   pausedFrom?: string | null
   pausedUntil?: string | null
   skippedDates?: string[]
+  /** What has been paid for this plan (paise). */
+  settlement?: { totalAmount: number | null; paidAmount?: number | null; status?: 'UNSETTLED' | 'PARTIAL' | 'SETTLED' | null; method?: string | null } | null
 }
 
 export type SubscriptionChange =

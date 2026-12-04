@@ -177,7 +177,11 @@ describe('Nom Nom Tails API', () => {
     const mine = await request(app).get('/api/customer/orders').set(auth(customer))
     assert.equal(mine.body.data[0].items[0].dish.price, 3500)
 
-    const upd = await request(app).patch(`/api/admin/orders/${order.id}`).set(auth(admin)).send({ status: 'CONFIRMED' })
+    // Not paid yet: it can't be confirmed.
+    const early = await request(app).patch(`/api/admin/orders/${order.id}`).set(auth(admin)).send({ status: 'CONFIRMED' })
+    assert.equal(early.status, 400)
+    assert.match(early.body.error.message, /isn't paid yet/)
+    const upd = await request(app).patch(`/api/admin/orders/${order.id}`).set(auth(admin)).send({ status: 'CONFIRMED', paidAmount: 7000, paymentMethod: 'UPI' })
     assert.equal(upd.status, 200)
     assert.equal(upd.body.data.status, 'CONFIRMED')
 
@@ -208,7 +212,7 @@ describe('Nom Nom Tails API', () => {
       mealPlanId: plans.body.data[0].id, deliveryDay: 'MONDAY', startDate: start, endDate: start, isAutoRenew: true,
     })
     assert.equal(res.status, 201, JSON.stringify(res.body))
-    assert.equal(res.body.data.status, 'ACTIVE')
+    assert.equal(res.body.data.status, 'PENDING') // starts once paid
     assert.equal(res.body.data.deliveryDay, 'MONDAY')
     const noDay = await request(app).post('/api/customer/subscriptions').set(auth(customer)).send({
       mealPlanId: plans.body.data[0].id, startDate: start, endDate: start,

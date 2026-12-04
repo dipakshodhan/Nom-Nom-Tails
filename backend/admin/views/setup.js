@@ -199,7 +199,7 @@ const num = (v) => (v === '' || v == null ? null : Number(v))
  */
 function editSizing(p) {
   const s = p.sizing || {
-    mealsPerDay: 2, deliveryFeePerDay: 1000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5, quarterlyDiscountPct: 12, offeredTerms: ['WEEK', 'MONTH'],
+    mealsPerDay: 2, mealOptions: [1, 2], deliveryFeePerDay: 2000, trial: true, weeklyDiscountPct: 0, monthlyDiscountPct: 5, quarterlyDiscountPct: 12, offeredTerms: ['WEEK', 'MONTH'],
     sizes: [{ name: '', maxWeightKg: '', baseGrams: '', options: {} }], recipe: [{ ingredient: '', percent: '' }],
   }
   const dialog = $('#dialog')
@@ -225,9 +225,12 @@ function editSizing(p) {
     <div class="dialog-body">
       <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe to the plans you switch on below, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
       <div class="size-grid">
-        <label>Meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required></label>
-        <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="1" min="0" value="${priceInput(s.deliveryFeePerDay)}" required inputmode="decimal"></label>
+        <label>Usual meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required title="Picked first for customers"></label>
+        <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="1" min="0" value="${priceInput(s.deliveryFeePerDay)}" required inputmode="decimal" title="Customers never see this on its own: every price they see includes it"></label>
       </div>
+      <div class="offer-styles"><b>Meals a day customers can choose:</b>
+        ${[1, 2, 3, 4].map((n) => `<label class="check"><input type="checkbox" name="meals-${n}" ${(s.mealOptions || [s.mealsPerDay]).includes(n) ? 'checked' : ''}> <span>${n} meal${n === 1 ? '' : 's'}</span></label>`).join('')}
+        <span class="muted">The usual number is always offered. Customers see prices with delivery included.</span></div>
       <div class="plan-terms"><b>Plans customers can subscribe to</b>
         ${TERMS.map(([id, label, days, key]) => `<div class="plan-term">
           <label class="check"><input type="checkbox" name="term-${id}" ${(s.offeredTerms || ['WEEK', 'MONTH']).includes(id) ? 'checked' : ''}> <span>${label} <span class="muted">(${days} days)</span></span></label>
@@ -251,6 +254,7 @@ function editSizing(p) {
     const v = (name) => form.querySelector(`[name="${name}"]`).value
     const settings = {
       mealsPerDay: Number(v('mealsPerDay')),
+      mealOptions: [1, 2, 3, 4].filter((n) => form.querySelector(`[name="meals-${n}"]`).checked || n === Number(v('mealsPerDay'))),
       deliveryFeePerDay: toPricePaise(v('deliveryFeePerDay')),
       trial: form.querySelector('[name="trial"]').checked,
       weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
@@ -282,12 +286,12 @@ function editSizing(p) {
     try { sz = read() } catch { return }
     $$('.size-card', form).forEach((card, i) => {
       const z = sz.sizes[i]
-      card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).map(([k, label]) => {
-        const day = z.options[k].mealPrice * sz.mealsPerDay
+      card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).flatMap(([k, label]) => sz.mealOptions.map((meals) => {
+        const day = z.options[k].mealPrice * meals
         const plans = TERMS.filter(([id]) => sz.offeredTerms.includes(id))
           .map(([, tl, days, key]) => `${rupees(day * days - Math.round((day * days * sz[key]) / 10000) * 100 + sz.deliveryFeePerDay * days)} ${tl.toLowerCase()}`)
-        return `${label}: ${rupees(day)}/day + delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
-      }).join(' · ') || 'Add grams and a price for at least one style'
+        return `${label}, ${meals} meal${meals === 1 ? '' : 's'}: ${rupees(day + sz.deliveryFeePerDay)}/day incl. delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
+      })).join(' · ') || 'Add grams and a price for at least one style'
     })
     const pct = (style) => sz.recipe.filter((r) => !r.onlyStyle || r.onlyStyle === style).reduce((n, r) => n + r.percent, 0)
     $('#recipe-total', form).textContent = `Adds up to ${pct('GRAVY_RICE')}% with rice, ${pct('GRAVY')}% gravy only.`

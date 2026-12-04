@@ -71,6 +71,15 @@ export interface AuthResponse {
 
 export class AuthApi {
   constructor(private baseUrl = API_BASE) {}
+  /** Whether "Continue with Google" is switched on, and the Google client ID for the button. */
+  async googleConfig() {
+    return handle<{ enabled: boolean; clientId: string | null }>(await fetch(`${this.baseUrl}/api/auth/google/config`))
+  }
+  async google(body: { credential: string; referralCode?: string }) {
+    return handle<AuthResponse & { isNew: boolean }>(
+      await fetch(`${this.baseUrl}/api/auth/google`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
+    )
+  }
   async login(body: { email: string; password: string }) {
     return handle<AuthResponse>(
       await fetch(`${this.baseUrl}/api/auth/login`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
@@ -140,7 +149,7 @@ export class CartApi {
   /** addons are the picked option ids; the same dish with other add-ons is another line. */
   async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish', portion?: PortionChoice, addons?: string[]) {
     const choice = {
-      ...(portion ? { portion: { sizeId: portion.sizeId, style: portion.style } } : {}),
+      ...(portion ? { portion: { sizeId: portion.sizeId, style: portion.style, ...(portion.mealsPerDay ? { mealsPerDay: portion.mealsPerDay } : {}) } } : {}),
       ...(addons?.length ? { addons } : {}),
     }
     const body = kind === 'dish' ? { dishId: id, quantity, ...choice } : { productId: id, quantity, ...choice }

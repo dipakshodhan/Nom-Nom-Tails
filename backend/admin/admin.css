@@ -495,3 +495,66 @@ td a[data-edit]:hover { text-decoration: underline; }
 .seo-tools { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 8px; }
 .seo-tools a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .seo-tools .i { width: 14px; height: 14px; }
+
+/* ---- Notification bell, updates panel and pop-ups ---- */
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 2px; }
+.side-head .brand { padding-right: 0; }
+.bell-btn {
+  position: relative; background: transparent; color: var(--cocoa); border: 0; min-height: 42px; min-width: 42px; padding: 9px; border-radius: 14px;
+}
+.bell-btn:hover { background: var(--peach-soft); }
+.bell-btn .i { width: 22px; height: 22px; transform-origin: 50% 10%; }
+.bell-btn:has(.bell-badge:not([hidden])) .i { animation: bell-ring 1.4s cubic-bezier(.36, .07, .19, .97) 1; }
+.bell-badge {
+  position: absolute; top: 4px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--orange); color: var(--cocoa);
+  font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--cream); animation: badge-pop .35s cubic-bezier(.34, 1.56, .64, 1);
+}
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } 75% { transform: rotate(2deg); } }
+@keyframes badge-pop { from { transform: scale(.3); opacity: 0; } }
+
+.notif-panel {
+  margin: auto 0 0; width: 100%; max-width: 100%; max-height: 86dvh; border-radius: 24px 24px 0 0; background: var(--cream);
+  padding: 0 0 env(safe-area-inset-bottom); display: none; flex-direction: column;
+}
+.notif-panel[open] { display: flex; animation: sheet-up .3s cubic-bezier(.22, 1, .36, 1); }
+.notif-head { display: flex; align-items: center; gap: 8px; padding: 14px 12px 10px 18px; border-bottom: 1px solid var(--line); }
+.notif-head h3 { margin: 0; font-family: var(--display); font-size: 20px; flex: 1; }
+.notif-tools { display: flex; align-items: center; gap: 6px; }
+.small-note { font-size: 12px; }
+.notif-list { overflow-y: auto; padding: 4px 10px 16px; overscroll-behavior: contain; }
+.notif-list .nav-group { margin: 14px 8px 6px; }
+.notif, .popup {
+  display: flex; align-items: flex-start; justify-content: flex-start; gap: 12px; width: 100%; text-align: left; white-space: normal; padding: 12px; border-radius: 16px;
+  background: var(--card); color: var(--text); border: 1px solid transparent; font-weight: 400; min-height: 0; margin-bottom: 6px;
+}
+.notif:hover { background: #fff; border-color: var(--line); }
+.notif.unread { border-color: var(--peach); background: linear-gradient(90deg, var(--peach-soft), #fff 70%); }
+.notif-text { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+.notif-text b { font-size: 14px; color: var(--cocoa); }
+.notif-text span { color: var(--cocoa-soft); overflow-wrap: anywhere; }
+.notif-text small { color: var(--muted); font-size: 12px; }
+.notif-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--peach-soft); color: var(--orange-deep); }
+.notif-ic.new { background: var(--orange); color: var(--cocoa); }
+.notif-ic.ok { background: var(--ok-bg); color: var(--ok); }
+.notif-ic.bad { background: var(--bad-bg); color: var(--bad); }
+.notif-ic .i { width: 18px; height: 18px; }
+
+.popups {
+  position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 64px); left: 12px; right: 12px; display: grid; gap: 8px; pointer-events: none;
+}
+.popup {
+  pointer-events: auto; margin: 0; box-shadow: 0 12px 32px rgba(59, 42, 34, .18), 0 2px 6px rgba(59, 42, 34, .08); border-color: var(--line);
+  background: rgba(255, 255, 255, .92); backdrop-filter: blur(14px) saturate(1.4); animation: popup-in .45s cubic-bezier(.34, 1.4, .64, 1);
+}
+.popup:hover { background: #fff; }
+.popup.out { animation: popup-out .26s ease-in forwards; }
+@keyframes popup-in { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
+@keyframes popup-out { to { opacity: 0; transform: translateY(-10px) scale(.97); } }
+
+@media (min-width: 900px) {
+  .notif-panel { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: 420px; border-radius: 24px 0 0 24px; }
+  .notif-panel[open] { animation: drawer-in .32s cubic-bezier(.22, 1, .36, 1); }
+  .popups { top: 20px; left: auto; right: 20px; width: 360px; }
+}
+@keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } }

@@ -2,9 +2,9 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
-import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, todayIST, weekdayDates } from '../dates.js'
+import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayDates } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
-import { notify } from '../notify.js'
+import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { roundRupee } from '../money.js'
 import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
@@ -66,7 +66,10 @@ customerRouter.post('/orders', async (req, res) => {
     req.body,
   )
   const userId = req.user!.id
-  if (body.deliveryDate < todayIST()) throw badRequest('The delivery date is in the past.', [{ path: 'deliveryDate', message: 'Pick a future date' }])
+  // Orders placed before midnight IST are delivered from the next day.
+  if (body.deliveryDate < nextDeliveryDayIST()) {
+    throw badRequest('Orders are delivered from tomorrow. Please pick tomorrow or a later date.', [{ path: 'deliveryDate', message: 'Pick tomorrow or later' }])
+  }
 
   const created = await tx(async (db) => {
     const addr = await one('SELECT * FROM addresses WHERE id = $1 AND user_id = $2', [body.addressId, userId], db)
@@ -166,7 +169,19 @@ customerRouter.post('/orders', async (req, res) => {
       )
     }
     const when = new Date(`${body.deliveryDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    await notify(userId, 'ORDER_PLACED', 'Order placed', `We've received your order for ${when}. We'll WhatsApp you the invoice to pay, and confirm your order once it's paid.`, db)
+    await notify(userId, 'ORDER_PLACED', 'Order placed, awaiting payment', `We've received your order for ${when}. We'll WhatsApp you the invoice to pay, and confirm your order once it's paid.`, db)
+    const who = await one('SELECT name FROM users WHERE id = $1', [userId], db)
+    await notifyAdmins(
+      {
+        type: 'ORDER_PLACED',
+        title: `New order · ${who?.name ?? 'Customer'}`,
+        body: `#${order!.id.slice(-6)} for ${when} · ${rupeesText(total)} · ${lines.map((l) => `${l.quantity} × ${l.p.name}`).join(', ')}${total > 0 ? ' · send the invoice' : ' · already covered, confirm it'}`,
+        orderId: order!.id,
+        customerId: userId,
+        actorId: userId,
+      },
+      db,
+    )
     return (await orders('WHERE o.id = $1', [order!.id], '', db))[0]
   })
   ok(res, created, 201)
@@ -272,7 +287,7 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
     req.body,
   )
   const userId = req.user!.id
-  if (body.startDate < addDays(todayIST(), 1)) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
+  if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
   if (body.startDate > addDays(todayIST(), 60)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
   const p = await one('SELECT * FROM products WHERE id = $1 AND is_active', [body.dishId])
   const sizing = p && readSizing(p.sizing)
@@ -292,12 +307,13 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   const row = await tx(async (db) => {
     const s = await one(
       `INSERT INTO subscriptions (user_id, product_id, plan_name, term, portion, delivery_day, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'ACTIVE') RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'PENDING') RETURNING *`,
       [userId, p.id, planName, body.term, { ...portion, ...price }, body.startDate, endDate, body.isAutoRenew, price.total],
       db,
     )
     const when = new Date(`${body.startDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    await notify(userId, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${TERMS[body.term].label.toLowerCase()} ${p.name} starts on ${when}.`, db)
+    await notify(userId, 'SUBSCRIPTION_CREATED', 'Plan booked, awaiting payment', `Your ${TERMS[body.term].label.toLowerCase()} ${p.name} from ${when} is booked. We'll WhatsApp you the details to pay, and confirm your plan once it's paid.`, db)
+    await subscriptionBooked(s!, planName, userId, db)
     return s
   })
   ok(res, subscription(row), 201)
@@ -316,7 +332,7 @@ customerRouter.post('/subscriptions', async (req, res) => {
     req.body,
   )
   if (body.endDate < body.startDate) throw badRequest('The end date is before the start date.')
-  if (body.startDate < todayIST()) throw badRequest('The start date is in the past.')
+  if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')
   let deliveryDay = body.deliveryDay ?? null
@@ -327,15 +343,33 @@ customerRouter.post('/subscriptions', async (req, res) => {
   const row = await tx(async (db) => {
     const s = await one(
       `INSERT INTO subscriptions (user_id, meal_plan_id, delivery_day, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE') RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING') RETURNING *`,
       [req.user!.id, plan.id, deliveryDay, body.startDate, body.endDate, body.isAutoRenew, plan.price * monthsBetween(body.startDate, body.endDate)],
       db,
     )
-    await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${plan.name} subscription starts on ${body.startDate}.`, db)
+    await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Plan booked, awaiting payment', `Your ${plan.name} from ${shortDay(body.startDate)} is booked. We'll WhatsApp you the details to pay, and confirm your plan once it's paid.`, db)
+    await subscriptionBooked(s!, plan.name, req.user!.id, db)
     return s
   })
   ok(res, subscription({ ...row, meal_plan_name: plan.name }), 201)
 })
+
+/** Tells the admin app a new plan is waiting for payment. */
+async function subscriptionBooked(s: any, name: string, userId: string, db: Queryable) {
+  const who = await one('SELECT name FROM users WHERE id = $1', [userId], db)
+  await notifyAdmins(
+    {
+      type: 'SUBSCRIPTION_CREATED',
+      title: `New plan · ${who?.name ?? 'Customer'}`,
+      body: `${name} from ${shortDay(s.start_date)} · ${rupeesText(s.price)} · collect payment, then start it`,
+      area: 'owner',
+      subscriptionId: s.id,
+      customerId: userId,
+      actorId: userId,
+    },
+    db,
+  )
+}
 
 /**
  * Self-serve controls: pause (until a date, or until resumed), resume, skip or un-skip one delivery,
@@ -358,7 +392,8 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
   const result = await tx(async (db) => {
     const s = await one('SELECT * FROM subscriptions WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, req.user!.id], db)
     if (!s) throw notFound('Subscription not found')
-    const tomorrow = addDays(todayIST(), 1)
+    // Cut-off is midnight IST: until 12 am, changes still reach tomorrow's delivery.
+    const tomorrow = nextDeliveryDayIST()
     // An open-ended pause doesn't move the end date until it's resumed, so a paused subscription
     // stays changeable (resumable) even after its original end date.
     if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.status === 'ACTIVE' && s.end_date < tomorrow)) {
@@ -406,7 +441,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       }
       case 'skip': {
         if (s.status !== 'ACTIVE') throw badRequest('Resume this subscription before skipping a delivery.')
-        if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery.")
+        if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery. Changes for a day close at 12 am the night before.")
         if (!deliversOn(s.delivery_day, body.date)) throw badRequest('That date is not one of your delivery days.')
         if (body.date < s.start_date || body.date > s.end_date) throw badRequest('That date is outside your subscription.')
         if (skipped.includes(body.date)) throw badRequest('That delivery is already skipped.')
@@ -420,7 +455,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       }
       case 'unskip': {
         if (!skipped.includes(body.date)) throw badRequest('That delivery is not skipped.')
-        if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery.")
+        if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery. Changes for a day close at 12 am the night before.")
         set.skipped_dates = skipped.filter((d) => d !== body.date)
         set.end_date = addDays(s.end_date, -step)
         note = `The delivery on ${body.date} is back on.`
@@ -468,6 +503,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
     const plan = row!.meal_plan_id ? await one('SELECT name FROM meal_plans WHERE id = $1', [row!.meal_plan_id], db) : null
     const name = row!.plan_name ?? plan?.name
     await notify(req.user!.id, 'SUBSCRIPTION_UPDATED', `${name ?? 'Subscription'} updated`, note, db)
+    await notifyAdmins({ type: 'SUBSCRIPTION_UPDATED', title: `Plan changed by ${req.user!.name}`, body: `${name ?? 'Meal plan'} · ${note}`, area: 'owner', subscriptionId: s.id, customerId: req.user!.id, actorId: req.user!.id }, db)
     return { ...row, meal_plan_name: name }
   })
   ok(res, subscription(result))
@@ -511,6 +547,10 @@ customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
               updated_at = now()
         WHERE id = $1`,
       [order.id, inserted.amount],
+      db,
+    )
+    await notifyAdmins(
+      { type: 'ORDER_UPDATED', title: `Kindness added · ${req.user!.name}`, body: `#${order.id.slice(-6)} · ${campaign.name} +${rupeesText(inserted.amount)}, refresh the invoice if you sent it`, orderId: order.id, customerId: req.user!.id, actorId: req.user!.id },
       db,
     )
     return inserted

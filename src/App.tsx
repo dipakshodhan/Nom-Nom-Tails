@@ -10,6 +10,7 @@ import {
   createRoutesFromElements,
 } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
+import NotificationPopups from './components/NotificationPopups'
 import SeoManager from './components/SeoManager'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
@@ -52,6 +53,7 @@ function Root() {
       <AuthProvider>
         <CartProvider>
           <ToastProvider>
+            <NotificationPopups />
             <Outlet />
           </ToastProvider>
         </CartProvider>
