@@ -23,7 +23,7 @@ import {
 import InstallPrompt from '../components/InstallPrompt'
 import InviteFriendsCard from '../components/InviteFriendsCard'
 import KindnessImpactCard from '../components/KindnessImpactCard'
-import { GiPawPrint, GiSittingDog } from 'react-icons/gi'
+import { GiSittingDog } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { usePwaInstall } from '../hooks/usePwaInstall'
 import EmptyArt from '../components/EmptyArt'
@@ -39,7 +39,7 @@ export default function Profile() {
   if (!user) {
     return (
       <div className="min-h-[calc(100svh-7rem)] bg-gray-50 flex flex-col items-center justify-center px-6 text-center">
-        <EmptyArt icon={<GiPawPrint size={44} />} />
+        <EmptyArt />
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to Nom Nom Tails</h2>
         <p className="text-gray-400 text-sm mb-8">Login or create an account to manage your orders and profile</p>
         <button

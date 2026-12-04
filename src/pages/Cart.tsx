@@ -18,7 +18,7 @@ export default function Cart() {
   if (items.length === 0) {
     return (
       <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[70vh] text-center">
-        <EmptyArt icon={<FiShoppingBag size={38} />} />
+        <EmptyArt />
         <h2 className="text-xl font-bold text-gray-800 mb-2">Your cart is empty</h2>
         <p className="text-gray-400 text-sm mb-6 text-center">Add some delicious meals for your furry friend!</p>
         <button

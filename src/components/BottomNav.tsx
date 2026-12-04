@@ -29,7 +29,11 @@ export default function BottomNav() {
                     isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
                   }`}
                 />
-                <span className={`relative transition-transform duration-300 ${isActive ? '-translate-y-px animate-wiggle' : ''}`}>
+                <span
+                  // The cart icon wags each time something goes in.
+                  key={item.isCart ? `cart-${totalItems}` : undefined}
+                  className={`relative transition-transform duration-300 ${isActive || (item.isCart && totalItems > 0) ? 'animate-wiggle' : ''} ${isActive ? '-translate-y-px' : ''}`}
+                >
                   {item.icon(22)}
                 </span>
                 {item.isCart && <CartBadge count={totalItems} className="absolute -top-1.5 -right-2" />}

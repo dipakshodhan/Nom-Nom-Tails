@@ -1,6 +1,7 @@
 import PincodeChecker from '../components/PincodeChecker'
 import { GiCookingPot, GiPawHeart, GiPawPrint } from 'react-icons/gi'
 import BrandLogo from '../components/BrandLogo'
+import Puppy from '../components/Puppy'
 import CommunityStory from '../components/CommunityStory'
 import type React from 'react'
 import { useEffect, useState } from 'react'
@@ -122,10 +123,16 @@ export default function Home() {
               </button>
             )}
           </div>
+          <div className="flex items-end justify-between gap-2">
           <p className="text-gray-500 text-sm md:text-base mt-0.5 md:mt-1">
             <span className="font-display font-bold text-orange-700">Full bowls. Wagging tails.</span>{' '}
             What would your furry friend like today?
           </p>
+          {/* Our puppy peeks up over the cards below. */}
+          <div className="shrink-0 -mb-4 md:-mb-6 relative z-10 overflow-hidden pt-1">
+            <Puppy peek size={64} className="pup-peek-in md:w-[84px] md:h-auto" />
+          </div>
+          </div>
         </div>
 
         {lastOrder && <ReorderCard order={lastOrder} />}

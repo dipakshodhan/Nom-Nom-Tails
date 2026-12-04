@@ -1,10 +1,21 @@
 import type { ReactNode } from 'react'
+import Puppy from './Puppy'
 
 /**
- * The picture on an empty screen: a brand-orange bubble with an icon that gently floats while soft
- * rings ripple out behind it. Replaces emoji, which look different (and off-brand) on every phone.
+ * The picture on an empty screen: by default our wagging puppy in a peach bubble, or a brand-orange
+ * bubble with an icon. Soft rings ripple out behind either.
  */
-export default function EmptyArt({ icon, className = '' }: { icon: ReactNode; className?: string }) {
+export default function EmptyArt({ icon, className = '' }: { icon?: ReactNode; className?: string }) {
+  if (!icon) {
+    return (
+      <div className={`relative w-32 h-32 mx-auto mb-4 ${className}`} aria-hidden>
+        <span className="absolute inset-2 rounded-full bg-orange-100 animate-ripple" />
+        <span className="absolute inset-2 rounded-full bg-orange-100 animate-ripple [animation-delay:1.2s]" />
+        <span className="absolute inset-2 rounded-full bg-peach" />
+        <Puppy size={104} className="absolute left-1/2 bottom-0 -translate-x-1/2" />
+      </div>
+    )
+  }
   return (
     <div className={`relative w-24 h-24 mx-auto mb-5 ${className}`} aria-hidden>
       <span className="absolute inset-0 rounded-full bg-orange-200 animate-ripple" />

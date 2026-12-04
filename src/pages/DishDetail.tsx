@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FiAlertTriangle, FiArrowLeft, FiMinus, FiPlus } from 'react-icons/fi'
-import { GiPawPrint } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
@@ -76,7 +75,7 @@ export default function DishDetail() {
   if (notFound && !item) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
-        <EmptyArt icon={<GiPawPrint size={44} />} />
+        <EmptyArt />
         <p className="font-bold text-gray-800">This dish isn't on the menu right now.</p>
         <button onClick={() => navigate('/')} className="mt-4 bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">
           See the menu
