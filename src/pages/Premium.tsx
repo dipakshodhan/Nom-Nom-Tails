@@ -1,3 +1,4 @@
+import PageHero from '../components/PageHero'
 import ShareButton from '../components/ShareButton'
 import { pageUrl } from '../lib/share'
 import type React from 'react'
@@ -87,18 +88,21 @@ export default function Premium() {
 
   return (
     <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6 pb-8">
-      <div className="pt-6 pb-4 md:pt-10 md:pb-6">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">
-            {firstPet ? `${firstPet.name}'s corner` : 'My Pet'}
-          </h1>
+      <PageHero
+        wide
+        tone="orange"
+        className="mb-5 md:pt-6 md:mb-7"
+        eyebrow="My pet"
+        title={firstPet ? `${firstPet.name}'s corner` : 'Your furbaby'}
+        sub="Profile, daily meals and plan in one place."
+        right={
           <ShareButton
             variant="pill"
+            className="!px-3 !py-1 text-xs"
             share={{ url: pageUrl('/premium'), title: 'Furbaby meal plans | Nom Nom Tails', text: 'Fresh daily meals for furbabies from Nom Nom Tails, delivered in North Bengaluru 🐾' }}
           />
-        </div>
-        <p className="text-gray-500 text-sm md:text-base mt-1">Your furbaby's profile, daily meals and plan, all in one place.</p>
-      </div>
+        }
+      />
 
       <div className="md:grid md:grid-cols-2 md:gap-6">
         {/* 1. Your dog */}
@@ -120,7 +124,7 @@ export default function Premium() {
                   <button
                     key={pet.id}
                     onClick={() => navigate('/pets')}
-                    className="lift w-full text-left bg-white rounded-2xl shadow-sm p-3.5 flex items-center gap-3"
+                    className="lift w-full text-left bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-3.5 flex items-center gap-3"
                   >
                     <span className="w-12 h-12 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-display text-xl shrink-0">
                       {pet.name.charAt(0).toUpperCase()}
@@ -166,7 +170,7 @@ export default function Premium() {
                   <button
                     key={s.id}
                     onClick={() => navigate('/subscriptions')}
-                    className="lift w-full text-left bg-white rounded-2xl shadow-sm p-3.5 flex items-center gap-3"
+                    className="lift w-full text-left bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-3.5 flex items-center gap-3"
                   >
                     <span className="w-12 h-12 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">
                       <FiRepeat size={20} />
@@ -185,7 +189,7 @@ export default function Premium() {
               })}
             </div>
           ) : (
-            <div className="bg-white rounded-2xl shadow-sm p-4">
+            <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4">
               <p className="font-bold text-gray-900 text-sm">No plan yet</p>
               <p className="text-xs text-gray-500 mt-0.5">
                 Try a dish for a day, then save with a weekly or monthly plan. Pause or skip any time.
@@ -219,7 +223,7 @@ export default function Premium() {
                   key={d.id}
                   to={`/dish/${d.slug || d.id}`}
                   state={{ product: d }}
-                  className="stagger lift bg-white rounded-2xl shadow-sm overflow-hidden flex"
+                  className="stagger lift bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden flex"
                   style={{ '--i': i } as React.CSSProperties}
                 >
                   {d.imageUrl ? (

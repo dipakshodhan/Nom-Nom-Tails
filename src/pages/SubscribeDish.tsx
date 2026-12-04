@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiCheck, FiMapPin, FiRefreshCw } from 'react-icons/fi'
+import { FiCheck, FiMapPin, FiRefreshCw } from 'react-icons/fi'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
 import { useAddresses } from '../hooks/useAddresses'
@@ -8,6 +8,7 @@ import { ApiError, SubscriptionsApi } from '../lib/api'
 import { grams, mealOptions, mealsText, rupees, termPrice } from '../lib/sizing'
 import { addonsPrice, chosenAddons } from '../lib/addons'
 import type { PlanTerm, PortionStyle, Product } from '../types'
+import PageHero from '../components/PageHero'
 
 const subscriptionsApi = new SubscriptionsApi()
 
@@ -113,14 +114,9 @@ export default function SubscribeDish() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-lg mx-auto px-4 pb-10">
-        <div className="pt-6 pb-4 flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-gray-100" aria-label="Back">
-            <FiArrowLeft size={20} className="text-gray-700" />
-          </button>
-          <h1 className="text-xl font-bold text-gray-900">Subscribe</h1>
-        </div>
+        <PageHero wide back className="mb-4" eyebrow="Meal plan" title="Subscribe" sub="Pick a start day and how long." />
 
-        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex gap-3">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4 flex gap-3">
           {product.imageUrl ? (
             <img src={product.imageUrl} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
           ) : (
@@ -144,7 +140,7 @@ export default function SubscribeDish() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4">
           <p className="text-sm font-semibold text-gray-800 mb-3">Plan</p>
           <div className={`grid gap-2 ${sizing.terms.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {sizing.terms.map((t) => {
@@ -168,7 +164,7 @@ export default function SubscribeDish() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4">
           <p className="text-sm font-semibold text-gray-800 mb-3">First delivery</p>
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
             {starts.map((d) => (
@@ -192,7 +188,7 @@ export default function SubscribeDish() {
         </div>
 
         {price && (
-          <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 text-sm">
+          <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4 text-sm">
             <p className="font-semibold text-gray-800 mb-3">Price</p>
             <div className="flex justify-between text-gray-600 mb-1.5">
               <span>Meals · {price.days} days</span>
@@ -211,7 +207,7 @@ export default function SubscribeDish() {
           </div>
         )}
 
-        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex items-start gap-3">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4 flex items-start gap-3">
           <FiMapPin className="text-orange-700 mt-0.5 shrink-0" />
           <div className="text-sm flex-1 min-w-0">
             {address ? (
@@ -228,7 +224,7 @@ export default function SubscribeDish() {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 flex items-center justify-between gap-3">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <FiRefreshCw className="text-orange-700" />
             <div>

@@ -5,12 +5,10 @@ import { useNavigate } from 'react-router-dom'
 import {
   FiBell,
   FiCalendar,
-  FiCamera,
   FiChevronRight,
   FiClock,
   FiDownload,
   FiHeadphones,
-  FiHeart,
   FiLogOut,
   FiMapPin,
   FiRefreshCw,
@@ -24,6 +22,7 @@ import {
 } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
 import { POLICY_LINKS } from '../lib/policies'
+import PageHero from '../components/PageHero'
 import InstallPrompt from '../components/InstallPrompt'
 import InviteFriendsCard from '../components/InviteFriendsCard'
 import KindnessImpactCard from '../components/KindnessImpactCard'
@@ -74,86 +73,77 @@ export default function Profile() {
     navigate('/')
   }
 
-  const orderShortcuts: { label: string; icon: ReactNode; color: string; filter: string | null }[] = [
-    { label: 'Pending', icon: <FiClock size={22} />, color: 'bg-amber-100 text-amber-500', filter: 'PENDING' },
-    { label: 'Delivered', icon: <FiTruck size={22} />, color: 'bg-green-100 text-green-500', filter: 'DELIVERED' },
-    { label: 'Processing', icon: <FiRefreshCw size={22} />, color: 'bg-blue-100 text-blue-500', filter: 'CONFIRMED' },
-    { label: 'Cancelled', icon: <FiXCircle size={22} />, color: 'bg-red-100 text-red-500', filter: 'CANCELLED' },
-    { label: 'Wishlist', icon: <FiHeart size={22} />, color: 'bg-pink-100 text-pink-500', filter: null },
-    { label: 'Support', icon: <FiHeadphones size={22} />, color: 'bg-purple-100 text-purple-500', filter: null },
+  // Wishlist used to sit here but there is no wishlist, and Support opened the orders list; Support now goes to Contact.
+  const orderShortcuts: { label: string; icon: ReactNode; go: () => void }[] = [
+    { label: 'Pending', icon: <FiClock size={20} />, go: () => navigate('/orders', { state: { filter: 'PENDING' } }) },
+    { label: 'Processing', icon: <FiRefreshCw size={20} />, go: () => navigate('/orders', { state: { filter: 'CONFIRMED' } }) },
+    { label: 'Delivered', icon: <FiTruck size={20} />, go: () => navigate('/orders', { state: { filter: 'DELIVERED' } }) },
+    { label: 'Cancelled', icon: <FiXCircle size={20} />, go: () => navigate('/orders', { state: { filter: 'CANCELLED' } }) },
+    { label: 'Support', icon: <FiHeadphones size={20} />, go: () => navigate('/contact') },
   ]
 
   const menu: { icon: ReactNode; label: string; action: () => void }[] = [
-    { icon: <GiSittingDog size={18} />, label: 'My Pets', action: () => navigate('/pets') },
-    { icon: <FiCalendar size={18} />, label: 'My Meal Plans', action: () => navigate('/subscriptions') },
-    { icon: <FiUser size={18} />, label: 'Edit Profile', action: () => navigate('/profile/edit') },
-    { icon: <FiMapPin size={18} />, label: 'Shipping Address', action: () => navigate('/profile/address') },
+    { icon: <GiSittingDog size={18} />, label: 'My pets', action: () => navigate('/pets') },
+    { icon: <FiCalendar size={18} />, label: 'My meal plans', action: () => navigate('/subscriptions') },
+    { icon: <FiUser size={18} />, label: 'Edit profile', action: () => navigate('/profile/edit') },
+    { icon: <FiMapPin size={18} />, label: 'My addresses', action: () => navigate('/profile/address') },
     { icon: <FiBell size={18} />, label: 'Notifications', action: () => navigate('/profile/notifications') },
     { icon: <FiSettings size={18} />, label: 'Settings', action: () => navigate('/profile/settings') },
-    ...(canInstall ? [{ icon: <FiDownload size={18} />, label: 'Install App', action: () => setShowInstall(true) }] : []),
+    ...(canInstall ? [{ icon: <FiDownload size={18} />, label: 'Install app', action: () => setShowInstall(true) }] : []),
     { icon: <FiShare2 size={18} />, label: 'Share Nom Nom Tails', action: () => setShowShare(true) },
-    { icon: <FiPhone size={18} />, label: 'Contact Us', action: () => navigate('/contact') },
+    { icon: <FiPhone size={18} />, label: 'Contact us', action: () => navigate('/contact') },
     { icon: <FiFileText size={18} />, label: 'Policies & Terms', action: () => navigate('/policies') },
   ]
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="relative bg-orange-500 kibble pt-10 md:pt-14 pb-20 px-4 text-center overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-40 h-40 md:w-72 md:h-72 rounded-full bg-peach/40 animate-float" />
-        <div className="absolute bottom-8 left-8 w-6 h-6 rounded-full bg-cocoa" />
-        <div className="relative inline-block mb-3 animate-pop">
-          <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center shadow-lg border-4 border-white">
-            <span className="text-4xl font-bold text-orange-700">{user.name.charAt(0).toUpperCase()}</span>
-          </div>
-          <button className="absolute bottom-0 right-0 w-7 h-7 bg-white rounded-full shadow flex items-center justify-center border border-gray-100">
-            <FiCamera size={13} className="text-gray-500" />
-          </button>
-        </div>
-        <h1 className="text-2xl text-cocoa">{user.name}</h1>
-        <p className="text-cocoa/75 text-sm mt-0.5">{user.email}</p>
-        {user.isLoyalty && (
-          <span className="inline-block mt-1.5 bg-white/85 text-cocoa text-xs px-3 py-0.5 rounded-full">⭐ Loyalty Member</span>
-        )}
-      </div>
-      <div className="-mt-10 overflow-hidden">
-        <svg viewBox="0 0 390 40" className="w-full block" preserveAspectRatio="none" height="40">
-          <path d="M0,0 C130,40 260,40 390,0 L390,40 L0,40 Z" fill="var(--color-gray-50)" />
-        </svg>
-      </div>
-      <div className="px-4 -mt-2 max-w-lg md:max-w-2xl mx-auto pb-8">
+      <PageHero
+        className="md:max-w-2xl md:pt-8"
+        eyebrow={user.isLoyalty ? '⭐ Loyalty member' : 'My account'}
+        title={
+          <span className="flex items-center gap-3">
+            <span className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-orange-500 text-cocoa text-2xl font-black flex items-center justify-center shadow-md shadow-orange-500/30 animate-pop">
+              {user.name.charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 truncate">{user.name.split(' ')[0]}</span>
+          </span>
+        }
+        sub={<span className="block truncate">{user.email}</span>}
+      />
+      <div className="px-4 pt-4 max-w-lg md:max-w-2xl mx-auto pb-8">
         <KindnessImpactCard />
         <InviteFriendsCard />
-        <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-bold text-gray-800 text-base">My Orders</h2>
+            <h2 className="font-display font-extrabold text-cocoa text-lg">My orders</h2>
             <button onClick={() => navigate('/orders')} className="text-orange-700 text-sm font-medium flex items-center gap-0.5">
               View All <FiChevronRight size={14} />
             </button>
           </div>
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+          <div className="grid grid-cols-5 gap-1">
             {orderShortcuts.map((s) => (
               <button
                 key={s.label}
-                onClick={() => navigate('/orders', { state: { filter: s.filter } })}
-                className="group flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-gray-50 transition-colors"
+                onClick={s.go}
+                className="group flex flex-col items-center gap-1.5 py-1 rounded-xl hover:bg-orange-50 transition-colors"
               >
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-3 ${s.color}`}>{s.icon}</div>
-                <span className="text-xs text-gray-600 font-medium text-center leading-tight">{s.label}</span>
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105">{s.icon}</div>
+                <span className="text-[11px] text-cocoa font-bold text-center leading-tight">{s.label}</span>
               </button>
             ))}
           </div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden mb-4">
           {menu.map((m, i) => (
             <button
               key={m.label}
               onClick={m.action}
               className={`group w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50 transition-colors ${
-                i < menu.length - 1 ? 'border-b border-gray-50' : ''
+                i < menu.length - 1 ? 'border-b border-orange-50' : ''
               }`}
             >
-              <span className="text-gray-400 group-hover:text-orange-700 transition-colors">{m.icon}</span>
-              <span className="flex-1 text-gray-700 font-medium text-sm">{m.label}</span>
+              <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:bg-orange-100">{m.icon}</span>
+              <span className="flex-1 text-cocoa font-semibold text-sm">{m.label}</span>
               <FiChevronRight size={16} className="text-gray-300 transition-transform group-hover:translate-x-1" />
             </button>
           ))}

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  FiArrowLeft,
   FiBriefcase,
   FiCalendar,
   FiCheck,
@@ -33,6 +32,7 @@ import { addonsText, lineId } from '../lib/addons'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
 import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponCheck, DishAvailability, Rewards } from '../types'
 import Puppy from '../components/Puppy'
+import PageHero from '../components/PageHero'
 import { pawConfetti } from '../lib/pawFx'
 
 /** Orders placed before midnight (India time) are delivered from the next day. */
@@ -444,19 +444,14 @@ export default function Checkout() {
 
   return (
     <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-8">
-      <div className="pt-6 pb-4 flex items-center gap-3">
-        <button onClick={() => navigate('/cart')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-          <FiArrowLeft size={20} className="text-gray-700" />
-        </button>
-        <h1 className="text-xl font-bold text-gray-900">Checkout</h1>
-      </div>
+      <PageHero wide back="/cart" className="mb-4" eyebrow="Almost there" title="Checkout" sub="Address, delivery day, then pay." />
 
       {/* Delivery address */}
-      <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
+      <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-4 overflow-hidden">
         <div className="px-4 pt-4 pb-2 border-b border-gray-50 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FiMapPin size={16} className="text-orange-700" />
-            <h3 className="font-bold text-gray-800 text-sm">Delivery Address</h3>
+            <h3 className="font-display font-extrabold text-cocoa text-base">Delivery address</h3>
           </div>
           {addresses.length > 0 && (
             <button onClick={() => navigate('/profile/address')} className="text-xs text-orange-700 font-semibold">
@@ -678,7 +673,7 @@ export default function Checkout() {
 
       {/* Order summary */}
       <div className="bg-white rounded-2xl p-4 shadow-sm mb-4">
-        <h3 className="font-semibold text-gray-800 mb-3 text-sm">Order Summary</h3>
+        <h3 className="font-display font-extrabold text-cocoa text-base mb-3">Order summary</h3>
         <div className="flex flex-col gap-2">
           {items.map((item) => {
             const thing = item.dish ?? item.product!
@@ -824,10 +819,10 @@ export default function Checkout() {
 
       {/* Campaigns */}
       {campaigns.length > 0 && (
-        <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-4 overflow-hidden">
           <div className="px-4 pt-4 pb-3 border-b border-gray-50 flex items-center gap-2">
             <FiHeart size={16} className="text-orange-700" />
-            <h3 className="font-bold text-gray-800 text-sm">Support a Cause</h3>
+            <h3 className="font-display font-extrabold text-cocoa text-base">Support a Cause</h3>
           </div>
           <div className="divide-y divide-gray-50">
             <button
@@ -929,7 +924,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
   const rupees = toRupees(price)
   const set = (n: number) => onChange(Math.max(0, Math.min(99, n)))
   return (
-    <div className="bg-white rounded-2xl shadow-sm mb-4 overflow-hidden border border-orange-100">
+    <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-4 overflow-hidden border border-orange-100">
       <div className="px-4 pt-4 pb-3 flex items-start gap-3">
         <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-2xl flex-shrink-0" aria-hidden="true">
           🐕

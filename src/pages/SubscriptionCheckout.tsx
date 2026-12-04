@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiCalendar, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi'
+import { FiCalendar, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
 import { SubscriptionsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
 import type { Day, MealPlan } from '../types'
 import { showFallbackImage, FALLBACK_IMG } from '../lib/fallbackImage'
+import PageHero from '../components/PageHero'
 
 const SHORT_DAY: Record<Day, string> = {
   SUNDAY: 'Sun',
@@ -137,14 +138,9 @@ export default function SubscriptionCheckout() {
 
   return (
     <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-10">
-      <div className="pt-6 pb-4 flex items-center gap-3">
-        <button onClick={() => navigate('/premium')} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-          <FiArrowLeft size={20} className="text-gray-700" />
-        </button>
-        <h1 className="text-xl font-bold text-gray-900">Subscription Checkout</h1>
-      </div>
+      <PageHero wide back="/premium" className="mb-4" eyebrow="Almost there" title="Plan checkout" sub="Confirm your plan, then pay." />
 
-      <div className="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
+      <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden mb-4">
         <img
           src={plan.imageUrl || FALLBACK_IMG}
           alt={plan.name}
@@ -173,7 +169,7 @@ export default function SubscriptionCheckout() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4">
         <p className="text-sm font-semibold text-gray-800 mb-3">Subscription Duration</p>
         <div className="flex gap-2 mb-3">
           {DURATIONS.map((d) => (
@@ -196,7 +192,7 @@ export default function SubscriptionCheckout() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm pt-4 pb-4 mb-4">
+      <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm pt-4 pb-4 mb-4">
         <p className="text-sm font-semibold text-gray-800 mb-1 px-4 flex items-center gap-1.5">
           <FiCalendar size={14} className="text-orange-700" /> Delivery Days
         </p>
@@ -258,7 +254,7 @@ export default function SubscriptionCheckout() {
           </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
+      <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4">
         <button onClick={() => setAutoRenew((v) => !v)} className="w-full flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${autoRenew ? 'bg-orange-100' : 'bg-gray-100'}`}>

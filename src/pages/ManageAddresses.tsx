@@ -100,7 +100,7 @@ export default function ManageAddresses() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PageHeader title="Manage Addresses" right={null} />
+      <PageHeader title="My addresses" eyebrow="Delivery" sub="Where we bring the bowls." />
       <div className="max-w-lg mx-auto px-4 py-5 flex flex-col gap-3">
         {loading ? (
           <Spinner fullPage />
@@ -109,7 +109,7 @@ export default function ManageAddresses() {
             {addresses.map((a) => {
               const type = ADDRESS_TYPES[a.type]
               return (
-                <div key={a.id} className="bg-white rounded-2xl shadow-sm p-4">
+                <div key={a.id} className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4">
                   <div className="flex items-start justify-between mb-2">
                     <span className="flex items-center gap-1.5 text-xs font-bold text-orange-700 bg-orange-50 border border-orange-100 px-2 py-0.5 rounded-full">
                       {type.icon} {type.label}
@@ -138,13 +138,13 @@ export default function ManageAddresses() {
                   setSavedId(null)
                   setFormOpen(true)
                 }}
-                className="flex items-center gap-2 w-full bg-white rounded-2xl shadow-sm px-4 py-4 text-orange-700 font-semibold text-sm border-2 border-dashed border-orange-200 hover:border-orange-400 transition-colors"
+                className="flex items-center gap-2 w-full bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm px-4 py-4 text-orange-700 font-semibold text-sm border-2 border-dashed border-orange-200 hover:border-orange-400 transition-colors"
               >
                 <FiPlus size={18} /> Add New Address
               </button>
             )}
             {formOpen && (
-              <div className="bg-white rounded-2xl shadow-sm p-4">
+              <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4">
                 <h3 className="text-sm font-bold text-gray-800 mb-4">{editingId ? 'Edit Address' : 'Add New Address'}</h3>
                 <div className="flex gap-2 mb-4">
                   {(Object.keys(ADDRESS_TYPES) as AddressType[]).map((t) => (

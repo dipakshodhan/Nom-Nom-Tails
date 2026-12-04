@@ -27,9 +27,9 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings" eyebrow="Account" sub="Make the app work your way." />
       <div className="max-w-lg mx-auto px-4 py-6 flex flex-col gap-5">
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
           <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Preferences</p>
           <div className="px-4 pb-4 flex items-center justify-between">
             <div>
@@ -46,7 +46,7 @@ export default function Settings() {
             />
           </div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
           <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Legal</p>
           {legal.map((l, i) => (
             <button
@@ -60,7 +60,7 @@ export default function Settings() {
             </button>
           ))}
         </div>
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
           <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Data</p>
           <div className="px-4 pb-4">
             {confirmClear ? (
@@ -89,7 +89,7 @@ export default function Settings() {
             )}
           </div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm px-4 py-4">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm px-4 py-4">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">About</p>
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">App Version</span>

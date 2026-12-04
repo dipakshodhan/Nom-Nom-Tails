@@ -1,3 +1,5 @@
+import PageHero from '../components/PageHero'
+import Puppy from '../components/Puppy'
 import BrandLogo from '../components/BrandLogo'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -56,10 +58,9 @@ export default function Signup() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
-      <div className="flex flex-col items-center pt-12 pb-6 px-6">
-        <BrandLogo variant="stacked" className="h-32 w-auto mb-4 animate-pop" />
-        <h1 className="text-2xl font-bold text-gray-900">Create account</h1>
-        <p className="text-gray-400 text-sm mt-1 text-center">Join Nom Nom Tails and treat your furbaby!</p>
+      <div className="w-full max-w-sm mx-auto px-4 pt-8 pb-5">
+        <BrandLogo className="h-10 w-auto mb-4 mx-auto animate-pop" />
+        <PageHero wide tone="orange" eyebrow="Join the pack" title="Create account" sub="Treat your furbaby to fresh home-cooked meals." art={<Puppy size={92} excited className="w-[78px] md:w-[92px] h-auto mb-1" />} />
       </div>
       <div className="flex-1 bg-white rounded-t-3xl px-6 pt-8 pb-10 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         <form onSubmit={onSubmit} className="flex flex-col gap-4 max-w-sm mx-auto">

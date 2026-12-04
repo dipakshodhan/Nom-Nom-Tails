@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FiAlertCircle, FiBell, FiPackage } from 'react-icons/fi'
 import PageHeader from '../components/PageHeader'
+import EmptyArt from '../components/EmptyArt'
 import { useAuth } from '../context/AuthContext'
 import { NotificationsApi } from '../lib/api'
 import type { AppNotification } from '../types'
@@ -60,18 +61,16 @@ export default function Notifications() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PageHeader title="Notifications" right={null} />
+      <PageHeader title="Notifications" eyebrow="Updates" sub="Orders, plans and payments." />
       <div className="max-w-lg md:max-w-2xl mx-auto px-4 py-4">
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <div className="w-8 h-8 border-2 border-orange-400 border-t-transparent rounded-full animate-spin" />
           </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center py-24 text-center">
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-              <FiBell size={28} className="text-gray-300" />
-            </div>
-            <p className="text-gray-500 font-medium">No notifications yet</p>
+          <div className="flex flex-col items-center py-12 text-center">
+            <EmptyArt />
+            <p className="text-gray-800 font-bold">No notifications yet</p>
             <p className="text-gray-400 text-sm mt-1">We'll let you know when your order is delivered</p>
           </div>
         ) : (
@@ -79,7 +78,7 @@ export default function Notifications() {
             {items.map((n) => (
               <div
                 key={n.id}
-                className={`animate-fade-up flex items-start gap-3 bg-white rounded-2xl px-4 py-3.5 shadow-sm border ${
+                className={`animate-fade-up flex items-start gap-3 bg-white rounded-3xl px-4 py-3.5 shadow-sm border ${
                   n.isRead ? 'border-gray-50' : 'border-orange-100'
                 }`}
               >
