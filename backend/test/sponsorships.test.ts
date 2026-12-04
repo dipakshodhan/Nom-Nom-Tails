@@ -114,6 +114,25 @@ describe('sponsor meals for streeties', () => {
     // Admin order list shows them, so they can be invoiced and confirmed.
     const list = (await request(app).get('/api/admin/orders').set(auth(owner))).body.data
     assert.equal(list.filter((o: any) => o.kind === 'SPONSORSHIP').length, 2)
+    // Customer view: not counted as food orders; first/last order dates stay empty.
+    const ashaId = list[0].customer.id
+    const detail = (await request(app).get(`/api/admin/users/${ashaId}`).set(auth(owner))).body.data
+    assert.equal(detail.stats.orders, 0)
+    assert.equal(detail.stats.sponsorships, 2)
+    assert.equal(detail.stats.firstOrder, null)
+    const users = (await request(app).get('/api/admin/users').set(auth(owner))).body.data
+    assert.equal(users.find((u: any) => u.id === ashaId).orderCount ?? 0, 0)
+  })
+
+  test('an unpaid sponsorship reminder does not mention a delivery', async () => {
+    const s = (await sponsor(4)).body.data
+    const tracker = (await request(app).get('/api/admin/payments').set(auth(owner))).body.data
+    const row = tracker.pending.find((x: any) => x.id === s.id)
+    assert.equal(row.sponsorship, true)
+    assert.equal(row.label, '4 streetie meals sponsored')
+    await request(app).post('/api/admin/payments/remind').set(auth(owner)).send({ kind: 'order', id: s.id })
+    const note = (await pool.query("SELECT body FROM notifications WHERE type = 'PAYMENT_REMINDER' ORDER BY created_at DESC LIMIT 1")).rows[0]
+    assert.match(note.body, /the 4 streetie meals you sponsored/)
   })
 
   test('paused when the owner switches community meals off', async () => {

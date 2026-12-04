@@ -607,7 +607,7 @@ adminRouter.get('/users', async (req, res) => {
   const search = typeof req.query.search === 'string' ? `%${req.query.search.toLowerCase()}%` : null
   const rows = await query(
     `SELECT u.id, u.name, u.email, u.phone, u.role, u.is_loyalty, u.is_active, u.created_at,
-            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id)::int AS order_count,
+            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.kind = 'FOOD')::int AS order_count,
             (SELECT COALESCE(SUM(total_amount),0) FROM orders o WHERE o.user_id = u.id AND o.status <> 'CANCELLED')::bigint AS total_spent
        FROM users u
       ${search ? 'WHERE lower(u.name) LIKE $1 OR lower(u.email) LIKE $1 OR COALESCE(u.phone, \'\') LIKE $1' : ''}
