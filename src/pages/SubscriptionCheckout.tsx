@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { SubscriptionsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
 import type { Day, MealPlan } from '../types'
+import { showFallbackImage, FALLBACK_IMG } from '../lib/fallbackImage'
 
 const SHORT_DAY: Record<Day, string> = {
   SUNDAY: 'Sun',
@@ -145,12 +146,10 @@ export default function SubscriptionCheckout() {
 
       <div className="bg-white rounded-2xl shadow-sm overflow-hidden mb-4">
         <img
-          src={plan.imageUrl || 'https://placehold.co/400x150/f97316/white?text=🐾'}
+          src={plan.imageUrl || FALLBACK_IMG}
           alt={plan.name}
           className="w-full h-36 object-cover"
-          onError={(e) => {
-            ;(e.target as HTMLImageElement).src = 'https://placehold.co/400x150/f97316/white?text=🐾'
-          }}
+          onError={showFallbackImage}
         />
         <div className="p-4">
           <div className="flex items-center justify-between">

@@ -15,7 +15,7 @@ export default function StickyCartBar() {
   const checkout = () => (user ? navigate('/checkout') : navigate('/login', { state: { from: '/checkout' } }))
   return (
     <div
-      className="md:hidden fixed left-3 right-3 z-40 animate-fade-up"
+      className="vt-cart-bar md:hidden fixed left-3 right-3 z-40 animate-fade-up"
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 4.25rem)' }}
     >
       <div className="flex items-center gap-2 bg-cocoa text-white rounded-2xl pl-2 pr-1.5 py-1.5 shadow-xl shadow-cocoa/25">

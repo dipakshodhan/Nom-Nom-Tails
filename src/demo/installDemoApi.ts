@@ -66,7 +66,8 @@ async function handle(method: string, path: string, headers: Headers, body: any,
   // Public endpoints
   if (method === 'GET' && path === '/api/products') return ok(products)
   if (method === 'GET' && path.startsWith('/api/products/')) {
-    const p = products.find((x) => x.id === decodeURIComponent(path.split('/').pop() ?? ''))
+    const key = decodeURIComponent(path.split('/').pop() ?? '')
+    const p = products.find((x) => x.id === key || x.slug === key.toLowerCase())
     return p ? ok(p) : fail('Product not found', 404)
   }
   if (method === 'GET' && path === '/api/meal-plans') return ok(mealPlans)

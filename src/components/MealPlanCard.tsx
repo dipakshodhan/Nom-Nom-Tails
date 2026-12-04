@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import FadeImage from './FadeImage'
 import { toRupees } from '../lib/money'
 import type { MealPlan } from '../types'
+import { showFallbackImage, FALLBACK_IMG } from '../lib/fallbackImage'
 
 interface Props {
   plan: MealPlan
@@ -14,16 +15,17 @@ interface Props {
 
 export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }: Props) {
   const [showMeals, setShowMeals] = useState(false)
+  const [fullText, setFullText] = useState(false)
+  // Long write-ups start as three lines with a "Read more", so cards stay easy to scan.
+  const long = (plan.description?.length ?? 0) > 160
   return (
     <div className="lift group bg-white rounded-2xl md:rounded-3xl shadow-sm overflow-hidden">
       <div className="relative overflow-hidden">
         <FadeImage
-          src={plan.imageUrl || 'https://placehold.co/400x200/f97316/white?text=🐾'}
+          src={plan.imageUrl || FALLBACK_IMG}
           alt={plan.name}
           className="w-full h-44 md:h-52 object-cover group-hover:scale-105"
-          onError={(e) => {
-            ;(e.target as HTMLImageElement).src = 'https://placehold.co/400x200/f97316/white?text=🐾'
-          }}
+          onError={showFallbackImage}
         />
         {plan.dishes.length > 0 && (
           <span className="absolute top-3 right-3 bg-black/50 text-white text-xs font-semibold px-2.5 py-1 rounded-full backdrop-blur-sm">
@@ -39,7 +41,12 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
             <span className="text-gray-400 font-normal text-xs">/mo</span>
           </span>
         </div>
-        <p className="text-gray-500 text-sm mb-3">{plan.description}</p>
+        <p className={`text-gray-500 text-sm ${long ? 'mb-1' : 'mb-3'} ${long && !fullText ? 'line-clamp-3' : ''}`}>{plan.description}</p>
+        {long && (
+          <button onClick={() => setFullText((v) => !v)} className="text-xs font-bold text-orange-700 hover:underline mb-3">
+            {fullText ? 'Show less' : 'Read more'}
+          </button>
+        )}
         {plan.dishes.length > 0 && (
           <div className="flex flex-wrap gap-1 mb-3">
             {plan.dishes.slice(0, 3).map((d) => (
@@ -75,9 +82,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
                     src={d.imageUrl}
                     alt={d.name}
                     className="w-12 h-12 rounded-lg object-cover flex-shrink-0"
-                    onError={(e) => {
-                      ;(e.target as HTMLImageElement).src = 'https://placehold.co/48/f97316/white?text=🍽'
-                    }}
+                    onError={showFallbackImage}
                   />
                 ) : (
                   <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center flex-shrink-0 text-xl">🍽</div>

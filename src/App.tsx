@@ -1,11 +1,21 @@
 import type { ReactNode } from 'react'
-import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import {
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+  ScrollRestoration,
+  createBrowserRouter,
+  createHashRouter,
+  createRoutesFromElements,
+} from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import NotificationPopups from './components/NotificationPopups'
 import SeoManager from './components/SeoManager'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
+import { enableViewTransitions } from './lib/viewTransitions'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import DeliveryAreas from './pages/DeliveryAreas'
@@ -28,52 +38,65 @@ import SubscribeDish from './pages/SubscribeDish'
 import SubscriptionCheckout from './pages/SubscriptionCheckout'
 import Subscriptions from './pages/Subscriptions'
 
-// Static hosts without SPA rewrites (e.g. a shared preview) can build with VITE_HASH_ROUTER=true.
-const Router = import.meta.env.VITE_HASH_ROUTER === 'true' ? HashRouter : BrowserRouter
-
-/** Entrance animation for screens outside the tabbed layout. */
+/** Entrance animation for screens outside the tabbed layout (browsers without view transitions). */
 function Animated({ children }: { children: ReactNode }) {
   return <div className="animate-page-in">{children}</div>
 }
 
-export default function App() {
+/** App-wide providers. Lives inside the router so every provider can use router hooks. */
+function Root() {
   return (
-    <Router>
+    <>
       <SeoManager />
+      {/* New pages open at the top; Back returns to where you were. */}
+      <ScrollRestoration />
       <AuthProvider>
         <CartProvider>
           <ToastProvider>
             <NotificationPopups />
-            <Routes>
-              <Route path="/login" element={<Animated><Login /></Animated>} />
-              <Route path="/signup" element={<Animated><Signup /></Animated>} />
-              <Route path="/orders" element={<Animated><Orders /></Animated>} />
-              <Route path="/profile/edit" element={<Animated><EditProfile /></Animated>} />
-              <Route path="/profile/address" element={<Animated><ManageAddresses /></Animated>} />
-              <Route path="/profile/notifications" element={<Animated><NotificationSettings /></Animated>} />
-              <Route path="/profile/settings" element={<Animated><Settings /></Animated>} />
-              <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
-              <Route path="/subscribe-dish" element={<Animated><SubscribeDish /></Animated>} />
-              <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
-              <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
-              <Route path="/pets" element={<Animated><Pets /></Animated>} />
-              <Route path="/pets/new" element={<Animated><PetProfile /></Animated>} />
-              <Route path="/pets/:id" element={<Animated><PetProfile key="edit" /></Animated>} />
-              <Route path="/subscriptions" element={<Animated><Subscriptions /></Animated>} />
-              <Route element={<AppLayout />}>
-                <Route index element={<Home />} />
-                <Route path="/premium" element={<Premium />} />
-                <Route path="/cart" element={<Cart />} />
-                <Route path="/kindness" element={<Kindness />} />
-                <Route path="/profile" element={<Profile />} />
-                <Route path="/checkout" element={<Checkout />} />
-                <Route path="/delivery-areas" element={<DeliveryAreas />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Outlet />
           </ToastProvider>
         </CartProvider>
       </AuthProvider>
-    </Router>
+    </>
   )
+}
+
+const routes = createRoutesFromElements(
+  <Route element={<Root />}>
+    <Route path="/login" element={<Animated><Login /></Animated>} />
+    <Route path="/signup" element={<Animated><Signup /></Animated>} />
+    <Route path="/orders" element={<Animated><Orders /></Animated>} />
+    <Route path="/profile/edit" element={<Animated><EditProfile /></Animated>} />
+    <Route path="/profile/address" element={<Animated><ManageAddresses /></Animated>} />
+    <Route path="/profile/notifications" element={<Animated><NotificationSettings /></Animated>} />
+    <Route path="/profile/settings" element={<Animated><Settings /></Animated>} />
+    <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
+    <Route path="/subscribe-dish" element={<Animated><SubscribeDish /></Animated>} />
+    <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
+    <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
+    <Route path="/pets" element={<Animated><Pets /></Animated>} />
+    <Route path="/pets/new" element={<Animated><PetProfile /></Animated>} />
+    <Route path="/pets/:id" element={<Animated><PetProfile key="edit" /></Animated>} />
+    <Route path="/subscriptions" element={<Animated><Subscriptions /></Animated>} />
+    <Route element={<AppLayout />}>
+      <Route index element={<Home />} />
+      <Route path="/premium" element={<Premium />} />
+      <Route path="/cart" element={<Cart />} />
+      <Route path="/kindness" element={<Kindness />} />
+      <Route path="/profile" element={<Profile />} />
+      <Route path="/checkout" element={<Checkout />} />
+      <Route path="/delivery-areas" element={<DeliveryAreas />} />
+    </Route>
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Route>,
+)
+
+// Static hosts without SPA rewrites (e.g. a shared preview) can build with VITE_HASH_ROUTER=true.
+const router = enableViewTransitions(
+  import.meta.env.VITE_HASH_ROUTER === 'true' ? createHashRouter(routes) : createBrowserRouter(routes),
+)
+
+export default function App() {
+  return <RouterProvider router={router} />
 }
