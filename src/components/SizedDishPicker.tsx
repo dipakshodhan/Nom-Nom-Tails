@@ -6,7 +6,7 @@ import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { SubscriptionsApi } from '../lib/api'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
-import { dayPrice, grams, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
+import { dayPrice, grams, mealOptions, mealsText, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
 import { addonsPrice, addonsText, chosenAddons, defaultPicks, missingGroup } from '../lib/addons'
 import AddonPicker from './AddonPicker'
 import type { ChosenAddon, DishSize, Pet, PlanTerm, Portion, PortionStyle, Product, Sizing } from '../types'
@@ -16,12 +16,12 @@ const subscriptionsApi = new SubscriptionsApi()
 type Choice = 'TRIAL' | PlanTerm
 
 /** The portion the server will work out for this size and style, so the cart can show it straight away. */
-export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle, addons: ChosenAddon[] = []): Portion | null {
+export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle, addons: ChosenAddon[] = [], meals = sizing.mealsPerDay): Portion | null {
   const o = size.options[style]
   if (!o) return null
   const styleLabel = sizing.styles.find((s) => s.id === style)?.label ?? style
   const extra = addonsPrice(addons)
-  const label = `${size.name} (up to ${size.maxWeightKg} kg) · ${styleLabel} · ${sizing.mealsPerDay} × ${Math.round(o.grams)} g a day`
+  const label = `${size.name} (up to ${size.maxWeightKg} kg) · ${styleLabel} · ${meals} × ${Math.round(o.grams)} g a day`
   return {
     sizeId: size.id,
     style,
@@ -29,9 +29,9 @@ export function buildPortion(sizing: Sizing, size: DishSize, style: PortionStyle
     maxWeightKg: size.maxWeightKg,
     styleLabel,
     mealGrams: o.grams,
-    mealsPerDay: sizing.mealsPerDay,
+    mealsPerDay: meals,
     mealPrice: o.mealPrice,
-    dayPrice: (o.mealPrice + extra) * sizing.mealsPerDay,
+    dayPrice: (o.mealPrice + extra) * meals,
     deliveryFeePerDay: sizing.deliveryFeePerDay,
     label: addons.length ? `${label} · ${addonsText(addons)}` : label,
     trial: true,
@@ -54,6 +54,8 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const [sizeId, setSizeId] = useState<string | null>(null)
   const [style, setStyle] = useState<PortionStyle>(sizing.styles[0]?.id ?? 'GRAVY_RICE')
   const [trialUsed, setTrialUsed] = useState(false)
+  const meals = mealOptions(sizing)
+  const [mealsPerDay, setMealsPerDay] = useState(meals.includes(sizing.mealsPerDay) ? sizing.mealsPerDay : meals[meals.length - 1])
   const groups = product.addons ?? []
   const [picked, setPicked] = useState<string[]>(() => defaultPicks(product.addons))
   const canTrial = sizing.trial && !trialUsed
@@ -92,11 +94,11 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const chosen = chosenAddons(groups, picked, size?.id)
   const extra = addonsPrice(chosen)
   const missing = missingGroup(groups, picked)
-  const day = size ? dayPrice(sizing, size, activeStyle, extra) : null
+  const day = size ? dayPrice(sizing, size, activeStyle, extra, mealsPerDay) : null
   // Each plan the owner offers (weekly, monthly, quarterly) with its price for this size.
   const plans = size
     ? sizing.terms.flatMap((t) => {
-        const price = termPrice(sizing, size, activeStyle, t.id, extra)
+        const price = termPrice(sizing, size, activeStyle, t.id, extra, mealsPerDay)
         return price ? [{ term: t, price }] : []
       })
     : []
@@ -116,14 +118,14 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const go = () => {
     if (!size) return
     if (choice === 'TRIAL') {
-      const portion = buildPortion(sizing, size, activeStyle, chosen)
+      const portion = buildPortion(sizing, size, activeStyle, chosen, mealsPerDay)
       if (!portion) return
       addTrial(product, portion)
       showToast(`${product.name} trial`, 'Added to your cart')
       navigate('/cart')
       return
     }
-    const next = { product, sizeId: size.id, style: activeStyle, term: choice, addons: picked }
+    const next = { product, sizeId: size.id, style: activeStyle, mealsPerDay, term: choice, addons: picked }
     if (!token) {
       navigate('/login', { state: { from: `/dish/${product.slug || product.id}` } })
       return
@@ -201,9 +203,11 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 </span>
                 {o && (
                   <span className="text-right shrink-0">
-                    <span className="block text-sm font-bold text-gray-900">₹{rupees(o.mealPrice * sizing.mealsPerDay + sizing.deliveryFeePerDay)}/day</span>
+                    <span key={mealsPerDay} className="block text-sm font-bold text-gray-900 animate-fade-in">
+                      ₹{rupees(o.mealPrice * mealsPerDay + sizing.deliveryFeePerDay)}/day
+                    </span>
                     <span className="block text-[11px] text-gray-500">
-                      {sizing.mealsPerDay} × {grams(o.grams)}
+                      {mealsPerDay} × {grams(o.grams)}
                     </span>
                   </span>
                 )}
@@ -234,6 +238,29 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
         </section>
       )}
 
+      {meals.length > 1 && (
+        <section className="mb-5">
+          <h2 className="brand-label text-[11px] text-gray-500 mb-2">Meals a day</h2>
+          <div className={`grid gap-1 bg-gray-100 rounded-2xl p-1`} style={{ gridTemplateColumns: `repeat(${meals.length}, minmax(0, 1fr))` }}>
+            {meals.map((n) => (
+              <button
+                key={n}
+                onClick={() => setMealsPerDay(n)}
+                aria-pressed={mealsPerDay === n}
+                className={`py-2.5 rounded-xl text-sm font-bold transition-colors ${
+                  mealsPerDay === n ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
+                }`}
+              >
+                {mealsText(n)}
+              </button>
+            ))}
+          </div>
+          {mealsPerDay === 1 && (
+            <p className="text-[11px] text-gray-500 mt-1.5">One meal a day suits dogs who eat their other meal at home.</p>
+          )}
+        </section>
+      )}
+
       {groups.length > 0 && <AddonPicker groups={groups} picked={picked} onChange={setPicked} sizeId={size?.id} perMeal />}
 
       <section className="mb-5">
@@ -248,7 +275,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 disabled={!canTrial}
                 onClick={() => setChoice('TRIAL')}
                 title="Trial day"
-                note={canTrial ? `${sizing.mealsPerDay} meals, one time only` : "You've had your trial"}
+                note={canTrial ? `${mealsText(mealsPerDay)}, one time only` : "You've had your trial"}
                 price={day != null ? `₹${rupees(day + sizing.deliveryFeePerDay)}` : ''}
               />
             )}
@@ -282,7 +309,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 ? 'Choose a size'
                 : missing
                   ? `Choose ${missing.name.toLowerCase()}`
-                  : [size.name, styleName, ...chosen.map((a) => a.name)].filter(Boolean).join(' · ')}
+                  : [size.name, styleName, meals.length > 1 ? `${mealsText(mealsPerDay)}/day` : null, ...chosen.map((a) => a.name)].filter(Boolean).join(' · ')}
             </p>
             <p className="text-lg font-black text-gray-900">{total != null ? `₹${rupees(total)}` : '—'}</p>
           </div>

@@ -49,7 +49,7 @@ describe('whole rupee prices', () => {
     const eb = (await request(app).get(`/api/products/${easybase}`)).body.data
     const minis = eb.sizing.sizes[0]
     assert.equal(minis.options.GRAVY_RICE.mealPrice, 5300)
-    assert.equal(eb.price, 10600, 'from ₹106/day')
+    assert.equal(eb.price, 5300, 'from ₹53/day (one meal a day)')
     for (const z of eb.sizing.sizes) for (const o of Object.values<any>(z.options)) assert.equal(o.mealPrice % 100, 0)
     const sub = await request(app)
       .post('/api/customer/subscriptions/dish')

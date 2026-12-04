@@ -5,6 +5,14 @@ export function todayIST(now = Date.now()) {
   return new Date(now + 330 * 60 * 1000).toISOString().slice(0, 10)
 }
 
+/**
+ * The first day a new order, or a pause or skip, can apply to. The cut-off is midnight IST: anything
+ * done before 12 am counts for the next day, so tomorrow (in India) is the earliest.
+ */
+export function nextDeliveryDayIST(now = Date.now()) {
+  return addDays(todayIST(now), 1)
+}
+
 /** Weekday name of a YYYY-MM-DD date. */
 export function weekdayOf(date: string) {
   return DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]

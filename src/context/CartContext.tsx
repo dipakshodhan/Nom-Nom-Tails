@@ -14,6 +14,15 @@ const ids = (a?: ChosenAddon[]) => (a?.length ? a.map((x) => x.id) : undefined)
 export function itemPrice(item: CartItem) {
   return item.portion?.dayPrice ?? (item.dish?.price ?? item.product!.price) + addonsPrice(item.addons)
 }
+/**
+ * What a line shows customers: its price with the order's delivery charge folded into the trial day
+ * that brings it (prices always include delivery, so it never shows as its own line).
+ */
+export function shownLinePrice(item: CartItem, items: CartItem[]) {
+  const fee = Math.max(0, ...items.map((i) => i.portion?.deliveryFeePerDay ?? 0))
+  const carrier = fee > 0 ? items.find((i) => (i.portion?.deliveryFeePerDay ?? 0) === fee) : undefined
+  return itemPrice(item) * item.quantity + (item === carrier ? fee : 0)
+}
 function loadLocalCart(): CartItem[] {
   try {
     const raw = localStorage.getItem(CART_KEY)

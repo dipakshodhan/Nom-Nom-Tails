@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
-import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, todayIST, weekdayDates } from '../dates.js'
+import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayDates } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { roundRupee } from '../money.js'
@@ -66,7 +66,10 @@ customerRouter.post('/orders', async (req, res) => {
     req.body,
   )
   const userId = req.user!.id
-  if (body.deliveryDate < todayIST()) throw badRequest('The delivery date is in the past.', [{ path: 'deliveryDate', message: 'Pick a future date' }])
+  // Orders placed before midnight IST are delivered from the next day.
+  if (body.deliveryDate < nextDeliveryDayIST()) {
+    throw badRequest('Orders are delivered from tomorrow. Please pick tomorrow or a later date.', [{ path: 'deliveryDate', message: 'Pick tomorrow or later' }])
+  }
 
   const created = await tx(async (db) => {
     const addr = await one('SELECT * FROM addresses WHERE id = $1 AND user_id = $2', [body.addressId, userId], db)
@@ -272,7 +275,7 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
     req.body,
   )
   const userId = req.user!.id
-  if (body.startDate < addDays(todayIST(), 1)) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
+  if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
   if (body.startDate > addDays(todayIST(), 60)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
   const p = await one('SELECT * FROM products WHERE id = $1 AND is_active', [body.dishId])
   const sizing = p && readSizing(p.sizing)
@@ -316,7 +319,7 @@ customerRouter.post('/subscriptions', async (req, res) => {
     req.body,
   )
   if (body.endDate < body.startDate) throw badRequest('The end date is before the start date.')
-  if (body.startDate < todayIST()) throw badRequest('The start date is in the past.')
+  if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')
   let deliveryDay = body.deliveryDay ?? null
@@ -358,7 +361,8 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
   const result = await tx(async (db) => {
     const s = await one('SELECT * FROM subscriptions WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, req.user!.id], db)
     if (!s) throw notFound('Subscription not found')
-    const tomorrow = addDays(todayIST(), 1)
+    // Cut-off is midnight IST: until 12 am, changes still reach tomorrow's delivery.
+    const tomorrow = nextDeliveryDayIST()
     // An open-ended pause doesn't move the end date until it's resumed, so a paused subscription
     // stays changeable (resumable) even after its original end date.
     if (!['ACTIVE', 'PAUSED'].includes(s.status) || (s.status === 'ACTIVE' && s.end_date < tomorrow)) {
@@ -406,7 +410,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       }
       case 'skip': {
         if (s.status !== 'ACTIVE') throw badRequest('Resume this subscription before skipping a delivery.')
-        if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery.")
+        if (body.date < tomorrow) throw badRequest("It's too late to skip that delivery. Changes for a day close at 12 am the night before.")
         if (!deliversOn(s.delivery_day, body.date)) throw badRequest('That date is not one of your delivery days.')
         if (body.date < s.start_date || body.date > s.end_date) throw badRequest('That date is outside your subscription.')
         if (skipped.includes(body.date)) throw badRequest('That delivery is already skipped.')
@@ -420,7 +424,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       }
       case 'unskip': {
         if (!skipped.includes(body.date)) throw badRequest('That delivery is not skipped.')
-        if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery.")
+        if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery. Changes for a day close at 12 am the night before.")
         set.skipped_dates = skipped.filter((d) => d !== body.date)
         set.end_date = addDays(s.end_date, -step)
         note = `The delivery on ${body.date} is back on.`
