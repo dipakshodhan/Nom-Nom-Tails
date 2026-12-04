@@ -136,6 +136,13 @@ describe('paying online', () => {
     // Tapping Pay again soon reuses the same gateway order.
     assert.equal((await request(app).post(`/api/payments/orders/${o.id}/start`).set(auth(asha))).body.data.providerOrderId, p.providerOrderId)
 
+    // Two taps at the same moment still open just one gateway order.
+    const before = created.length
+    const o2 = await placeOrder()
+    const both = await Promise.all([1, 2].map(() => request(app).post(`/api/payments/orders/${o2.id}/start`).set(auth(asha))))
+    assert.equal(both[0].body.data.providerOrderId, both[1].body.data.providerOrderId)
+    assert.equal(created.length, before + 1)
+
     // Someone else can't pay into or confirm Asha's order.
     assert.equal((await request(app).post(`/api/payments/orders/${o.id}/start`).set(auth(ravi))).status, 404)
 

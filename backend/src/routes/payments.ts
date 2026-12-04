@@ -1,7 +1,7 @@
 import express, { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
-import { one, query } from '../db.js'
+import { one, query, tx } from '../db.js'
 import { badRequest, conflict, notFound, ok, parse } from '../http.js'
 import { recordGatewayFailure, recordGatewayPayment } from '../payments/apply.js'
 import { PROVIDERS } from '../payments/provider.js'
@@ -69,25 +69,31 @@ async function start(kind: 'order' | 'subscription', id: string, user: { id: str
   if (due <= 0) throw conflict('This is already paid.')
   if (due < 100) throw badRequest('Amount is too small to pay online.')
 
+  // One start at a time per order / plan (row lock), so two taps at once can't open two payable gateway orders.
   // Reuse an open attempt for the same amount from the last few minutes (the customer closed the window and tapped again).
   const col = kind === 'order' ? 'order_id' : 'subscription_id'
-  let attempt = await one(
-    `SELECT * FROM gateway_payments WHERE ${col} = $1 AND provider = $2 AND status = 'CREATED' AND amount = $3 AND created_at > now() - interval '20 minutes'
-      ORDER BY created_at DESC LIMIT 1`,
-    [id, g.provider.id, due],
-  )
-  if (!attempt) {
+  const table = kind === 'order' ? 'orders' : 'subscriptions'
+  const attempt = await tx(async (db) => {
+    await one(`SELECT id FROM ${table} WHERE id = $1 FOR UPDATE`, [id], db)
+    const open = await one(
+      `SELECT * FROM gateway_payments WHERE ${col} = $1 AND provider = $2 AND status = 'CREATED' AND amount = $3 AND created_at > now() - interval '20 minutes'
+        ORDER BY created_at DESC LIMIT 1`,
+      [id, g.provider.id, due],
+      db,
+    )
+    if (open) return open
     const ref = id.slice(-8)
     const { providerOrderId } = await g.provider.createOrder(g.settings, {
       amount: due,
       receipt: `${kind === 'order' ? 'ORD' : 'SUB'}-${ref}-${Date.now().toString(36)}`,
       notes: { [col]: id, customer_id: user.id },
     })
-    attempt = await one(
+    return one(
       `INSERT INTO gateway_payments (provider, user_id, ${col}, amount, provider_order_id) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
       [g.provider.id, user.id, id, due, providerOrderId],
+      db,
     )
-  }
+  })
   // Everything the browser needs to open the provider's checkout.
   return {
     provider: g.provider.id,
