@@ -8,6 +8,8 @@ import { toRupees } from '../lib/money'
 import { addonsText, lineId } from '../lib/addons'
 import { showFallbackImage } from '../lib/fallbackImage'
 import EmptyArt from '../components/EmptyArt'
+import PageHero from '../components/PageHero'
+import Puppy from '../components/Puppy'
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, totalItems, totalPrice, deliveryFee } = useCart()
@@ -33,12 +35,14 @@ export default function Cart() {
 
   return (
     <div className="max-w-lg md:max-w-2xl lg:max-w-5xl mx-auto px-4 md:px-6">
-      <div className="pt-6 pb-4 md:pt-10">
-        <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Your Cart</h1>
-        <p className="text-gray-400 text-sm mt-0.5">
-          {totalItems} item{totalItems === 1 ? '' : 's'}
-        </p>
-      </div>
+      <PageHero
+        wide
+        className="mb-4 md:pt-6"
+        eyebrow={`${totalItems} item${totalItems === 1 ? '' : 's'}`}
+        title="Your cart"
+        sub="Cooked fresh, delivered to your door."
+        art={<Puppy peek size={96} className="pup-peek-in w-[84px] md:w-[104px] h-auto" />}
+      />
       <div className="lg:grid lg:grid-cols-[1fr_360px] lg:gap-8 lg:items-start">
       <div className="flex flex-col gap-3 mb-5">
         {items.map((item, idx) => {
@@ -46,7 +50,7 @@ export default function Cart() {
           const { quantity } = item
           const line = lineId(item)
           return (
-            <div key={line} className="stagger bg-white rounded-2xl p-3 md:p-4 flex items-center gap-3 md:gap-4 shadow-sm" style={{ '--i': idx } as React.CSSProperties}>
+            <div key={line} className="stagger bg-white rounded-3xl ring-1 ring-orange-100 p-3 md:p-4 flex items-center gap-3 md:gap-4 shadow-sm" style={{ '--i': idx } as React.CSSProperties}>
               {thing.imageUrl ? (
                 <img
                   src={thing.imageUrl}
@@ -101,8 +105,8 @@ export default function Cart() {
           See all delivery areas
         </Link>
       </PincodeChecker>
-      <div className="bg-white rounded-2xl p-4 md:p-5 shadow-sm mb-6">
-        <h3 className="font-semibold text-gray-800 mb-3">Bill Summary</h3>
+      <div className="bg-white rounded-3xl ring-1 ring-orange-100 p-4 md:p-5 shadow-sm mb-6">
+        <h3 className="font-display font-extrabold text-cocoa text-lg mb-3">Bill summary</h3>
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex justify-between text-gray-600">
             <span>Subtotal</span>

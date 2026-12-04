@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   Navigate,
+  useLocation,
   Outlet,
   Route,
   RouterProvider,
@@ -12,7 +13,7 @@ import {
 import AppLayout from './components/AppLayout'
 import NotificationPopups from './components/NotificationPopups'
 import SeoManager from './components/SeoManager'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
 import { enableViewTransitions } from './lib/viewTransitions'
@@ -49,6 +50,14 @@ function Animated({ children }: { children: ReactNode }) {
   return <div className="animate-page-in">{children}</div>
 }
 
+/** Account-only screens: send signed-out visitors to login, then bring them back here. */
+function SignedIn({ children }: { children: ReactNode }) {
+  const { token } = useAuth()
+  const { pathname } = useLocation()
+  if (!token) return <Navigate to="/login" replace state={{ from: pathname }} />
+  return <>{children}</>
+}
+
 /** App-wide providers. Lives inside the router so every provider can use router hooks. */
 function Root() {
   return (
@@ -75,15 +84,15 @@ const routes = createRoutesFromElements(
     <Route path="/forgot-password" element={<Animated><ForgotPassword /></Animated>} />
     <Route path="/reset-password" element={<Animated><ResetPassword /></Animated>} />
     <Route path="/verify-email" element={<Animated><VerifyEmail /></Animated>} />
-    <Route path="/orders" element={<Animated><Orders /></Animated>} />
-    <Route path="/profile/edit" element={<Animated><EditProfile /></Animated>} />
-    <Route path="/profile/address" element={<Animated><ManageAddresses /></Animated>} />
-    <Route path="/profile/notifications" element={<Animated><NotificationSettings /></Animated>} />
-    <Route path="/profile/settings" element={<Animated><Settings /></Animated>} />
+    <Route path="/orders" element={<SignedIn><Animated><Orders /></Animated></SignedIn>} />
+    <Route path="/profile/edit" element={<SignedIn><Animated><EditProfile /></Animated></SignedIn>} />
+    <Route path="/profile/address" element={<SignedIn><Animated><ManageAddresses /></Animated></SignedIn>} />
+    <Route path="/profile/notifications" element={<SignedIn><Animated><NotificationSettings /></Animated></SignedIn>} />
+    <Route path="/profile/settings" element={<SignedIn><Animated><Settings /></Animated></SignedIn>} />
     <Route path="/subscription-checkout" element={<Animated><SubscriptionCheckout /></Animated>} />
     <Route path="/subscribe-dish" element={<Animated><SubscribeDish /></Animated>} />
     <Route path="/dish/:id" element={<Animated><DishDetail /></Animated>} />
-    <Route path="/notifications" element={<Animated><Notifications /></Animated>} />
+    <Route path="/notifications" element={<SignedIn><Animated><Notifications /></Animated></SignedIn>} />
     <Route path="/pets" element={<Animated><Pets /></Animated>} />
     <Route path="/pets/new" element={<Animated><PetProfile /></Animated>} />
     <Route path="/pets/:id" element={<Animated><PetProfile key="edit" /></Animated>} />

@@ -92,11 +92,11 @@ export default function Subscriptions() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PageHeader title="My meal plans" />
+      <PageHeader title="My meal plans" eyebrow="Subscribe & save" sub="Pause, skip or change any day." />
       <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-4">
         {subs && token && <UnpaidPlans subs={subs} onPaid={reload} />}
         {pending.map((s) => (
-          <div key={s.id} className="bg-white rounded-3xl shadow-sm p-4 border border-amber-100 animate-page-in">
+          <div key={s.id} className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 border border-amber-100 animate-page-in">
             <div className="flex items-start justify-between gap-3">
               <p className="font-bold text-gray-900 leading-tight">{s.mealPlanName ?? 'Meal plan'}</p>
               <span className="shrink-0 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-0.5">
@@ -200,7 +200,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
   ]
 
   return (
-    <div className="bg-white rounded-3xl shadow-sm overflow-hidden">
+    <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
       <div className="flex items-start gap-3 p-4 pb-3">
         {plan?.imageUrl ? (
           <img src={plan.imageUrl} alt="" className="w-14 h-14 rounded-2xl object-cover shrink-0" />

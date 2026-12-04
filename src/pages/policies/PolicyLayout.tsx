@@ -1,27 +1,13 @@
 import type { ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FiArrowLeft } from 'react-icons/fi'
 import { POLICIES_UPDATED } from '../../lib/policies'
+import PageHero from '../../components/PageHero'
 
 /** Shared frame for the About, Contact, Pricing and policy pages. */
 export default function PolicyLayout({ title, intro, children, updated = true }: { title: string; intro?: string; children: ReactNode; updated?: boolean }) {
-  const navigate = useNavigate()
   return (
     <div className="max-w-lg md:max-w-3xl mx-auto px-4 md:px-6 pb-6">
-      <div className="pt-6 pb-4 flex items-center gap-3">
-        <button
-          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'))}
-          className="p-2 rounded-full hover:bg-gray-100 transition-colors"
-          aria-label="Back"
-        >
-          <FiArrowLeft size={20} className="text-gray-700" />
-        </button>
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold font-display text-gray-900 leading-tight">{title}</h1>
-          {intro && <p className="text-xs md:text-sm text-gray-500">{intro}</p>}
-        </div>
-      </div>
-      <article className="bg-white rounded-2xl shadow-sm p-5 md:p-7 text-sm text-gray-700 leading-relaxed space-y-5">
+      <PageHero wide back className="mb-4 md:pt-6" eyebrow="Nom Nom Tails" title={title} sub={intro} />
+      <article className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-5 md:p-7 text-sm text-gray-700 leading-relaxed space-y-5">
         {children}
         {updated && <p className="text-xs text-gray-400 pt-2 border-t border-gray-100">Last updated: {POLICIES_UPDATED}</p>}
       </article>
@@ -33,7 +19,7 @@ export default function PolicyLayout({ title, intro, children, updated = true }:
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="font-bold text-gray-900 text-base mb-1.5">{title}</h2>
+      <h2 className="font-display font-extrabold text-cocoa text-lg mb-1.5">{title}</h2>
       <div className="space-y-2">{children}</div>
     </section>
   )

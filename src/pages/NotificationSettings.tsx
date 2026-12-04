@@ -33,9 +33,9 @@ export default function NotificationSettings() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <PageHeader title="Notifications" />
+      <PageHeader title="Notifications" eyebrow="Settings" sub="Choose what we ping you about." />
       <div className="max-w-lg mx-auto px-4 py-6">
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
           {OPTIONS.map((o, i) => (
             <div
               key={o.key}
@@ -50,7 +50,7 @@ export default function NotificationSettings() {
           ))}
         </div>
         {alerts !== 'unsupported' && (
-          <div className="bg-white rounded-2xl shadow-sm px-4 py-4 mt-4 flex items-center justify-between gap-4">
+          <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm px-4 py-4 mt-4 flex items-center justify-between gap-4">
             <div className="flex-1">
               <p className="text-sm font-semibold text-gray-800">Phone alerts</p>
               <p className="text-xs text-gray-400 mt-0.5">

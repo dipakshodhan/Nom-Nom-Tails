@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiEdit2, FiPlus, FiTrash2 } from 'react-icons/fi'
 import PageHeader from '../components/PageHeader'
+import { heroActionClass } from '../components/PageHero'
 import PetRecommendation from '../components/PetRecommendation'
 import { useAuth } from '../context/AuthContext'
 import { usePlanCatalog } from '../hooks/usePlanCatalog'
@@ -45,10 +46,12 @@ export default function Pets() {
     <div className="min-h-screen bg-gray-50">
       <PageHeader
         title="My pets"
+        eyebrow="Furbabies"
+        sub="Portions sized to each pup."
         right={
           <button
             onClick={() => navigate('/pets/new')}
-            className="flex items-center gap-1 text-sm font-semibold text-orange-700 px-3 py-1.5 rounded-full hover:bg-orange-50"
+            className={heroActionClass}
           >
             <FiPlus size={15} /> Add
           </button>
@@ -68,7 +71,7 @@ export default function Pets() {
           </div>
         ) : (
           pets.map((pet) => (
-            <div key={pet.id} className="bg-white rounded-3xl shadow-sm p-4">
+            <div key={pet.id} className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4">
               <div className="flex items-start gap-3 mb-3">
                 <div className="w-12 h-12 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center font-display text-xl shrink-0">
                   {pet.name.charAt(0).toUpperCase()}

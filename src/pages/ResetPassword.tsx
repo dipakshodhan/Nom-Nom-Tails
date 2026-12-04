@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiLock } from 'react-icons/fi'
 import BrandLogo from '../components/BrandLogo'
+import PageHero from '../components/PageHero'
+import Puppy from '../components/Puppy'
 import { useAuth } from '../context/AuthContext'
 import { AuthApi } from '../lib/api'
 
@@ -39,10 +41,9 @@ export default function ResetPassword() {
   const input = 'w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-orange-400 transition-colors'
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
-      <div className="flex flex-col items-center pt-14 pb-6 px-6">
-        <BrandLogo variant="stacked" className="h-24 w-auto mb-4" />
-        <h1 className="text-2xl font-bold text-gray-900">Set a new password</h1>
-        <p className="text-gray-400 text-sm mt-1 text-center">You'll stay signed in here; other devices are signed out</p>
+      <div className="w-full max-w-sm mx-auto px-4 pt-8 pb-5">
+        <BrandLogo className="h-10 w-auto mb-4 mx-auto" />
+        <PageHero wide back="/login" eyebrow="Account" title="New password" sub="You stay signed in here; other devices are signed out." art={<Puppy size={92} className="w-[78px] h-auto mb-1" />} />
       </div>
       <div className="flex-1 bg-white rounded-t-3xl px-6 pt-8 pb-10 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         {!token ? (

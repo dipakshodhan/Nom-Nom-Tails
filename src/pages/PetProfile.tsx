@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext'
 import { usePlanCatalog } from '../hooks/usePlanCatalog'
 import { ApiError, PetsApi } from '../lib/api'
 import { ACTIVITY_LABELS, ALLERGEN_LABELS } from '../lib/petPlan'
+import PawPattern from '../components/PawPattern'
+import Puppy from '../components/Puppy'
 import { ALLERGENS, type Activity, type Allergen, type Pet, type PetInput } from '../types'
 
 const petsApi = new PetsApi()
@@ -306,10 +308,15 @@ function Shell({ children }: { children: ReactNode }) {
 
 function Heading({ kicker, title, sub }: { kicker: string; title: string; sub?: string }) {
   return (
-    <div>
-      <p className="brand-label text-[10px] text-orange-700 mb-1">{kicker}</p>
-      <h1 className="font-display text-2xl leading-tight text-gray-900">{title}</h1>
-      {sub && <p className="text-sm text-gray-500 mt-1">{sub}</p>}
+    <div className="relative overflow-hidden rounded-3xl bg-cocoa text-white p-4 pr-[96px] shadow-lg shadow-cocoa/20">
+      <span className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-orange-500/30 blur-2xl" aria-hidden />
+      <PawPattern />
+      <p className="relative inline-flex rounded-full bg-orange-500 text-cocoa text-[10px] font-extrabold tracking-[0.14em] uppercase px-2.5 py-1 mb-1.5">{kicker}</p>
+      <h1 className="relative font-display text-2xl font-extrabold leading-[1.1]">{title}</h1>
+      {sub && <p className="relative text-sm text-white/75 mt-1">{sub}</p>}
+      <div className="absolute right-3 bottom-0" aria-hidden>
+        <Puppy peek size={84} className="pup-peek-in" />
+      </div>
     </div>
   )
 }

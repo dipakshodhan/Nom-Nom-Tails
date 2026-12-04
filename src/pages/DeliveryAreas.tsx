@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FiArrowLeft, FiChevronDown, FiLoader } from 'react-icons/fi'
+import { FiChevronDown, FiLoader } from 'react-icons/fi'
 import PincodeChecker from '../components/PincodeChecker'
 import { ServiceabilityApi } from '../lib/api'
 import type { ServiceableArea } from '../types'
+import PageHero from '../components/PageHero'
 
 const CoverageMap = lazy(() => import('../components/CoverageMap'))
 const api = new ServiceabilityApi()
@@ -12,7 +12,6 @@ const api = new ServiceabilityApi()
 const ZONE_COLORS = ['#f48229', '#2f7d5b', '#3b6ea8', '#8a4fa3', '#b3560f', '#c2417a']
 
 export default function DeliveryAreas() {
-  const navigate = useNavigate()
   const [areas, setAreas] = useState<ServiceableArea[] | null>(null)
   const [error, setError] = useState('')
   const [focus, setFocus] = useState<string | null>(null)
@@ -45,15 +44,7 @@ export default function DeliveryAreas() {
 
   return (
     <div className="max-w-lg md:max-w-6xl mx-auto px-4 md:px-6 pb-10">
-      <div className="pt-6 pb-4 flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-gray-100 transition-colors" aria-label="Back">
-          <FiArrowLeft size={20} className="text-gray-700" />
-        </button>
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold font-display text-gray-900 leading-tight">Delivery areas</h1>
-          <p className="text-xs md:text-sm text-gray-500">Where we deliver fresh meals across Bengaluru</p>
-        </div>
-      </div>
+      <PageHero wide back className="mb-4 md:pt-6" eyebrow="We deliver" title="Delivery areas" sub="Where our fresh meals go across Bengaluru." />
 
       <PincodeChecker title="Do we deliver to you?" hint="Enter your pincode to check before you shop." className="mb-5" />
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FiAlertTriangle, FiArrowLeft, FiMinus, FiPlus } from 'react-icons/fi'
+import { GiCookingPot, GiPawHeart, GiPawPrint, GiSittingDog } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
@@ -143,36 +144,38 @@ export default function DishDetail() {
         {/* Several photos are often designed cards with text near the edges, so the sheet doesn't cover them. */}
         <div className={`bg-white relative z-10 px-5 pt-6 pb-32 ${photos.length > 1 ? '' : 'rounded-t-3xl -mt-5'}`}>
           <div className="flex items-start justify-between gap-3 mb-3">
-            <h1 className="text-2xl font-black text-gray-900 leading-tight flex-1">{item.name}</h1>
+            <h1 className="font-display text-[1.7rem] font-extrabold text-cocoa leading-[1.05] flex-1">{item.name}</h1>
             {item.sizing ? (
-              <span className="text-right flex-shrink-0">
-                <span className="block text-[11px] text-gray-500">from</span>
-                <span className="text-2xl font-black text-orange-700">₹{toRupees(item.price + item.sizing.deliveryFeePerDay)}</span>
-                <span className="text-xs text-gray-500">/day</span>
+              <span className="text-right flex-shrink-0 rounded-2xl bg-cocoa text-white px-3 py-1.5 shadow-md shadow-cocoa/20">
+                <span className="block text-[10px] uppercase tracking-[0.14em] font-extrabold text-orange-300">from</span>
+                <span className="text-xl font-black">₹{toRupees(item.price + item.sizing.deliveryFeePerDay)}</span>
+                <span className="text-xs text-white/70">/day</span>
               </span>
             ) : (
-              <span className="text-2xl font-black text-orange-700 flex-shrink-0">₹{toRupees(item.price)}</span>
+              <span className="flex-shrink-0 rounded-2xl bg-cocoa text-white text-xl font-black px-3 py-1.5 shadow-md shadow-cocoa/20">₹{toRupees(item.price)}</span>
             )}
           </div>
           <p className="text-gray-500 text-sm leading-relaxed mb-4 whitespace-pre-line">{item.description}</p>
-          <div className="flex flex-wrap gap-2 mb-5">
-            <span className="text-xs bg-orange-50 text-orange-700 px-3 py-1 rounded-full border border-orange-100 font-medium">
-              🐾 Pet-friendly
-            </span>
-            <span className="text-xs bg-green-50 text-green-600 px-3 py-1 rounded-full border border-green-100 font-medium">
-              ✓ Fresh daily
-            </span>
-            {item.isCommunityMeal && (
-              <span className="text-xs bg-amber-50 text-amber-700 px-3 py-1 rounded-full border border-amber-100 font-medium">
-                🐕 Feeds a community dog
-              </span>
-            )}
-            {!item.isActive && (
-              <span className="text-xs bg-red-50 text-red-500 px-3 py-1 rounded-full border border-red-100 font-medium">
-                Currently unavailable
-              </span>
-            )}
-          </div>
+          {/* Same compact promise strip as home: brand icon squares, one line each. */}
+          <ul className="grid grid-cols-3 divide-x divide-orange-100 bg-orange-50/60 rounded-2xl ring-1 ring-orange-100 py-2.5 mb-5">
+            {[
+              { icon: <GiPawPrint size={18} />, text: 'Made for furbabies' },
+              { icon: <GiCookingPot size={18} />, text: 'Cooked fresh daily' },
+              item.isCommunityMeal
+                ? { icon: <GiSittingDog size={18} />, text: 'Feeds a streetie' }
+                : { icon: <GiPawHeart size={18} />, text: '5% feeds streeties' },
+            ].map((p) => (
+              <li key={p.text} className="flex flex-col items-center text-center gap-1.5 px-1.5">
+                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200" aria-hidden>
+                  {p.icon}
+                </span>
+                <span className="text-[11px] font-bold leading-tight text-cocoa">{p.text}</span>
+              </li>
+            ))}
+          </ul>
+          {!item.isActive && (
+            <p className="inline-block text-xs bg-red-50 text-red-500 px-3 py-1 rounded-full border border-red-100 font-medium -mt-2 mb-5">Currently unavailable</p>
+          )}
 
           {item.sizing && <SizedDishPicker product={item as Product} pets={pets} />}
 

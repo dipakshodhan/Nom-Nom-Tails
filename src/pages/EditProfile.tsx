@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiCheck } from 'react-icons/fi'
 import PageHeader from '../components/PageHeader'
+import { heroActionClass } from '../components/PageHero'
 import { useAuth } from '../context/AuthContext'
 import { ApiError, MeApi } from '../lib/api'
 
@@ -100,12 +101,14 @@ export default function EditProfile() {
         </div>
       </div>
       <PageHeader
-        title="Edit Profile"
+        title="Edit profile"
+        eyebrow="Account"
+        art={null}
         right={
           <button
             onClick={save}
             disabled={saving || saved}
-            className="flex items-center gap-1.5 bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-semibold px-4 py-2 rounded-xl text-sm transition-colors"
+            className={heroActionClass}
           >
             {saved ? <FiCheck size={16} /> : null}
             {saving ? 'Saving…' : saved ? 'Saved!' : 'Save'}
@@ -120,7 +123,7 @@ export default function EditProfile() {
             Profile updated successfully!
           </div>
         )}
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
           <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Basic Info</p>
           <div className="px-4 pb-4 flex flex-col gap-4">
             <Field label="Full Name" error={fieldErrors.name}>
@@ -134,7 +137,7 @@ export default function EditProfile() {
             </Field>
           </div>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
           <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
             Change Password <span className="normal-case font-normal text-gray-300">(optional)</span>
           </p>
