@@ -149,7 +149,7 @@ export class CartApi {
   /** addons are the picked option ids; the same dish with other add-ons is another line. */
   async upsertItem(token: string, id: string, quantity: number, kind: 'dish' | 'product' = 'dish', portion?: PortionChoice, addons?: string[]) {
     const choice = {
-      ...(portion ? { portion: { sizeId: portion.sizeId, style: portion.style } } : {}),
+      ...(portion ? { portion: { sizeId: portion.sizeId, style: portion.style, ...(portion.mealsPerDay ? { mealsPerDay: portion.mealsPerDay } : {}) } } : {}),
       ...(addons?.length ? { addons } : {}),
     }
     const body = kind === 'dish' ? { dishId: id, quantity, ...choice } : { productId: id, quantity, ...choice }

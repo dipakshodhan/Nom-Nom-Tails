@@ -52,9 +52,9 @@ export default function SubscriptionCheckout() {
     }
   }, [plan, user, navigate])
 
-  const start = new Date()
-  start.setDate(start.getDate() + 1)
-  start.setHours(0, 0, 0, 0)
+  // Plans start tomorrow in India (cut-off 12 am IST), whatever the phone's time zone.
+  const [y, m, d] = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10).split('-').map(Number)
+  const start = new Date(y, m - 1, d + 1)
   const startDate = toDateString(start)
   const end = new Date(start)
   end.setMonth(end.getMonth() + months)

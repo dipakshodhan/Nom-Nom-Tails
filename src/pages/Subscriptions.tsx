@@ -210,7 +210,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
           <p className="font-display text-lg leading-tight text-gray-900">{sub.mealPlanName ?? plan?.name ?? 'Meal plan'}</p>
           {sub.portion && (
             <p className="text-xs text-gray-500 mt-0.5">
-              {sub.portion.mealsPerDay} meals of {Math.round(sub.portion.mealGrams)} g a day
+              {sub.portion.mealsPerDay} meal{sub.portion.mealsPerDay === 1 ? "" : "s"} of {Math.round(sub.portion.mealGrams)} g a day
             </p>
           )}
           <p className="text-xs text-gray-500 mt-0.5">
@@ -279,7 +279,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-gray-400 mt-1.5">Skipped or paused deliveries are added to the end, so you never lose a meal.</p>
+          <p className="text-[11px] text-gray-400 mt-1.5">Skip or pause by 12 am the night before. Skipped or paused deliveries are added to the end, so you never lose a meal.</p>
         </div>
       )}
 

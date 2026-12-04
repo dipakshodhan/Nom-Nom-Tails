@@ -5,7 +5,7 @@ import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
 import { useAddresses } from '../hooks/useAddresses'
 import { ApiError, SubscriptionsApi } from '../lib/api'
-import { grams, rupees, termPrice } from '../lib/sizing'
+import { grams, mealOptions, mealsText, rupees, termPrice } from '../lib/sizing'
 import { addonsPrice, chosenAddons } from '../lib/addons'
 import type { PlanTerm, PortionStyle, Product } from '../types'
 
@@ -26,6 +26,8 @@ interface State {
   product: Product
   sizeId: string
   style: PortionStyle
+  /** Meals a day picked on the dish page. */
+  mealsPerDay?: number
   term: PlanTerm
   /** Add-on option ids picked on the dish page. */
   addons?: string[]
@@ -55,9 +57,10 @@ export default function SubscribeDish() {
   const sizing = product.sizing!
   const size = sizing.sizes.find((s) => s.id === state.sizeId)
   const option = size?.options[style]
+  const meals = state.mealsPerDay && mealOptions(sizing).includes(state.mealsPerDay) ? state.mealsPerDay : sizing.mealsPerDay
   const addons = chosenAddons(product.addons, state.addons ?? [], size?.id)
   const extra = addonsPrice(addons)
-  const price = size ? termPrice(sizing, size, style, term, extra) : null
+  const price = size ? termPrice(sizing, size, style, term, extra, meals) : null
   const styleLabel = sizing.styles.find((s) => s.id === style)?.label ?? ''
   // Daily deliveries go to the most recently updated address.
   const address = [...addresses].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))[0]
@@ -70,7 +73,7 @@ export default function SubscribeDish() {
     try {
       const s = await subscriptionsApi.createForDish(token, {
         dishId: product.id,
-        portion: { sizeId: size.id, style },
+        portion: { sizeId: size.id, style, mealsPerDay: meals },
         ...(addons.length ? { addons: addons.map((a) => a.id) } : {}),
         term,
         startDate,
@@ -93,7 +96,7 @@ export default function SubscribeDish() {
         <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked! 🎉</h2>
         <span className="inline-block text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">Awaiting payment</span>
         <p className="text-gray-600 text-sm">
-          {product.name}, {size?.name}, {styleLabel.toLowerCase()}
+          {product.name}, {size?.name}, {styleLabel.toLowerCase()}, {mealsText(meals)} a day
           {addons.length > 0 && `, with ${addons.map((a) => a.name.toLowerCase()).join(', ')}`}
         </p>
         <p className="text-xs text-gray-400 mt-1 mb-8">
@@ -130,7 +133,7 @@ export default function SubscribeDish() {
             </p>
             {option && (
               <p className="text-xs text-gray-500 mt-0.5">
-                {sizing.mealsPerDay} meals of {grams(option.grams)} every day
+                {meals === 1 ? '1 meal' : `${meals} meals`} of {grams(option.grams)} every day
               </p>
             )}
             {addons.length > 0 && (
@@ -145,7 +148,7 @@ export default function SubscribeDish() {
           <p className="text-sm font-semibold text-gray-800 mb-3">Plan</p>
           <div className={`grid gap-2 ${sizing.terms.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             {sizing.terms.map((t) => {
-              const p = size ? termPrice(sizing, size, style, t.id, extra) : null
+              const p = size ? termPrice(sizing, size, style, t.id, extra, meals) : null
               return (
                 <button
                   key={t.id}
@@ -192,19 +195,13 @@ export default function SubscribeDish() {
           <div className="bg-white rounded-2xl shadow-sm p-4 mb-4 text-sm">
             <p className="font-semibold text-gray-800 mb-3">Price</p>
             <div className="flex justify-between text-gray-600 mb-1.5">
-              <span>Food · {price.days} days</span>
-              <span>₹{rupees(price.food)}</span>
+              <span>Meals · {price.days} days</span>
+              <span>₹{rupees(price.food + price.delivery)}</span>
             </div>
             {price.discount > 0 && (
               <div className="flex justify-between text-green-700 mb-1.5">
                 <span>{price.discountPct}% off food</span>
                 <span>−₹{rupees(price.discount)}</span>
-              </div>
-            )}
-            {price.delivery > 0 && (
-              <div className="flex justify-between text-gray-600 mb-1.5">
-                <span>Delivery · ₹{rupees(sizing.deliveryFeePerDay)} a day</span>
-                <span>₹{rupees(price.delivery)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold text-gray-900 border-t border-gray-100 pt-2 mt-2">

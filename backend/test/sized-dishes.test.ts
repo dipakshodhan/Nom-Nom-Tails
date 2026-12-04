@@ -46,16 +46,17 @@ describe('EasyBase: dish priced by dog weight', () => {
     easybase = eb.id
     assert.equal(eb.isActive, false)
     assert.equal(eb.sizing.sizes.length, 7)
-    assert.equal(eb.sizing.deliveryFeePerDay, 1000)
+    assert.equal(eb.sizing.deliveryFeePerDay, 2000, '₹20 delivery a day')
+    assert.deepEqual(eb.sizing.mealOptions, [1, 2], 'one or two meals a day')
     assert.equal(eb.sizing.recipe.length, 8)
     assert.ok(eb.sizing.recipe.some((r: any) => r.ingredient === 'Organic turmeric' && r.percent === 0.2))
     assert.equal(eb.images.length, 5, 'five photos from the listing sheet')
     assert.equal(eb.imageUrl, eb.images[0].url)
     assert.equal(eb.nutrition.kcalPer100g, 82)
-    // Sold only with rice: menu price is the cheapest day, Minis with rice, 2 × ₹53.26. Gravy-only prices stay saved.
+    // Sold only with rice: menu price is the cheapest day, Minis with rice, 1 meal of ₹53.26 → ₹53. Gravy-only prices stay saved.
     assert.deepEqual(eb.sizing.offeredStyles, ['GRAVY_RICE'])
     assert.equal(eb.sizing.sizes[0].options.GRAVY.mealPrice, 5400, 'meal prices are whole rupees (₹54.03 → ₹54)')
-    assert.equal(eb.price, 10600)
+    assert.equal(eb.price, 5300)
 
     assert.equal((await request(app).get(`/api/products/${easybase}`)).status, 404)
     const on = await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
@@ -86,10 +87,10 @@ describe('EasyBase: dish priced by dog weight', () => {
       .set(auth(admin))
       .send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
     assert.equal(both.status, 200)
-    assert.equal(both.body.data.price, 10600, 'from price follows the styles on offer')
+    assert.equal(both.body.data.price, 5300, 'from price follows the styles on offer')
     assert.equal(
       (await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY'] } })).body.data.price,
-      10800,
+      5400,
     )
     await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: { ...eb.sizing, offeredStyles: ['GRAVY_RICE', 'GRAVY'] } })
     const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
@@ -130,7 +131,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     await request(app).delete('/api/me/cart').set(auth(customer))
   })
 
-  test('trial day: priced by size plus ₹10 delivery, only once', async () => {
+  test('trial day: priced by size plus ₹20 delivery, only once', async () => {
     addressId = (
       await request(app).post('/api/me/addresses').set(auth(customer)).send({
         fullName: 'Asha',
@@ -150,8 +151,8 @@ describe('EasyBase: dish priced by dog weight', () => {
     const placed = await order({ items: [{ dishId: easybase, quantity: 1, portion: classicsRice }], deliveryDate, addressId })
     assert.equal(placed.status, 201)
     const o = placed.body.data
-    assert.equal(o.deliveryFee, 1000)
-    assert.equal(o.settlement.totalAmount, 2 * 8900 + 1000)
+    assert.equal(o.deliveryFee, 2000)
+    assert.equal(o.settlement.totalAmount, 2 * 8900 + 2000)
     assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 506 g/)
     assert.equal(o.items[0].portion.trial, true)
 
@@ -179,16 +180,16 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(s.deliveryDay, 'DAILY')
     assert.equal(s.term, 'MONTH')
     assert.equal(s.endDate, addDays(start, 29))
-    // 30 × 2 × ₹89 = ₹5,340, −5% (₹267) = ₹5,073, + 30 × ₹10 = ₹5,373
-    assert.equal(s.price, 537300)
+    // 30 × 2 × ₹89 = ₹5,340, −5% (₹267) = ₹5,073, + 30 × ₹20 = ₹5,673
+    assert.equal(s.price, 567300)
     assert.equal(s.mealPlanName, 'EasyBase Daily Fresh Home-Made Dog Food (With Rice) · The Classics · Gravy + rice')
 
     const weekly = await request(app)
       .post('/api/customer/subscriptions/dish')
       .set(auth(customer))
       .send({ dishId: easybase, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' }, term: 'WEEK', startDate: start })
-    // 7 × 2 × ₹54 = ₹756, −2% (₹15.12 → ₹15) = ₹741, + 7 × ₹10 = ₹811
-    assert.equal(weekly.body.data.price, 81100)
+    // 7 × 2 × ₹54 = ₹756, −2% (₹15.12 → ₹15) = ₹741, + 7 × ₹20 = ₹881
+    assert.equal(weekly.body.data.price, 88100)
 
     // Skipping a day adds a day at the end, not a week; changing plan is refused.
     const skip = await request(app).patch(`/api/customer/subscriptions/${s.id}`).set(auth(customer)).send({ action: 'skip', date: addDays(start, 1) })
@@ -226,8 +227,8 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(q.status, 201, JSON.stringify(q.body))
     assert.equal(q.body.data.term, 'QUARTER')
     assert.equal(q.body.data.endDate, addDays(start, 83))
-    // 84 × 2 × ₹89 = ₹14,952, −12% (₹1,794.24 → ₹1,794) = ₹13,158, + 84 × ₹10 = ₹13,998
-    assert.equal(q.body.data.price, 1399800)
+    // 84 × 2 × ₹89 = ₹14,952, −12% (₹1,794.24 → ₹1,794) = ₹13,158, + 84 × ₹20 = ₹14,838
+    assert.equal(q.body.data.price, 1483800)
 
     // Back to weekly and monthly, and the quarterly plan goes so the kitchen counts stay as before.
     await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ sizing: eb.sizing })
@@ -279,5 +280,64 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal((await request(app).delete(`/api/admin/products/${easybase}`).set(auth(admin))).status, 204)
     const still = (await request(app).get('/api/admin/products').set(auth(admin))).body.data.find((p: any) => p.id === easybase)
     assert.equal(still.isActive, false)
+  })
+})
+
+describe('one meal a day, ₹20 delivery and the midnight cut-off', () => {
+  test('orders start tomorrow; 1 meal a day for the trial and plans; delivery folded into the invoice line', async () => {
+    const { issueInvoice } = await import('../src/invoices.js')
+    await request(app).patch(`/api/admin/products/${easybase}`).set(auth(admin)).send({ isActive: true })
+    const c = (await request(app).post('/api/auth/register').send({ name: 'Mini', email: 'mini@example.com', password: 'kindness123' })).body.data.token
+    const addr = (
+      await request(app)
+        .post('/api/me/addresses')
+        .set(auth(c))
+        .send({ fullName: 'Mini', phone: '9999999998', line1: '2 Main Rd', city: 'Bengaluru', state: 'Karnataka', pin: '560092' })
+    ).body.data.id
+    const oneMeal = { ...classicsRice, mealsPerDay: 1 }
+    const order = (deliveryDate: string, portion: any = oneMeal) =>
+      request(app).post('/api/customer/orders').set(auth(c)).send({ items: [{ dishId: easybase, quantity: 1, portion }], deliveryDate, addressId: addr })
+
+    // Orders placed before 12 am are delivered from the next day: today is too late.
+    const today = await order(todayIST())
+    assert.equal(today.status, 400)
+    assert.match(today.body.error.message, /from tomorrow/)
+    assert.equal((await order(addDays(todayIST(), 1), { ...classicsRice, mealsPerDay: 3 })).status, 400, '3 meals is not offered')
+
+    const placed = await order(addDays(todayIST(), 1))
+    assert.equal(placed.status, 201, JSON.stringify(placed.body))
+    const o = placed.body.data
+    assert.equal(o.items[0].portion.mealsPerDay, 1)
+    assert.equal(o.items[0].portion.dayPrice, 8900)
+    assert.equal(o.settlement.totalAmount, 8900 + 2000)
+    assert.match(o.items[0].dish.name, /Gravy \+ rice · 1 × 506 g a day/)
+
+    // The invoice shows the trial day with delivery included, no separate delivery line.
+    const inv = await issueInvoice(o.id, pool)
+    assert.ok(!inv!.data.lines.some((l: any) => l.name === 'Delivery'))
+    assert.equal(inv!.data.lines[0].amount, 10900)
+
+    // Weekly, 1 meal: 7 × ₹89 = ₹623, −2% (₹12.46 → ₹12) = ₹611, + 7 × ₹20 = ₹751.
+    const start = addDays(todayIST(), 1)
+    const sub = await request(app).post('/api/customer/subscriptions/dish').set(auth(c)).send({ dishId: easybase, portion: oneMeal, term: 'WEEK', startDate: start })
+    assert.equal(sub.status, 201, JSON.stringify(sub.body))
+    assert.equal(sub.body.data.price, 75100)
+    assert.equal(sub.body.data.portion.mealsPerDay, 1)
+    const today2 = await request(app).post('/api/customer/subscriptions/dish').set(auth(c)).send({ dishId: easybase, portion: oneMeal, term: 'WEEK', startDate: todayIST() })
+    assert.equal(today2.status, 400)
+
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE id = $1", [sub.body.data.id]) // paid and confirmed by the admin
+    // Skip and pause cut-off is midnight: tomorrow can still be skipped today, today cannot.
+    const patch = (body: any) => request(app).patch(`/api/customer/subscriptions/${sub.body.data.id}`).set(auth(c)).send(body)
+    assert.equal((await patch({ action: 'skip', date: todayIST() })).status, 400)
+    const skip = await patch({ action: 'skip', date: start })
+    assert.equal(skip.status, 200)
+    const pause = await patch({ action: 'pause' })
+    assert.equal(pause.status, 200)
+    assert.equal(pause.body.data.pausedFrom ?? start, start)
+
+    // Public menu offers 1 or 2 meals.
+    const pub = (await request(app).get(`/api/products/${easybase}`)).body.data
+    assert.deepEqual(pub.sizing.mealOptions, [1, 2])
   })
 })

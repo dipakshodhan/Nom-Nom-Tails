@@ -21,7 +21,7 @@ import AddressField, { emptyAddress, validateAddress } from '../components/Addre
 import PincodeStatus from '../components/PincodeStatus'
 import { buildWeeks, CalendarLegend, currentMonth, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
-import { itemPrice, useCart } from '../context/CartContext'
+import { shownLinePrice, useCart } from '../context/CartContext'
 import { useAddresses } from '../hooks/useAddresses'
 import { formatAddress } from '../lib/addressStore'
 import { ApiError, CampaignsApi, MeApi, OrdersApi } from '../lib/api'
@@ -33,8 +33,13 @@ import { addonsText, lineId } from '../lib/addons'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
 import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponCheck, DishAvailability, Rewards } from '../types'
 
-/** Earliest delivery is this many days from today. */
-const MIN_LEAD_DAYS = 2
+/** Orders placed before midnight (India time) are delivered from the next day. */
+const MIN_LEAD_DAYS = 1
+/** Today in India (IST), as a local-midnight Date, so the calendar's cut-off is the same everywhere. */
+function todayInIndia() {
+  const [y, m, d] = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10).split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
 const MONTHLY_GOAL = 5000
 
 const ordersApi = new OrdersApi()
@@ -103,10 +108,9 @@ export default function Checkout() {
   const campaignRupees = campaign ? toRupees(campaign.costAmount) : 0
 
   const weeks = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    const today = todayInIndia()
     return buildWeeks(cursor, (date) => {
-      const daysAway = Math.floor((date.getTime() - today.getTime()) / 86400000)
+      const daysAway = Math.round((date.getTime() - today.getTime()) / 86400000)
       return {
         date,
         dateStr: toDateString(date),
@@ -257,7 +261,7 @@ export default function Checkout() {
             dishId: i.dish?.id,
             productId: i.product?.id,
             quantity: i.quantity,
-            ...(i.portion ? { portion: { sizeId: i.portion.sizeId, style: i.portion.style } } : {}),
+            ...(i.portion ? { portion: { sizeId: i.portion.sizeId, style: i.portion.style, mealsPerDay: i.portion.mealsPerDay } } : {}),
             ...(i.addons?.length ? { addons: i.addons.map((a) => a.id) } : {}),
           })),
           deliveryDate,
@@ -614,7 +618,8 @@ export default function Checkout() {
           <FiCalendar size={15} className="text-orange-700" /> Delivery Date
         </h3>
         <p className="text-xs text-gray-400 px-4 -mt-2 mb-3">
-          {hasTrial ? 'Pick the day for your trial delivery.' : 'Tap one or more dates. Each date is a separate delivery.'}
+          {hasTrial ? 'Pick the day for your trial delivery.' : 'Tap one or more dates. Each date is a separate delivery.'} Order before 12 am
+          and we deliver from the next day.
         </p>
         <div className="px-4">
           <MonthNav cursor={cursor} onChange={setCursor} />
@@ -682,16 +687,10 @@ export default function Checkout() {
                     </span>
                   )}
                 </span>
-                <span className="font-medium text-gray-800">₹{toRupees(itemPrice(item) * item.quantity)}</span>
+                <span className="font-medium text-gray-800">₹{toRupees(shownLinePrice(item, items))}</span>
               </div>
             )
           })}
-          {deliveryFee > 0 && (
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600">Delivery</span>
-              <span className="font-medium text-gray-800">₹{toRupees(deliveryFee)}</span>
-            </div>
-          )}
           {deliveryCount > 1 && (
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">× {deliveryCount} deliveries</span>
