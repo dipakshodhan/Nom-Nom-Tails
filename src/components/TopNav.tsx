@@ -9,7 +9,7 @@ export default function TopNav() {
   const { totalItems } = useCart()
   return (
     <header
-      className="hidden md:block sticky top-0 z-40 bg-white/80 backdrop-blur-lg border-b border-gray-200/70"
+      className="vt-top-nav hidden md:block sticky top-0 z-40 bg-white/80 backdrop-blur-lg border-b border-gray-200/70"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center gap-6">

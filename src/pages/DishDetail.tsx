@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FiAlertTriangle, FiArrowLeft, FiMinus, FiPlus } from 'react-icons/fi'
+import { GiPawPrint } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
@@ -16,6 +17,7 @@ import ShareButton from '../components/ShareButton'
 import { pageUrl } from '../lib/share'
 import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
 import type { Dish, Nutrition, Pet, Product } from '../types'
+import EmptyArt from '../components/EmptyArt'
 
 const productsApi = new ProductsApi()
 const petsApi = new PetsApi()
@@ -73,7 +75,7 @@ export default function DishDetail() {
   if (notFound && !item) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-center px-6">
-        <p className="text-5xl mb-3">🐾</p>
+        <EmptyArt icon={<GiPawPrint size={44} />} />
         <p className="font-bold text-gray-800">This dish isn't on the menu right now.</p>
         <button onClick={() => navigate('/')} className="mt-4 bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">
           See the menu
@@ -112,14 +114,16 @@ export default function DishDetail() {
     <div className="min-h-screen bg-gray-100 flex justify-center">
       <div className="w-full max-w-sm md:max-w-lg bg-gray-50 relative">
         <div className="relative">
+          <div style={{ viewTransitionName: 'dish-hero' }}>
           <ImageCarousel
             images={photos}
             name={item.name}
             className={photos.length > 1 ? 'aspect-square max-h-[32rem] w-full' : 'h-72 w-full'}
           />
+          </div>
           {photos.length <= 1 && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />}
           <button
-            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/'))}
             className="absolute top-4 left-4 w-9 h-9 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center shadow-md"
             aria-label="Back"
           >

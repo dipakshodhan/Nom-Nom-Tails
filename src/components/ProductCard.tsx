@@ -1,21 +1,28 @@
 import { FiMinus, FiPlus } from 'react-icons/fi'
-import { Link } from 'react-router-dom'
+import { Link, useViewTransitionState } from 'react-router-dom'
 import FadeImage from './FadeImage'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { toRupees } from '../lib/money'
+import { tap } from '../lib/haptics'
 import type { Product } from '../types'
+import { showFallbackImage } from '../lib/fallbackImage'
 
 export default function ProductCard({ product }: { product: Product }) {
   const { items, addProductItem, updateQuantity, removeItem } = useCart()
   const { showToast } = useToast()
   const qty = items.find((i) => i.product?.id === product.id)?.quantity ?? 0
+  const href = `/dish/${product.slug || product.id}`
+  // While opening (or coming back from) this dish, its photo morphs into the dish page's photo.
+  const morphing = useViewTransitionState(href)
 
   function add() {
     addProductItem(product)
+    tap()
     showToast(product.name)
   }
   function increment() {
+    tap(6)
     updateQuantity(product.id, qty + 1)
   }
   function decrement() {
@@ -25,15 +32,14 @@ export default function ProductCard({ product }: { product: Product }) {
 
   return (
     <div className="lift group w-full bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
-      <Link to={`/dish/${product.slug || product.id}`} state={{ product }} className="relative overflow-hidden block" aria-label={`${product.name}: ingredients and details`}>
+      <Link to={href} state={{ product }} className="relative overflow-hidden block" aria-label={`${product.name}: ingredients and details`}>
         {product.imageUrl ? (
           <FadeImage
             src={product.imageUrl}
             alt={product.name}
             className="w-full h-40 md:h-48 object-cover group-hover:scale-105"
-            onError={(e) => {
-              ;(e.target as HTMLImageElement).src = 'https://placehold.co/400x200/f97316/white?text=🐾'
-            }}
+            style={morphing ? { viewTransitionName: 'dish-hero' } : undefined}
+            onError={showFallbackImage}
           />
         ) : (
           <div className="w-full h-40 md:h-48 bg-gray-100 flex items-center justify-center">
@@ -47,7 +53,7 @@ export default function ProductCard({ product }: { product: Product }) {
         )}
       </Link>
       <div className="p-3 flex flex-col gap-1 flex-1">
-        <Link to={`/dish/${product.slug || product.id}`} state={{ product }} className="font-bold text-gray-800 text-sm md:text-[15px] leading-tight hover:text-orange-700">
+        <Link to={href} state={{ product }} className="font-bold text-gray-800 text-sm md:text-[15px] leading-tight hover:text-orange-700">
           {product.name}
         </Link>
         {product.description ? <p className="text-gray-400 text-xs line-clamp-2">{product.description}</p> : null}
@@ -64,7 +70,7 @@ export default function ProductCard({ product }: { product: Product }) {
           {product.sizing || product.addons?.length ? (
             // Priced by the dog's weight, or has add-ons: the size and extras are picked on the dish page.
             <Link
-              to={`/dish/${product.slug || product.id}`}
+              to={href}
               state={{ product }}
               className="flex items-center gap-1 bg-orange-500 hover:bg-orange-600 text-cocoa text-xs font-semibold px-3 py-1.5 rounded-full transition-colors"
             >

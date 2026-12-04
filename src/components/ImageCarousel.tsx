@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import type { ProductImage } from '../types'
+import { FALLBACK_IMG, showFallbackImage } from '../lib/fallbackImage'
 
-const FALLBACK_IMG = 'https://placehold.co/600x600/f97316/white?text=🐾'
 
 /**
  * A dish's photos: swipe on a phone (native scroll snapping, so it feels like any photo app), arrows
@@ -49,9 +49,7 @@ export default function ImageCarousel({ images, name, className = '' }: { images
               loading={i === 0 ? 'eager' : 'lazy'}
               draggable={false}
               className="w-full h-full flex-none object-cover snap-center select-none"
-              onError={(e) => {
-                ;(e.target as HTMLImageElement).src = FALLBACK_IMG
-              }}
+              onError={showFallbackImage}
             />
           ))}
         </div>

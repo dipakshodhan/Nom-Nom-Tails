@@ -5,7 +5,7 @@ import CommunityStory from '../components/CommunityStory'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FiBell, FiChevronDown, FiMapPin, FiSearch } from 'react-icons/fi'
+import { FiBell, FiChevronDown, FiMapPin, FiSearch, FiX } from 'react-icons/fi'
 import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
 import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
@@ -29,14 +29,17 @@ const PROMISES = [
   { emoji: '🐕', text: '5% of every order helps feed community dogs' },
 ]
 
+/** The menu from the last visit to Home, so coming back shows it at once (and Back lands where you were). */
+let menuCache: Product[] | null = null
+
 const WHATSAPP_ORDER_URL =
   'https://wa.me/919916869595?text=Hello!%20I%20would%20like%20to%20order%20community%20dog%20food'
 
 export default function Home() {
   const navigate = useNavigate()
   const { user, token } = useAuth()
-  const [products, setProducts] = useState<Product[]>([])
-  const [loading, setLoading] = useState(true)
+  const [products, setProducts] = useState<Product[]>(menuCache ?? [])
+  const [loading, setLoading] = useState(menuCache === null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -47,8 +50,14 @@ export default function Home() {
   useEffect(() => {
     productsApi
       .list()
-      .then((list) => setProducts(list.filter((p) => p.isActive)))
-      .catch(() => setError('Failed to load products. Please try again.'))
+      .then((list) => {
+        menuCache = list.filter((p) => p.isActive)
+        setProducts(menuCache)
+        setError('')
+      })
+      .catch(() => {
+        if (menuCache === null) setError('Failed to load products. Please try again.')
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -144,9 +153,9 @@ export default function Home() {
           ))}
         </div>
 
-        <CommunityStory className="mb-5 md:mb-8" />
+        <CommunityStory className="reveal mb-5 md:mb-8" />
 
-        <PincodeChecker title="Do we deliver to you?" compact className="mb-5 md:mb-8 md:max-w-xl">
+        <PincodeChecker title="Do we deliver to you?" compact className="reveal mb-5 md:mb-8 md:max-w-xl">
           <Link to="/delivery-areas" className="inline-block mt-2 text-xs font-semibold text-orange-700 hover:underline">
             See our Bengaluru delivery map
           </Link>
@@ -159,8 +168,17 @@ export default function Home() {
             placeholder="Search products..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 md:py-3.5 bg-white rounded-2xl border border-gray-100 shadow-sm text-sm md:text-base outline-none focus:border-orange-300 focus:ring-4 focus:ring-orange-100 transition-all"
+            className="w-full pl-10 pr-10 py-3 md:py-3.5 bg-white rounded-2xl border border-gray-100 shadow-sm text-sm md:text-base outline-none focus:border-orange-300 focus:ring-4 focus:ring-orange-100 transition-all"
           />
+          {search && (
+            <button
+              onClick={() => setSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center animate-pop"
+              aria-label="Clear search"
+            >
+              <FiX size={14} />
+            </button>
+          )}
         </div>
 
         {loading ? (

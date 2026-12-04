@@ -49,6 +49,7 @@
   --animate-pop: pop 0.35s var(--ease-spring) backwards;
   --animate-float: float 4s ease-in-out infinite;
   --animate-wiggle: wiggle 0.6s ease-in-out;
+  --animate-ripple: ripple 2.4s var(--ease-out-soft) infinite;
 
   @keyframes page-in {
     from { opacity: 0; transform: translateY(14px); }
@@ -74,6 +75,10 @@
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-6px); }
   }
+  @keyframes ripple {
+    from { transform: scale(1); opacity: 0.7; }
+    to { transform: scale(1.7); opacity: 0; }
+  }
   @keyframes wiggle {
     0%, 100% { transform: rotate(0); }
     25% { transform: rotate(-12deg); }
@@ -84,10 +89,6 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
-}
-
-html {
-  scroll-behavior: smooth;
 }
 
 body {
@@ -205,6 +206,108 @@ img.fade-img.is-loaded {
   display: none;
 }
 
+/* ---------- Screen transitions (View Transitions API, see src/lib/viewTransitions.ts) ---------- */
+
+/* The browser animates screen changes itself, so the CSS fallback entrance would play twice. */
+@supports (view-transition-name: none) {
+  .animate-page-in {
+    animation: none;
+  }
+}
+
+:root {
+  --vt-duration: 320ms;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--vt-duration);
+  animation-timing-function: var(--ease-out-soft);
+}
+
+/* Moving deeper: the new screen glides in from the right over the old one, which eases back. */
+::view-transition-old(root) {
+  animation: var(--vt-duration) var(--ease-out-soft) both vt-out-left;
+}
+::view-transition-new(root) {
+  animation: var(--vt-duration) var(--ease-out-soft) both vt-in-right;
+}
+/* Going back plays it in reverse. */
+html[data-nav='back']::view-transition-old(root) {
+  animation-name: vt-out-right;
+}
+html[data-nav='back']::view-transition-new(root) {
+  animation-name: vt-in-left;
+}
+/* Switching tabs: a quick, soft cross-fade with a hint of depth. */
+html[data-nav='tab']::view-transition-old(root) {
+  animation: 180ms ease-out both vt-fade-out;
+}
+html[data-nav='tab']::view-transition-new(root) {
+  animation: 260ms var(--ease-out-soft) 40ms both vt-fade-rise;
+}
+
+@keyframes vt-in-right {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes vt-out-left {
+  to { opacity: 0; transform: translateX(-16px) scale(0.985); }
+}
+@keyframes vt-in-left {
+  from { opacity: 0; transform: translateX(-28px); }
+}
+@keyframes vt-out-right {
+  to { opacity: 0; transform: translateX(16px) scale(0.985); }
+}
+@keyframes vt-fade-out {
+  to { opacity: 0; }
+}
+@keyframes vt-fade-rise {
+  from { opacity: 0; transform: translateY(10px) scale(0.995); }
+}
+
+/* Tab bars and the cart bar hold still while the screen under them changes. */
+.vt-bottom-nav { view-transition-name: bottom-nav; }
+.vt-top-nav { view-transition-name: top-nav; }
+.vt-cart-bar { view-transition-name: cart-bar; }
+
+/* A dish photo grows from its card into the dish page, and shrinks back on Back. */
+::view-transition-group(dish-hero) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.1, 1);
+}
+::view-transition-old(dish-hero),
+::view-transition-new(dish-hero) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+  animation-duration: 420ms;
+}
+::view-transition-image-pair(dish-hero) {
+  border-radius: 1rem;
+  overflow: clip;
+}
+
+/* ---------- Scroll reveal ---------- */
+
+/* Sections drift up into place as they scroll into view. Runs on the compositor in browsers with
+   scroll-driven animations; elsewhere they simply show. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 55%;
+  }
+}
+@keyframes reveal-up {
+  from { opacity: 0; transform: translateY(28px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Lets height: auto animate (accordions, expanding cards) where supported. */
+:root {
+  interpolate-size: allow-keywords;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -214,5 +317,13 @@ img.fade-img.is-loaded {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .reveal {
+    animation: none !important;
   }
 }

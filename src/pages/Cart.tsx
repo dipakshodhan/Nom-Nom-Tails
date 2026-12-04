@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext'
 import { itemPrice, useCart } from '../context/CartContext'
 import { toRupees } from '../lib/money'
 import { addonsText, lineId } from '../lib/addons'
+import { showFallbackImage } from '../lib/fallbackImage'
+import EmptyArt from '../components/EmptyArt'
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, totalItems, totalPrice, deliveryFee } = useCart()
@@ -16,7 +18,7 @@ export default function Cart() {
   if (items.length === 0) {
     return (
       <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[70vh] text-center">
-        <p className="text-6xl mb-4 animate-float">🛒</p>
+        <EmptyArt icon={<FiShoppingBag size={38} />} />
         <h2 className="text-xl font-bold text-gray-800 mb-2">Your cart is empty</h2>
         <p className="text-gray-400 text-sm mb-6 text-center">Add some delicious meals for your furry friend!</p>
         <button
@@ -50,9 +52,7 @@ export default function Cart() {
                   src={thing.imageUrl}
                   alt={thing.name}
                   className="w-16 h-16 rounded-xl object-cover flex-shrink-0"
-                  onError={(e) => {
-                    ;(e.target as HTMLImageElement).src = 'https://placehold.co/64x64/f97316/white?text=🐾'
-                  }}
+                  onError={showFallbackImage}
                 />
               ) : (
                 <div className="w-16 h-16 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0">

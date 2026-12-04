@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiEdit2, FiPlus, FiTrash2 } from 'react-icons/fi'
+import { GiSittingDog } from 'react-icons/gi'
 import PageHeader from '../components/PageHeader'
 import PetRecommendation from '../components/PetRecommendation'
 import { useAuth } from '../context/AuthContext'
@@ -8,6 +9,7 @@ import { usePlanCatalog } from '../hooks/usePlanCatalog'
 import { PetsApi } from '../lib/api'
 import { ACTIVITY_LABELS, ALLERGEN_LABELS, formatAge } from '../lib/petPlan'
 import type { Pet } from '../types'
+import EmptyArt from '../components/EmptyArt'
 
 const petsApi = new PetsApi()
 
@@ -58,7 +60,7 @@ export default function Pets() {
           <div className="h-48 rounded-2xl skeleton-shimmer" />
         ) : pets.length === 0 ? (
           <div className="text-center py-16">
-            <p className="text-6xl mb-3 animate-float">🐶</p>
+            <EmptyArt icon={<GiSittingDog size={44} />} />
             <p className="font-bold text-gray-800">{error || 'Tell us about your dog'}</p>
             <p className="text-sm text-gray-500 mt-1 mb-5">We'll suggest a meal plan and how much to serve each day.</p>
             <button onClick={() => navigate('/pets/new')} className="bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">
