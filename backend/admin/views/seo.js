@@ -140,6 +140,7 @@ const PAGES = [
   ['home', 'Home page'],
   ['premium', 'Meal plans page'],
   ['kindness', 'Kindness page'],
+  ['sponsor', 'Sponsor meals page'],
   ['deliveryAreas', 'Delivery areas page'],
 ]
 
