@@ -140,7 +140,9 @@ authRouter.post('/forgot-password', limiter, async (req, res) => {
   }
   if (user && !throttled) {
     resetEmails.fail(body.email)
-    await emailResetLink(user)
+    // Sent after answering, so a real account doesn't answer slower than an unknown email.
+    const job = emailResetLink(user).catch((err) => console.error('reset email failed', err?.message))
+    if (process.env.NODE_ENV === 'test') await job
   }
   ok(res, { sent: true })
 })
@@ -157,7 +159,7 @@ authRouter.post('/reset-password', limiter, async (req, res) => {
       `UPDATE users SET password_hash = $2, session_version = session_version + 1,
               email_verified_at = CASE WHEN $3 THEN COALESCE(email_verified_at, now()) ELSE email_verified_at END, updated_at = now()
         WHERE id = $1 RETURNING *`,
-      [t.userId, passwordHash, !t.createdBy],
+      [t.userId, passwordHash, t.viaEmail],
       db,
     )
   })

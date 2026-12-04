@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS account_tokens (
   email       TEXT NOT NULL,
   expires_at  TIMESTAMPTZ NOT NULL,
   used_at     TIMESTAMPTZ,
-  -- An owner who made a reset link to send on WhatsApp (NULL = the customer asked by email).
+  -- How the link reached the person: EMAIL (proves the inbox) or OWNER (an owner sent it on WhatsApp).
+  via         TEXT NOT NULL DEFAULT 'EMAIL' CHECK (via IN ('EMAIL', 'OWNER')),
+  -- The owner who made a WhatsApp link (for the record; kept even if that login is removed later).
   created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );

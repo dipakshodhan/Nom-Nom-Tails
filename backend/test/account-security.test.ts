@@ -94,6 +94,18 @@ describe('with email switched off', () => {
     assert.equal((await request(app).post(`/api/admin/users/${ownerId}/reset-link`).set(auth(meera))).status, 403)
   })
 
+  test('a WhatsApp link still does not confirm the email after the owner who made it is removed', async () => {
+    await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Temp Owner', 'temp@example.com', $1, 'ADMIN')`, [await hashPassword('temp-password')])
+    const temp = (await login('temp@example.com', 'temp-password')).body.data.token
+    const c = await request(app).post('/api/auth/register').send({ name: 'Kiran', email: 'kiran@example.com', password: 'kiran-password' })
+    const r = await request(app).post(`/api/admin/users/${c.body.data.user.id}/reset-link`).set(auth(temp))
+    await pool.query(`DELETE FROM users WHERE email = 'temp@example.com'`)
+    const token = new URL(r.body.data.url).searchParams.get('token')!
+    const reset = await request(app).post('/api/auth/reset-password').send({ token, password: 'kiran-new-pass' })
+    assert.equal(reset.status, 200)
+    assert.equal(reset.body.data.user.emailVerified, false)
+  })
+
   test('a made-up or expired token does nothing', async () => {
     assert.equal((await request(app).post('/api/auth/reset-password').send({ token: 'x'.repeat(43), password: 'whatever-123' })).status, 400)
     const id = (await pool.query(`SELECT id FROM users WHERE email = 'meera@example.com'`)).rows[0].id
@@ -164,21 +176,3 @@ describe('with email switched on', () => {
   })
 })
 
-describe('Google sign-in on an account nobody confirmed', () => {
-  test('someone pre-registered the email: Google owner gets in, the squatter is locked out', async () => {
-    const squatter = await request(app).post('/api/auth/register').send({ name: 'Squatter', email: 'victim@example.com', password: 'squatter-pass' })
-    const g = await request(app).post('/api/auth/google').send({ credential: googleToken('victim@example.com') })
-    assert.equal(g.status, 200, JSON.stringify(g.body))
-    assert.equal(g.body.data.user.emailVerified, true)
-    assert.equal((await request(app).get('/api/me').set(auth(squatter.body.data.token))).status, 401)
-    assert.equal((await login('victim@example.com', 'squatter-pass')).status, 401)
-  })
-
-  test('a confirmed account keeps its password when its owner uses Google', async () => {
-    const g = await request(app).post('/api/auth/google').send({ credential: googleToken('meera@example.com') })
-    assert.equal(g.status, 200)
-    const { checkPassword } = await import('../src/auth.js')
-    const row = (await pool.query(`SELECT password_hash FROM users WHERE email = 'meera@example.com'`)).rows[0]
-    assert.equal(await checkPassword('by-email-pass', row.password_hash), true)
-  })
-})

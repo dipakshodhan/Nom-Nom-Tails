@@ -23,8 +23,8 @@ export async function createAccountToken(
   const token = randomBytes(32).toString('base64url')
   await query(`UPDATE account_tokens SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`, [user.id, purpose], db)
   await query(
-    `INSERT INTO account_tokens (user_id, purpose, token_hash, email, expires_at, created_by) VALUES ($1, $2, $3, $4, now() + ($5::text || ' milliseconds')::interval, $6)`,
-    [user.id, purpose, hash(token), user.email.toLowerCase(), String(ttlMs), createdBy],
+    `INSERT INTO account_tokens (user_id, purpose, token_hash, email, expires_at, created_by, via) VALUES ($1, $2, $3, $4, now() + ($5::text || ' milliseconds')::interval, $6, $7)`,
+    [user.id, purpose, hash(token), user.email.toLowerCase(), String(ttlMs), createdBy, createdBy ? 'OWNER' : 'EMAIL'],
     db,
   )
   return token
@@ -37,7 +37,7 @@ export async function createAccountToken(
 export async function consumeAccountToken(token: string, purpose: 'RESET' | 'VERIFY', db: Queryable) {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null
   const row = await one(
-    `SELECT t.id, t.email, t.created_by, u.id AS user_id, u.email AS user_email, u.is_active
+    `SELECT t.id, t.email, t.via, u.id AS user_id, u.email AS user_email, u.is_active
        FROM account_tokens t JOIN users u ON u.id = t.user_id
       WHERE t.token_hash = $1 AND t.purpose = $2 AND t.used_at IS NULL AND t.expires_at > now()
       FOR UPDATE OF t`,
@@ -46,7 +46,7 @@ export async function consumeAccountToken(token: string, purpose: 'RESET' | 'VER
   )
   if (!row || !row.is_active || row.email !== String(row.user_email).toLowerCase()) return null
   await query('UPDATE account_tokens SET used_at = now() WHERE id = $1', [row.id], db)
-  return { userId: row.user_id as string, createdBy: (row.created_by as string | null) ?? null }
+  return { userId: row.user_id as string, viaEmail: row.via === 'EMAIL' }
 }
 
 export const resetUrl = (token: string) => `${siteUrl()}/reset-password?token=${token}`
