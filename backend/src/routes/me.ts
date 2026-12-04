@@ -303,16 +303,16 @@ meRouter.delete('/pets/:id', async (req, res) => {
 meRouter.get('/impact', async (req, res) => {
   const rows = await query(
     `SELECT o.id,
-            SUM(oi.price * oi.quantity)::bigint AS item_total,
+            COALESCE(SUM(oi.price * oi.quantity), 0)::bigint AS item_total,
             COALESCE(SUM(oi.quantity) FILTER (WHERE p.is_community_meal), 0)::int AS community_bowls,
             (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc
               WHERE cc.order_id = o.id AND cc.status = 'SUCCESS')::bigint AS contributed,
-            o.community_meals, o.community_meal_price
+            o.community_meals, o.community_meal_price, o.kind
        FROM orders o
-       JOIN order_items oi ON oi.order_id = o.id
+       LEFT JOIN order_items oi ON oi.order_id = o.id
        LEFT JOIN products p ON p.id = oi.product_id
       WHERE o.user_id = $1 AND o.status <> 'CANCELLED' AND o.payment_status = 'SETTLED'
-      GROUP BY o.id, o.community_meals, o.community_meal_price`,
+      GROUP BY o.id, o.community_meals, o.community_meal_price, o.kind`,
     [req.user!.id],
   )
   let kindnessRupees = 0
@@ -332,7 +332,9 @@ meRouter.get('/impact', async (req, res) => {
     [req.user!.id],
   )
   for (const p of plans) kindnessRupees += Math.round((p.price / 100) * 0.05)
-  ok(res, { paidOrders: rows.length + plans.length, communityDogsFed: communityBowls, kindnessRupees })
+  // Paid meal sponsorships (no food) count on the meter above, but are not orders.
+  const foodOrders = rows.filter((r) => r.kind !== 'SPONSORSHIP').length
+  ok(res, { paidOrders: foodOrders + plans.length, communityDogsFed: communityBowls, kindnessRupees })
 })
 
 // ---- Invite friends and credit ----

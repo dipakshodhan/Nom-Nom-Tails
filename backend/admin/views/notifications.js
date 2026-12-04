@@ -24,6 +24,7 @@ const TYPE_ICON = {
   ORDER_DELIVERED: ['check', 'ok'],
   ORDER_CANCELLED: ['x', 'bad'],
   ORDER_UPDATED: ['heart', ''],
+  SPONSORSHIP_PLACED: ['heart', 'new'],
   INVOICE_SENT: ['invoice', ''],
   SUBSCRIPTION_CREATED: ['calendar', 'new'],
   SUBSCRIPTION_ACTIVE: ['check', 'ok'],

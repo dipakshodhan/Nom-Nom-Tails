@@ -34,7 +34,56 @@ customerRouter.get('/timeslots', async (_req, res) => {
 // ---- Orders ----
 
 customerRouter.get('/orders', async (req, res) => {
-  ok(res, await orders('WHERE o.user_id = $1', [req.user!.id]))
+  // Meal sponsorships have their own list (GET /sponsorships), so order history and reorder show only food.
+  ok(res, await orders("WHERE o.user_id = $1 AND o.kind = 'FOOD'", [req.user!.id]))
+})
+
+// ---- Sponsor meals for streeties (no food order) ----
+
+customerRouter.get('/sponsorships', async (req, res) => {
+  ok(res, await orders("WHERE o.user_id = $1 AND o.kind = 'SPONSORSHIP'", [req.user!.id], 'LIMIT 50'))
+})
+
+/**
+ * Sponsors meals for community dogs, with no food order. Kept as an order of kind SPONSORSHIP with no
+ * items, so it gets the same invoice, payment flow and kindness meter as the checkout add-on. It waits
+ * for payment (WhatsApp invoice or Pay online), then is done: nothing is cooked or delivered to the customer.
+ */
+customerRouter.post('/sponsorships', async (req, res) => {
+  const body = parse(
+    z.object({
+      meals: z.number().int().min(1, 'Pick at least 1 meal').max(MAX_COMMUNITY_MEALS, `Up to ${MAX_COMMUNITY_MEALS} meals at a time`),
+    }),
+    req.body,
+  )
+  const settings = await communityMealSettings()
+  if (!settings.enabled || settings.price <= 0) throw badRequest('Sponsoring meals is paused right now. Please message us on WhatsApp.')
+  const userId = req.user!.id
+  const created = await tx(async (db) => {
+    const me = await one('SELECT name, phone FROM users WHERE id = $1', [userId], db)
+    const total = body.meals * settings.price
+    const order = await one(
+      `INSERT INTO orders (user_id, kind, delivery_date, address, total_amount, payment_status, community_meals, community_meal_price)
+       VALUES ($1, 'SPONSORSHIP', $2, $3, $4, 'UNSETTLED', $5, $6) RETURNING id`,
+      [userId, todayIST(), { fullName: me?.name ?? '', phone: me?.phone ?? '' }, total, body.meals, settings.price],
+      db,
+    )
+    const meals = `${body.meals} streetie meal${body.meals === 1 ? '' : 's'}`
+    await notify(userId, 'SPONSORSHIP_PLACED', 'Thank you! Awaiting payment', `You're sponsoring ${meals} (${rupeesText(total)}). Pay to finish, and we'll send the meals to our feeders.`, db)
+    await notifyAdmins(
+      {
+        type: 'SPONSORSHIP_PLACED',
+        title: `Meals sponsored · ${me?.name ?? 'Customer'}`,
+        body: `#${order!.id.slice(-6)} · ${meals} · ${rupeesText(total)} · send the invoice`,
+        orderId: order!.id,
+        customerId: userId,
+        actorId: userId,
+      },
+      db,
+    )
+    return (await orders('WHERE o.id = $1', [order!.id], '', db))[0]
+  })
+  ok(res, created, 201)
 })
 
 customerRouter.post('/orders', async (req, res) => {
@@ -523,7 +572,7 @@ customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
   const campaign = await one('SELECT * FROM campaigns WHERE id = $1 AND is_active', [req.params.id])
   if (!campaign) throw notFound('Campaign not found')
   const order = await one(
-    `SELECT id FROM orders WHERE user_id = $1 AND status <> 'CANCELLED' AND created_at > now() - interval '30 minutes'
+    `SELECT id FROM orders WHERE user_id = $1 AND kind = 'FOOD' AND status <> 'CANCELLED' AND created_at > now() - interval '30 minutes'
       ORDER BY created_at DESC LIMIT 1`,
     [req.user!.id],
   )

@@ -47,7 +47,7 @@ async function overviewTab(head, q) {
     <div class="grid-2">
       <div class="card"><h2>Profit and loss</h2>
         <div class="table-wrap"><table class="sized-table pl"><tbody>
-          ${row(g.registered ? 'Food sales (incl. GST)' : 'Food sales', pl.sales.gross, { note: pl.sales.kindnessPassedOn ? `Kindness contributions of ${rupees(pl.sales.kindnessPassedOn)} are left out: they go to community dogs.` : '' })}
+          ${row(g.registered ? 'Food sales (incl. GST)' : 'Food sales', pl.sales.gross, { note: [pl.sales.kindnessPassedOn ? `Kindness contributions of ${rupees(pl.sales.kindnessPassedOn)} are left out: they go to community dogs.` : '', pl.sales.sponsorships?.count ? `Includes ${rupees(pl.sales.sponsorships.amount)} of streetie meals sponsored (${pl.sales.sponsorships.meals} meals).` : ''].filter(Boolean).join(' ') })}
           ${g.registered ? row(`Less GST on sales (${g.rate}%)`, -pl.sales.gst, { indent: true }) : ''}
           ${g.registered ? row('Net sales', pl.sales.net, { total: true }) : ''}
           ${row(g.claimInputGst ? 'Ingredient and supply bills (before GST)' : 'Ingredient and supply bills', -pl.purchases.amount, { note: plural(pl.purchases.bills, 'bill') })}

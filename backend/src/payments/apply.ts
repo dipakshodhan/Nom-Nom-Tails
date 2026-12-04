@@ -32,28 +32,42 @@ export async function recordGatewayPayment(provider: string, paid: GatewayPaid):
       const status = total >= o.total_amount ? 'SETTLED' : 'PARTIAL'
       // Money is in, so a new order is confirmed. A cancelled order keeps its status: the owner refunds it from the gateway dashboard.
       const confirm = status === 'SETTLED' && o.status === 'PENDING'
+      // A meal sponsorship has nothing to cook: once paid it is done.
+      const sponsorship = o.kind === 'SPONSORSHIP'
       await query(
         `UPDATE orders SET paid_amount = $2, payment_status = $3, payment_method = 'ONLINE', status = $4, updated_at = now() WHERE id = $1`,
-        [o.id, total, status, confirm ? 'CONFIRMED' : o.status],
+        [o.id, total, status, confirm ? (sponsorship ? 'DELIVERED' : 'CONFIRMED') : o.status],
         db,
       )
       await query(`INSERT INTO payments (order_id, amount, method, reference) VALUES ($1, $2, 'ONLINE', $3)`, [o.id, amount, paid.providerPaymentId], db)
       if (o.status !== 'CANCELLED') {
-        if (status === 'SETTLED' && o.payment_status !== 'SETTLED') await rewardReferrer(o.user_id, o.id, db)
+        if (!sponsorship && status === 'SETTLED' && o.payment_status !== 'SETTLED') await rewardReferrer(o.user_id, o.id, db)
         await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [o.id, status === 'SETTLED' ? 'SUCCESS' : 'PENDING'], db)
       }
       const who = (await one('SELECT name FROM users WHERE id = $1', [o.user_id], db))?.name ?? 'Customer'
       await notifyAdmins(
         {
           type: 'ORDER_PAID_ONLINE',
-          title: `Paid online · ${who}`,
-          body: `#${o.id.slice(-6).toUpperCase()} · ${rupees(amount)}${confirm ? ' · confirmed' : o.status === 'CANCELLED' ? ' · order was cancelled, refund from Razorpay' : status === 'PARTIAL' ? ' · part paid' : ''}`,
+          title: `${sponsorship ? 'Sponsorship paid online' : 'Paid online'} · ${who}`,
+          body: `#${o.id.slice(-6).toUpperCase()} · ${rupees(amount)}${sponsorship ? ` · ${o.community_meals} streetie meals` : ''}${confirm ? (sponsorship ? ' · done' : ' · confirmed') : o.status === 'CANCELLED' ? ' · order was cancelled, refund from Razorpay' : status === 'PARTIAL' ? ' · part paid' : ''}`,
           orderId: o.id,
           customerId: o.user_id,
           actorId: o.user_id,
         },
         db,
       )
+      if (sponsorship) {
+        await notify(
+          o.user_id,
+          confirm ? 'SPONSORSHIP_DELIVERED' : 'PAYMENT_RECEIVED',
+          confirm ? 'Thank you for feeding streeties!' : 'Payment received',
+          confirm
+            ? `We got your ${rupees(amount)}. Your ${o.community_meals} sponsored meals go to our feeders across North Bengaluru.`
+            : `We got your ${rupees(amount)} payment. Thank you!`,
+          db,
+        )
+        return true
+      }
       await notify(
         o.user_id,
         confirm ? 'ORDER_CONFIRMED' : 'PAYMENT_RECEIVED',

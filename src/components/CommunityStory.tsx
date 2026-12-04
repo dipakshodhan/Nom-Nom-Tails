@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom'
-import { FaWhatsapp } from 'react-icons/fa'
+import { GiPawHeart } from 'react-icons/gi'
 
 /** Price of one community dog meal shown in the story. Checkout reads the live price from the API. */
 export const COMMUNITY_MEAL_RUPEES = 15
-
-const SPONSOR_URL = `https://wa.me/919916869595?text=${encodeURIComponent("Hi! I'd like to sponsor meals for community dogs.")}`
 
 const STATS = [
   { value: '12,000+ kg', text: 'food cooked a month' },
@@ -14,7 +12,7 @@ const STATS = [
 
 /**
  * Our story and what we do for community dogs: founded on kindness and compassion, with the numbers
- * from the "Feed a community dog today" poster and a WhatsApp link to sponsor meals.
+ * from the "Feed a community dog today" poster and a link to sponsor meals (/sponsor, WhatsApp there as a fallback).
  */
 export default function CommunityStory({ className = '' }: { className?: string }) {
   return (
@@ -41,14 +39,12 @@ export default function CommunityStory({ className = '' }: { className?: string 
       </div>
 
       <div className="grid grid-cols-2 gap-2 mt-4">
-        <a
-          href={SPONSOR_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          to="/sponsor"
           className="flex items-center justify-center gap-1.5 bg-orange-500 hover:bg-orange-400 text-cocoa font-bold rounded-2xl px-3 py-3 text-xs sm:text-sm transition-colors"
         >
-          <FaWhatsapp size={17} className="shrink-0" /> Sponsor meals
-        </a>
+          <GiPawHeart size={17} className="shrink-0" /> Sponsor meals
+        </Link>
         <Link
           to="/cart"
           className="flex items-center justify-center gap-1.5 border-2 border-orange-200 text-orange-700 font-bold rounded-2xl px-3 py-3 text-xs sm:text-sm hover:bg-orange-50 transition-colors"
