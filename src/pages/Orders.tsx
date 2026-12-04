@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiFileText, FiPackage, FiRotateCcw, FiSearch } from 'react-icons/fi'
 import { useReorder } from '../hooks/useReorder'
+import PayOnlineButton from '../components/PayOnlineButton'
 import { useAuth } from '../context/AuthContext'
 import { OrdersApi } from '../lib/api'
 import { toRupees } from '../lib/money'
@@ -35,7 +36,7 @@ function orderNumber(id: string) {
   return id.replace('ord', '').toUpperCase().slice(0, 8)
 }
 
-function OrderCard({ order, onReorder, busy }: { order: Order; onReorder: (o: Order) => void; busy: boolean }) {
+function OrderCard({ order, onReorder, busy, onPaid }: { order: Order; onReorder: (o: Order) => void; busy: boolean; onPaid: () => void }) {
   const settledPending = order.status === 'PENDING' && order.settlement?.status === 'SETTLED'
   const status = settledPending
     ? { label: 'Awaiting confirmation', className: STATUS_STYLES.PENDING.className }
@@ -84,6 +85,15 @@ function OrderCard({ order, onReorder, busy }: { order: Order; onReorder: (o: Or
             : "We'll WhatsApp you an invoice with a UPI QR code shortly. Your order is confirmed once it's paid."}
         </div>
       )}
+      {awaitingPayment && (
+        <PayOnlineButton
+          kind="order"
+          id={order.id}
+          amount={(order.settlement?.totalAmount ?? 0) - (order.settlement?.paidAmount ?? 0)}
+          onPaid={onPaid}
+          className="mb-3"
+        />
+      )}
       {order.invoice && (
         <a
           href={order.invoice.url}
@@ -120,6 +130,11 @@ export default function Orders() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const { reorder, busy } = useReorder()
+
+  // After paying online the order shows as paid and confirmed (the server already moved it).
+  const reload = () => {
+    if (token) ordersApi.listMine(token).then(setOrders).catch(() => {})
+  }
 
   useEffect(() => {
     if (!token) {
@@ -206,7 +221,7 @@ export default function Orders() {
             )}
           </div>
         ) : (
-          visible.map((o) => <OrderCard key={o.id} order={o} onReorder={reorder} busy={busy === o.id} />)
+          visible.map((o) => <OrderCard key={o.id} order={o} onReorder={reorder} busy={busy === o.id} onPaid={reload} />)
         )}
       </div>
     </div>

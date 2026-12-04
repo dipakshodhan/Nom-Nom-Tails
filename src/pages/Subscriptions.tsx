@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiCalendar, FiCheck, FiPause, FiPlay, FiRepeat, FiRotateCcw, FiSkipForward, FiX } from 'react-icons/fi'
+import UnpaidPlans from '../components/UnpaidPlans'
+import PayOnlineButton from '../components/PayOnlineButton'
 import PageHeader from '../components/PageHeader'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
@@ -80,6 +82,10 @@ export default function Subscriptions() {
   }, [token, navigate])
 
   const pending = subs?.filter((s) => s.status === 'PENDING') ?? []
+  // After paying online the plan shows as confirmed (the server already started it).
+  const reload = () => {
+    if (token) subscriptionsApi.listMine(token).then(setSubs).catch(() => {})
+  }
   const live = subs?.filter(isLive) ?? []
   const past = subs?.filter((s) => !isLive(s) && s.status !== 'PENDING') ?? []
 
@@ -87,6 +93,7 @@ export default function Subscriptions() {
     <div className="min-h-screen bg-gray-50">
       <PageHeader title="My meal plans" />
       <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-4">
+        {subs && token && <UnpaidPlans subs={subs} onPaid={reload} />}
         {pending.map((s) => (
           <div key={s.id} className="bg-white rounded-3xl shadow-sm p-4 border border-amber-100 animate-page-in">
             <div className="flex items-start justify-between gap-3">
@@ -103,6 +110,13 @@ export default function Subscriptions() {
               We’ll WhatsApp you the invoice with a UPI QR code. Your plan is confirmed as soon as it’s paid. If it’s paid after the start
               day, we move the plan so you don’t lose a day.
             </p>
+            <PayOnlineButton
+              kind="subscription"
+              id={s.id}
+              amount={(s.settlement?.totalAmount ?? s.price ?? 0) - (s.settlement?.paidAmount ?? 0)}
+              onPaid={reload}
+              className="mt-3"
+            />
           </div>
         ))}
         {subs === null ? (

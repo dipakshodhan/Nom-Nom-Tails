@@ -13,6 +13,7 @@ import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { rupeePrice } from '../money.js'
 import { adminPincodesRouter } from './adminPincodes.js'
 import { adminInvoicesRouter } from './adminInvoices.js'
+import { adminGatewayRouter } from './adminGateway.js'
 import { adminNotificationsRouter } from './adminNotifications.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
@@ -47,6 +48,8 @@ adminRouter.use(adminPurchasesRouter)
 adminRouter.use(adminAccountsRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
 adminRouter.use(adminInvoicesRouter)
+// Online payment gateway keys and switch (super admin only)
+adminRouter.use(adminGatewayRouter)
 // The notification bell: every order and subscription update
 adminRouter.use(adminNotificationsRouter)
 

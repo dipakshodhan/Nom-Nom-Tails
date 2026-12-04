@@ -14,6 +14,7 @@ import { catalogRouter } from './routes/catalog.js'
 import { customerRouter } from './routes/customer.js'
 import { meRouter } from './routes/me.js'
 import { notificationsRouter } from './routes/notifications.js'
+import { paymentsRouter, paymentsWebhook } from './routes/payments.js'
 import { serviceabilityRouter } from './routes/serviceability.js'
 
 import { existsSync } from 'node:fs'
@@ -45,6 +46,8 @@ export function createApp() {
       maxAge: 86400,
     }),
   )
+  // Payment gateway webhooks read the raw body to check its signature, so they come before the JSON parser.
+  app.use('/api/payments/webhook', paymentsWebhook)
   app.use(express.json({ limit: '1mb' }))
   if (process.env.NODE_ENV !== 'test') app.use(morgan(config.isProd ? 'combined' : 'dev'))
 
@@ -59,6 +62,7 @@ export function createApp() {
   app.use('/api', serviceabilityRouter)
   app.use('/api/customer', customerRouter)
   app.use('/api/notifications', notificationsRouter)
+  app.use('/api/payments', paymentsRouter)
   app.use('/api/admin', adminRouter)
   app.use('/api', () => {
     throw notFound('No such API endpoint')
