@@ -78,9 +78,9 @@ adminRouter.get('/stats', async (_req, res) => {
   const row = await one(`
     SELECT
       (SELECT COUNT(*) FROM users WHERE role = 'CUSTOMER')::int AS customers,
-      (SELECT COUNT(*) FROM orders)::int AS orders,
+      (SELECT COUNT(*) FROM orders WHERE kind = 'FOOD')::int AS orders,
       (SELECT COUNT(*) FROM orders WHERE status = 'PENDING')::int AS pending_orders,
-      (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND status <> 'CANCELLED')::int AS deliveries_today,
+      (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND kind = 'FOOD' AND status <> 'CANCELLED')::int AS deliveries_today,
       ((SELECT COALESCE(SUM(total_amount - community_meals * community_meal_price), 0) FROM orders WHERE status <> 'CANCELLED')
         - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE o.status <> 'CANCELLED'))::bigint AS revenue,
       (SELECT COUNT(*) FROM subscriptions WHERE status = 'ACTIVE')::int AS active_subscriptions`)
@@ -318,6 +318,12 @@ const statusMessages: Record<string, [string, string]> = {
   CANCELLED: ['Order cancelled', 'Your order was cancelled. Contact us if this is unexpected.'],
 }
 
+const SPONSORSHIP_STATUS_TITLES: Record<string, string> = {
+  PENDING: 'Sponsorship reopened',
+  DELIVERED: 'Sponsorship paid',
+  CANCELLED: 'Sponsorship cancelled',
+}
+
 const ORDER_STATUS_TITLES: Record<string, string> = {
   PENDING: 'Order reopened',
   CONFIRMED: 'Order confirmed',
@@ -326,6 +332,12 @@ const ORDER_STATUS_TITLES: Record<string, string> = {
   DELIVERED: 'Order delivered',
   CANCELLED: 'Order cancelled',
 }
+/** What a sponsor is told: a sponsorship is never cooked or delivered to them, so it is only paid (done) or cancelled. */
+const sponsorshipMessages: Record<string, [string, string]> = {
+  DELIVERED: ['Thank you for feeding streeties!', 'Your payment is in. Your sponsored meals go to our feeders across North Bengaluru.'],
+  CANCELLED: ['Sponsorship cancelled', 'Your meal sponsorship was cancelled. Contact us if this is unexpected.'],
+}
+
 /** New, or cancelled: not confirmed (so not cooked). Leaving these needs full payment. */
 const isOpenStatus = (s: string) => s === 'PENDING' || s === 'CANCELLED'
 
@@ -333,6 +345,8 @@ adminRouter.get('/orders', async (req, res) => {
   const q = parse(
     z.object({
       status: z.enum(ORDER_STATUSES).optional(),
+      /** FOOD or SPONSORSHIP (meals sponsored for streeties); both when left out. */
+      kind: z.enum(['FOOD', 'SPONSORSHIP']).optional(),
       from: z.string().refine(isValidDate).optional(),
       to: z.string().refine(isValidDate).optional(),
       search: z.string().max(100).optional(),
@@ -344,6 +358,7 @@ adminRouter.get('/orders', async (req, res) => {
   const where: string[] = []
   const params: unknown[] = []
   if (q.status) where.push(`o.status = $${params.push(q.status)}`)
+  if (q.kind) where.push(`o.kind = $${params.push(q.kind)}`)
   if (q.from) where.push(`o.delivery_date >= $${params.push(q.from)}`)
   if (q.to) where.push(`o.delivery_date <= $${params.push(q.to)}`)
   if (q.search) {
@@ -386,7 +401,10 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     const paid = body.paidAmount ?? current.paid_amount
     const paymentStatus = paid >= total ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
-    const nextStatus = body.status ?? current.status
+    const sponsorship = current.kind === 'SPONSORSHIP'
+    let nextStatus: string = body.status ?? current.status
+    // A sponsorship has no kitchen or delivery steps: confirming it (once paid) marks it done.
+    if (sponsorship && ['CONFIRMED', 'READY_FOR_DELIVERY', 'IN_DELIVERY'].includes(nextStatus)) nextStatus = 'DELIVERED'
     // A new (or reopened) order is confirmed, cooked and delivered only once it's paid in full.
     if (nextStatus !== current.status && isOpenStatus(current.status) && !isOpenStatus(nextStatus) && paymentStatus !== 'SETTLED') {
       throw badRequest(`This order isn't paid yet. Record the full ${rupeesText(total)} first, or tap "Paid · confirm" once the money is in.`)
@@ -395,32 +413,36 @@ adminRouter.patch('/orders/:id', async (req, res) => {
       `UPDATE orders SET status = $2, admin_note = $3, paid_amount = $4, payment_status = $5, payment_method = $6,
               total_amount = $7, credit_used = $8, updated_at = now()
         WHERE id = $1`,
-      [current.id, body.status ?? current.status, body.adminNote === undefined ? current.admin_note : body.adminNote, paid, paymentStatus, method, total, creditUsed],
+      [current.id, nextStatus, body.adminNote === undefined ? current.admin_note : body.adminNote, paid, paymentStatus, method, total, creditUsed],
       db,
     )
     // Keep a dated record of every change in what was collected, for the payment tracker.
     if (paid !== current.paid_amount) {
       await query('INSERT INTO payments (order_id, amount, method, recorded_by) VALUES ($1, $2, $3, $4)', [current.id, paid - current.paid_amount, method, req.user!.id], db)
     }
-    if (paymentStatus === 'SETTLED' && current.payment_status !== 'SETTLED' && (body.status ?? current.status) !== 'CANCELLED') {
+    // Referral rewards are for a friend's first food order, not a sponsorship.
+    if (!sponsorship && paymentStatus === 'SETTLED' && current.payment_status !== 'SETTLED' && nextStatus !== 'CANCELLED') {
       await rewardReferrer(current.user_id, current.id, db)
     }
-    if (body.status && body.status !== current.status && statusMessages[body.status]) {
-      const [title, text] = statusMessages[body.status]
-      await notify(current.user_id, `ORDER_${body.status}`, title, text, db)
+    const messages = sponsorship ? sponsorshipMessages : statusMessages
+    if (nextStatus !== current.status && messages[nextStatus]) {
+      const [title, text] = messages[nextStatus]
+      await notify(current.user_id, sponsorship ? `SPONSORSHIP_${nextStatus}` : `ORDER_${nextStatus}`, title, text, db)
     }
     // Tell the admin app about the change (status and/or money), whoever made it.
     const who = await one('SELECT name FROM users WHERE id = $1', [current.user_id], db)
-    const label = `#${current.id.slice(-6)} for ${shortDay(current.delivery_date)}`
+    const label = sponsorship
+      ? `#${current.id.slice(-6)} · ${current.community_meals} streetie meals sponsored`
+      : `#${current.id.slice(-6)} for ${shortDay(current.delivery_date)}`
     const statusChanged = nextStatus !== current.status
     if (statusChanged || paid !== current.paid_amount) {
       const money = paid !== current.paid_amount ? `${rupeesText(paid)} of ${rupeesText(total)} received${method ? ` by ${method}` : ''}` : ''
       await notifyAdmins(
         {
           type: statusChanged ? `ORDER_${nextStatus}` : 'ORDER_PAYMENT',
-          title: `${statusChanged ? ORDER_STATUS_TITLES[nextStatus] : 'Payment recorded'} · ${who?.name ?? 'Customer'}`,
+          title: `${statusChanged ? (sponsorship ? SPONSORSHIP_STATUS_TITLES[nextStatus] : ORDER_STATUS_TITLES[nextStatus]) : 'Payment recorded'} · ${who?.name ?? 'Customer'}`,
           body: [label, money].filter(Boolean).join(' · '),
-          area: !statusChanged || ['IN_DELIVERY', 'DELIVERED'].includes(nextStatus) ? 'delivery' : 'orders',
+          area: sponsorship ? 'orders' : !statusChanged || ['IN_DELIVERY', 'DELIVERED'].includes(nextStatus) ? 'delivery' : 'orders',
           orderId: current.id,
           customerId: current.user_id,
           actorId: req.user!.id,

@@ -220,7 +220,11 @@ async function summary(from: string, to: string) {
   const kindness = `COALESCE((SELECT SUM(cc.amount) FROM campaign_contributions cc WHERE cc.order_id = o.id), 0)`
   const [orderSales, subSales, entries, bills, usage, cashIn, supplierPaid, invoiceGst] = await Promise.all([
     one(
-      `SELECT COALESCE(SUM(o.total_amount), 0)::bigint AS total, COALESCE(SUM(${kindness}), 0)::bigint AS kindness, COUNT(*)::int AS orders
+      `SELECT COALESCE(SUM(o.total_amount), 0)::bigint AS total, COALESCE(SUM(${kindness}), 0)::bigint AS kindness,
+              COUNT(*) FILTER (WHERE o.kind = 'FOOD')::int AS orders,
+              COUNT(*) FILTER (WHERE o.kind = 'SPONSORSHIP')::int AS sponsorships,
+              COALESCE(SUM(o.community_meals) FILTER (WHERE o.kind = 'SPONSORSHIP'), 0)::int AS sponsored_meals,
+              COALESCE(SUM(o.total_amount) FILTER (WHERE o.kind = 'SPONSORSHIP'), 0)::bigint AS sponsored_amount
          FROM orders o WHERE o.status <> 'CANCELLED' AND o.delivery_date BETWEEN $1 AND $2`,
       [from, to],
     ),
@@ -277,7 +281,9 @@ async function summary(from: string, to: string) {
     settings,
     gst,
     profitAndLoss: {
-      sales: { gross: foodGross, gst: salesGst, net: netSales, orders: orderSales!.orders, subscriptions: subSales!.subs, kindnessPassedOn: orderSales!.kindness },
+      sales: { gross: foodGross, gst: salesGst, net: netSales, orders: orderSales!.orders, subscriptions: subSales!.subs, kindnessPassedOn: orderSales!.kindness,
+        // Streetie meals sponsored with no food (₹15 a meal incl. GST). Included in gross sales above, since GST applies.
+        sponsorships: { count: orderSales!.sponsorships, meals: orderSales!.sponsored_meals, amount: orderSales!.sponsored_amount } },
       purchases: { amount: purchases, bills: bills!.bills },
       grossProfit,
       otherIncome: { amount: otherIncome, lines: plIncome.map((e) => ({ category: e.category, amount: e.amount - (gst.registered ? e.gst : 0) })) },
@@ -352,7 +358,8 @@ adminAccountsRouter.get('/accounts/summary', async (req, res) => {
 const BOOK_ROWS = `
   SELECT 'customer' AS source, pay.id, ${istDay('pay.received_at')} AS day, pay.received_at AS at, ${acct('pay.method')} AS account,
          pay.amount, 'Customer payment' AS category,
-         CASE WHEN pay.order_id IS NOT NULL THEN 'Order for ' || to_char(o.delivery_date, 'DD Mon') ELSE COALESCE(s.plan_name, m.name, 'Subscription') END AS description,
+         CASE WHEN o.kind = 'SPONSORSHIP' THEN 'Streetie meals sponsored (' || o.community_meals || ')'
+              WHEN pay.order_id IS NOT NULL THEN 'Order for ' || to_char(o.delivery_date, 'DD Mon') ELSE COALESCE(s.plan_name, m.name, 'Subscription') END AS description,
          COALESCE(u.name, '') AS party, COALESCE(pay.method, '') AS method, 0 AS gst, '' AS reference
     FROM payments pay LEFT JOIN orders o ON o.id = pay.order_id LEFT JOIN subscriptions s ON s.id = pay.subscription_id
     LEFT JOIN meal_plans m ON m.id = s.meal_plan_id LEFT JOIN users u ON u.id = COALESCE(o.user_id, s.user_id)

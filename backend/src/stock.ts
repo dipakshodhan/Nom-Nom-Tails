@@ -40,7 +40,7 @@ export async function planUsage(date: string) {
         GROUP BY oi.product_id`,
       [date],
     ),
-    one("SELECT COUNT(*)::int AS n FROM orders WHERE delivery_date = $1 AND status <> 'CANCELLED'", [date]),
+    one("SELECT COUNT(*)::int AS n FROM orders WHERE delivery_date = $1 AND kind = 'FOOD' AND status <> 'CANCELLED'", [date]),
   ])
   const out = new Map<string, PlannedLine>()
   const unmatched: { ingredient: string; grams: number }[] = []

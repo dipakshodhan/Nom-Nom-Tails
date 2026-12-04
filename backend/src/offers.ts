@@ -125,7 +125,7 @@ export async function couponDiscount(code: string, userId: string, subtotal: num
   if (c.usage_limit && uses!.total >= c.usage_limit) throw couponError('This coupon has been fully used.')
   if (uses!.mine >= c.per_customer_limit) throw couponError("You've already used this coupon.")
   if (c.first_order_only) {
-    const prior = await one("SELECT 1 FROM orders WHERE user_id = $1 AND status <> 'CANCELLED' LIMIT 1", [userId], db)
+    const prior = await one("SELECT 1 FROM orders WHERE user_id = $1 AND kind = 'FOOD' AND status <> 'CANCELLED' LIMIT 1", [userId], db)
     if (prior) throw couponError('This coupon is only for your first order.')
   }
   let amount = c.kind === 'PERCENT' ? Math.round((subtotal * c.value) / 100) : c.value
@@ -141,7 +141,7 @@ export async function welcomeDiscount(userId: string, subtotal: number, db?: Que
   if (!settings.enabled || settings.friendDiscount <= 0) return null
   const user = await one('SELECT referred_by FROM users WHERE id = $1', [userId], db)
   if (!user?.referred_by) return null
-  const prior = await one("SELECT 1 FROM orders WHERE user_id = $1 AND status <> 'CANCELLED' LIMIT 1", [userId], db)
+  const prior = await one("SELECT 1 FROM orders WHERE user_id = $1 AND kind = 'FOOD' AND status <> 'CANCELLED' LIMIT 1", [userId], db)
   if (prior) return null
   return { couponCode: null, amount: Math.min(settings.friendDiscount, subtotal), label: 'Welcome gift from a friend' }
 }

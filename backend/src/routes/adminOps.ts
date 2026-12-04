@@ -43,7 +43,7 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
         ORDER BY quantity DESC, name`,
       [date],
     ),
-    orders("WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED'", [date]),
+    orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
     subscriptionDeliveriesOn(date),
   ])
   const dishesByPlan = await planDishes([...new Set(subs.map((s) => s.meal_plan_id))])
@@ -230,7 +230,7 @@ adminOpsRouter.get('/deliveries', async (req, res) => {
   const date = dateOr(req.query.date, todayIST())
   await resumeDuePauses()
   const [orderRows, subs, zones, marks] = await Promise.all([
-    orders("WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED'", [date]),
+    orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
     subscriptionDeliveriesOn(date),
     query('SELECT pincode, area_name, zone FROM serviceable_pincodes'),
     query('SELECT subscription_id, status FROM subscription_deliveries WHERE delivery_date = $1', [date]),
@@ -547,7 +547,7 @@ adminOpsRouter.get('/sales', async (req, res) => {
   const [daily, subsDaily, prev, top, areas, buyers, newCustomers] = await Promise.all([
     query(
       `SELECT ${istDay('o.created_at')} AS day, COUNT(*)::int AS orders, SUM(${revenueSql})::bigint AS revenue
-         FROM orders o WHERE o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1 GROUP BY 1`,
+         FROM orders o WHERE o.kind = 'FOOD' AND o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1 GROUP BY 1`,
       [from],
     ),
     query(
@@ -557,7 +557,7 @@ adminOpsRouter.get('/sales', async (req, res) => {
     ),
     one(
       `SELECT COALESCE(SUM(${revenueSql}), 0)::bigint AS revenue, COUNT(*)::int AS orders
-         FROM orders o WHERE o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1 AND ${istDay('o.created_at')} < $2`,
+         FROM orders o WHERE o.kind = 'FOOD' AND o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1 AND ${istDay('o.created_at')} < $2`,
       [prevFrom, from],
     ),
     query(
@@ -571,14 +571,14 @@ adminOpsRouter.get('/sales', async (req, res) => {
       `SELECT o.address->>'pin' AS pincode, COALESCE(sp.area_name, 'Unknown area') AS area, COALESCE(sp.zone, 'Other areas') AS zone,
               COUNT(*)::int AS orders, SUM(${revenueSql})::bigint AS revenue
          FROM orders o LEFT JOIN serviceable_pincodes sp ON sp.pincode = o.address->>'pin'
-        WHERE o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1
+        WHERE o.kind = 'FOOD' AND o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1
         GROUP BY 1, 2, 3 ORDER BY revenue DESC LIMIT 25`,
       [from],
     ),
     one(
-      `WITH b AS (SELECT DISTINCT user_id FROM orders WHERE status <> 'CANCELLED' AND ${istDay('created_at')} >= $1)
+      `WITH b AS (SELECT DISTINCT user_id FROM orders WHERE kind = 'FOOD' AND status <> 'CANCELLED' AND ${istDay('created_at')} >= $1)
        SELECT COUNT(*)::int AS buyers,
-              COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM orders o WHERE o.user_id = b.user_id AND o.status <> 'CANCELLED') >= 2)::int AS repeat
+              COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM orders o WHERE o.user_id = b.user_id AND o.kind = 'FOOD' AND o.status <> 'CANCELLED') >= 2)::int AS repeat
          FROM b`,
       [from],
     ),

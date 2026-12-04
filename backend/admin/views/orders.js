@@ -24,7 +24,12 @@ const canInvoice = (o) => o.status !== 'CANCELLED' && canOpen('orders')
 const needsPayment = (o, next) =>
   ['PENDING', 'CANCELLED'].includes(o.status) && !['PENDING', 'CANCELLED'].includes(next) && o.settlement.status !== 'SETTLED'
 
+/** Meals sponsored for streeties with no food: never cooked or delivered, so only awaiting payment, done or cancelled. */
+const isSponsorship = (o) => o.kind === 'SPONSORSHIP'
+const SPONSOR_STATUSES = [['PENDING', 'Awaiting payment'], ['DELIVERED', 'Done (paid)'], ['CANCELLED', 'Cancelled']]
+
 export function orderCard(o, { showDate = true } = {}) {
+  if (isSponsorship(o)) return sponsorshipCard(o)
   const s = o.settlement
   const due = Math.max(0, s.totalAmount - s.paidAmount)
   const phone = o.customer.phone || o.address?.phone
@@ -52,6 +57,30 @@ export function orderCard(o, { showDate = true } = {}) {
     </div></div>`
 }
 
+function sponsorshipCard(o) {
+  const s = o.settlement
+  const due = Math.max(0, s.totalAmount - s.paidAmount)
+  const phone = o.customer.phone || o.address?.phone
+  const meals = o.communityMeals?.count ?? 0
+  return `<div class="item ${o.status === 'CANCELLED' ? 'done' : ''}">
+    <div class="item-top"><div>
+      <h3>${customerName(o.customer)}</h3>
+      <span class="item-sub">🐾 Meal sponsorship · ${esc(fmtDay(String(o.createdAt).slice(0, 10)))} · #${esc(o.id.slice(-6))}</span></div>
+      <div style="text-align:right"><div class="amount">${rupees(s.totalAmount)}</div>${statusPill(s.status || 'UNSETTLED')}</div></div>
+    <ul class="item-lines"><li><span>🐕 ${meals} streetie meal${meals === 1 ? '' : 's'} for our feeders</span><span class="muted">${rupees(o.communityMeals?.amount ?? s.totalAmount)}</span></li></ul>
+    ${awaitingPayment(o) ? `<span class="item-sub await">⏳ Waiting for payment${o.invoice ? `: invoice ${esc(o.invoice.number)} made` : '. Send the invoice'}</span>` : o.invoice ? `<span class="item-sub">🧾 Invoice ${esc(o.invoice.number)}</span>` : ''}
+    ${o.adminNote ? `<span class="item-sub">📝 ${esc(o.adminNote)}</span>` : ''}
+    ${due && s.paidAmount ? `<span class="item-sub">${rupees(s.paidAmount)} paid${s.method ? ` by ${esc(s.method)}` : ''}, ${rupees(due)} due</span>` : ''}
+    <div class="item-actions">
+      ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
+      ${awaitingPayment(o) && canOpen('orders') ? `<button class="small ghost" data-confirm-paid="${o.id}">${icon('check')} Paid · done</button>` : ''}
+      <select data-status="${o.id}" aria-label="Sponsorship status">${SPONSOR_STATUSES.map(([x, l]) => `<option value="${x}" ${x === o.status ? 'selected' : ''} ${needsPayment(o, x) ? 'disabled' : ''}>${l}${needsPayment(o, x) ? ' (after payment)' : ''}</option>`).join('')}</select>
+      <button class="small ghost" data-pay="${o.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
+      ${contactButtons(phone, `Hi ${o.customer.name.split(' ')[0]}, this is Nom Nom Tails about your ${meals} sponsored meals for streeties.`)}
+      <button class="small ghost" data-note="${o.id}">📝 Note</button>
+    </div></div>`
+}
+
 /** Wires the buttons rendered by orderCard. */
 export function bindOrderCards(list, root = view()) {
   root.querySelectorAll('select[data-status]').forEach((sel) =>
@@ -70,8 +99,11 @@ export function bindOrderCards(list, root = view()) {
   root.querySelectorAll('[data-invoice]').forEach((b) => (b.onclick = () => openInvoice(list.find((x) => x.id === b.dataset.invoice))))
   root.querySelectorAll('[data-confirm-paid]').forEach((b) => (b.onclick = () => {
     const o = list.find((x) => x.id === b.dataset.confirmPaid)
-    if (!confirm(`Mark ${rupees(o.settlement.totalAmount)} received by UPI and confirm this order? The customer is told it's confirmed.`)) return
-    save(() => confirmPaid(o), 'Paid and confirmed, customer notified')
+    const question = isSponsorship(o)
+      ? `Mark ${rupees(o.settlement.totalAmount)} received by UPI for this meal sponsorship? The sponsor is thanked.`
+      : `Mark ${rupees(o.settlement.totalAmount)} received by UPI and confirm this order? The customer is told it's confirmed.`
+    if (!confirm(question)) return
+    save(() => confirmPaid(o), isSponsorship(o) ? 'Paid, sponsor thanked' : 'Paid and confirmed, customer notified')
   }))
   root.querySelectorAll('[data-note]').forEach((b) => (b.onclick = async () => {
     const o = list.find((x) => x.id === b.dataset.note)
@@ -80,19 +112,19 @@ export function bindOrderCards(list, root = view()) {
   }))
 }
 
-const filter = { status: '', from: '', to: '', search: '' }
+const filter = { status: '', kind: '', from: '', to: '', search: '' }
 
 /** Shows just this order next time the Orders page opens (from a notification). */
 export function showOrder(id) {
-  Object.assign(filter, { status: '', from: '', to: '', search: id })
+  Object.assign(filter, { status: '', kind: '', from: '', to: '', search: id })
 }
 
 export async function orders() {
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
   const list = await api(`/admin/orders${qs ? '?' + qs : ''}`)
-  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, s === 'PENDING' ? 'New · awaiting payment' : statusLabel(s)])]
-  view().innerHTML = `${pageHead('Orders', `New orders wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
-    <div class="chips">${chips.map(([v, l]) => `<button class="chip ${v === filter.status ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
+  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, s === 'PENDING' ? 'New · awaiting payment' : statusLabel(s)]), ['SPONSORSHIP', '🐾 Sponsorships']]
+  view().innerHTML = `${pageHead('Orders', `New orders and meal sponsorships wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
+    <div class="chips">${chips.map(([v, l]) => `<button class="chip ${(v === 'SPONSORSHIP' ? filter.kind === v : !filter.kind && v === filter.status) ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
       <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
       <input type="date" id="f-from" value="${filter.from}" aria-label="Delivery from">
@@ -100,7 +132,11 @@ export async function orders() {
       <button id="f-go" class="ghost">${icon('search')} Filter</button>
     </div>
     <div class="list">${list.map((o) => orderCard(o)).join('') || '<div class="empty"><span>🐾</span><p>No orders match.</p></div>'}</div>`
-  view().querySelectorAll('[data-chip]').forEach((c) => (c.onclick = () => { filter.status = c.dataset.chip; refresh() }))
+  view().querySelectorAll('[data-chip]').forEach((c) => (c.onclick = () => {
+    if (c.dataset.chip === 'SPONSORSHIP') Object.assign(filter, { status: '', kind: 'SPONSORSHIP' })
+    else Object.assign(filter, { status: c.dataset.chip, kind: '' })
+    refresh()
+  }))
   const apply = () => {
     Object.assign(filter, { search: document.getElementById('f-search').value.trim(), from: document.getElementById('f-from').value, to: document.getElementById('f-to').value })
     refresh()

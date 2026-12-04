@@ -227,6 +227,8 @@ export function orderItemSubject(item: OrderItem) {
 
 export interface Order {
   id: string
+  /** SPONSORSHIP: meals sponsored for streeties with no food (communityMeals holds the count). */
+  kind?: 'FOOD' | 'SPONSORSHIP'
   status: OrderStatus
   createdAt: string
   deliveryDate: string

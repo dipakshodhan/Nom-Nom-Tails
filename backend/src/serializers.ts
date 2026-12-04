@@ -150,6 +150,8 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
   )
   return rows.map((o) => ({
     id: o.id,
+    /** FOOD, or SPONSORSHIP: meals sponsored for streeties, with no food (communityMeals holds the count). */
+    kind: o.kind ?? 'FOOD',
     status: o.status,
     createdAt: o.created_at,
     updatedAt: o.updated_at,
