@@ -329,6 +329,18 @@ html[data-nav='tab']::view-transition-new(root) {
   .paw-step { bottom: 1.5rem; }
 }
 
+.paw-confetti {
+  top: -30px;
+  width: var(--size);
+  height: var(--size);
+  animation: paw-confetti 2s cubic-bezier(0.3, 0.6, 0.5, 1) both;
+}
+@keyframes paw-confetti {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  10% { opacity: 1; }
+  100% { opacity: 0.9; transform: translate(var(--drift), 105vh) rotate(var(--spin)); }
+}
+
 /* Loader: three paws stepping in turn. */
 .paw-loader span {
   animation: paw-loader 1.2s ease-in-out infinite;
@@ -338,6 +350,85 @@ html[data-nav='tab']::view-transition-new(root) {
 @keyframes paw-loader {
   0%, 100% { opacity: 0.25; transform: translateY(0) scale(0.85); }
   40% { opacity: 1; transform: translateY(-6px) scale(1); }
+}
+
+/* ---------- Puppy mascot (src/components/Puppy.tsx) ---------- */
+
+.pup .pup-tail {
+  transform-origin: 82px 96px;
+  animation: pup-wag 0.42s ease-in-out infinite alternate;
+}
+.pup-excited .pup-tail {
+  animation-duration: 0.16s;
+}
+.pup .pup-eyes {
+  transform-origin: 60px 47px;
+  animation: pup-blink 4.2s infinite;
+}
+.pup .pup-ear-l {
+  transform-origin: 34px 34px;
+  animation: pup-ear 3.6s ease-in-out infinite;
+}
+.pup .pup-head {
+  transform-origin: 60px 80px;
+  animation: pup-tilt 7s ease-in-out infinite;
+}
+.pup-excited .pup-head {
+  animation: pup-hop 0.7s ease-in-out infinite;
+}
+.pup .pup-tongue {
+  transform-origin: 60px 65px;
+  animation: pup-pant 0.5s ease-in-out infinite alternate;
+}
+@keyframes pup-wag {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(20deg); }
+}
+@keyframes pup-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes pup-ear {
+  0%, 70%, 100% { transform: rotate(18deg); }
+  78% { transform: rotate(4deg); }
+  86% { transform: rotate(22deg); }
+}
+@keyframes pup-tilt {
+  0%, 35%, 100% { transform: rotate(0); }
+  45%, 60% { transform: rotate(-8deg); }
+}
+@keyframes pup-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-3px) rotate(-4deg); }
+}
+@keyframes pup-pant {
+  from { transform: scaleY(0.85); }
+  to { transform: scaleY(1.1); }
+}
+
+/* Peeks up from behind an edge when it first appears. */
+.pup-peek-in {
+  animation: pup-peek-in 0.9s var(--ease-spring) 0.4s backwards;
+}
+@keyframes pup-peek-in {
+  from { transform: translateY(70%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Loader: the pup bounces on a little shadow. */
+.pup-bounce {
+  animation: pup-bounce 0.9s ease-in-out infinite;
+}
+.pup-shadow {
+  animation: pup-shadow 0.9s ease-in-out infinite;
+}
+@keyframes pup-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+@keyframes pup-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.25; }
+  50% { transform: scaleX(0.7); opacity: 0.12; }
 }
 
 /* ---------- Scroll reveal ---------- */

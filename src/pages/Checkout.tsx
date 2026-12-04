@@ -32,6 +32,8 @@ import { toRupees } from '../lib/money'
 import { addonsText, lineId } from '../lib/addons'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
 import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponCheck, DishAvailability, Rewards } from '../types'
+import Puppy from '../components/Puppy'
+import { pawConfetti } from '../lib/pawFx'
 
 /** Orders placed before midnight (India time) are delivered from the next day. */
 const MIN_LEAD_DAYS = 1
@@ -292,6 +294,7 @@ export default function Checkout() {
       setThisOrderKindness(kindness * dates.length + gave + Math.round(toRupees(mealsPaise)))
       clearCart()
       setStep('success')
+      pawConfetti()
     } catch (err) {
       if (err instanceof ApiError && err.code === 'INVALID_COUPON') {
         setCoupon(null)
@@ -345,8 +348,11 @@ export default function Checkout() {
       <div className="min-h-screen bg-orange-50">
         <div className="max-w-sm mx-auto flex flex-col">
           <div className="flex flex-col items-center pt-12 pb-6 px-4">
-            <div className="w-20 h-20 rounded-full bg-orange-500 flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
-              <FiCheck size={36} className="text-white" strokeWidth={3} />
+            <div className="relative mb-3">
+              <Puppy size={120} excited title="Happy puppy" />
+              <span className="absolute -right-1 top-2 w-9 h-9 rounded-full bg-green-500 flex items-center justify-center shadow-lg ring-4 ring-orange-50 animate-pop">
+                <FiCheck size={18} className="text-white" strokeWidth={3} />
+              </span>
             </div>
             <h2 className="text-2xl font-black text-gray-900 mb-1">Order received! 🎉</h2>
             <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">

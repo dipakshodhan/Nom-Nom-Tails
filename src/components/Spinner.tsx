@@ -1,15 +1,15 @@
-import { GiPawPrint } from 'react-icons/gi'
+import Puppy from './Puppy'
 
-/** Full-page loader: three paws stepping in turn. Inline loader: the small spinner. */
+/** Full-page loader: our puppy bouncing on its shadow. Inline loader: the small spinner. */
 export default function Spinner({ fullPage = false }: { fullPage?: boolean }) {
   if (fullPage) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]" role="status" aria-label="Loading">
-        <div className="paw-loader flex items-end gap-2 text-orange-500">
-          <span className="-rotate-12"><GiPawPrint size={22} /></span>
-          <span className="mb-2 rotate-6"><GiPawPrint size={22} /></span>
-          <span className="-rotate-6"><GiPawPrint size={22} /></span>
+      <div className="flex flex-col items-center justify-center min-h-[60vh]" role="status" aria-label="Loading">
+        <div className="pup-bounce">
+          <Puppy size={72} excited />
         </div>
+        <span className="pup-shadow block w-14 h-2.5 rounded-full bg-cocoa -mt-1" />
+        <span className="mt-3 text-xs font-semibold text-gray-400">Fetching…</span>
       </div>
     )
   }

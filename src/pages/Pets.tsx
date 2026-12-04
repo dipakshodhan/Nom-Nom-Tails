@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiEdit2, FiPlus, FiTrash2 } from 'react-icons/fi'
-import { GiSittingDog } from 'react-icons/gi'
 import PageHeader from '../components/PageHeader'
 import PetRecommendation from '../components/PetRecommendation'
 import { useAuth } from '../context/AuthContext'
@@ -60,7 +59,7 @@ export default function Pets() {
           <div className="h-48 rounded-2xl skeleton-shimmer" />
         ) : pets.length === 0 ? (
           <div className="text-center py-16">
-            <EmptyArt icon={<GiSittingDog size={44} />} />
+            <EmptyArt />
             <p className="font-bold text-gray-800">{error || 'Tell us about your furbaby'}</p>
             <p className="text-sm text-gray-500 mt-1 mb-5">We'll suggest a meal plan and how much to serve each day.</p>
             <button onClick={() => navigate('/pets/new')} className="bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">

@@ -66,3 +66,21 @@ export function pawTrail(direction: 'forward' | 'back') {
     )
   }
 }
+
+/** A shower of paw prints in brand colours, for big moments like placing an order. */
+export function pawConfetti(count = 28) {
+  if (calm()) return
+  const colours = ['#f48229', '#3b2a22', '#f9b783', '#b3560f', '#fddcc2']
+  for (let i = 0; i < count; i++) {
+    const el = paw('paw-confetti', {
+      left: `${Math.random() * 100}vw`,
+      '--drift': `${Math.random() * 120 - 60}px`,
+      '--spin': `${Math.random() * 540 - 270}deg`,
+      '--size': `${14 + Math.random() * 14}px`,
+      'animation-duration': `${1.6 + Math.random() * 1.2}s`,
+      'animation-delay': `${Math.random() * 0.5}s`,
+    })
+    el.style.color = colours[i % colours.length]
+    document.body.appendChild(el)
+  }
+}
