@@ -83,5 +83,5 @@ export async function copyText(text: string) {
 
 export const WEBSITE_SHARE: Omit<ShareTarget, 'url'> = {
   title: 'Nom Nom Tails',
-  text: 'Fresh, home-cooked meals for dogs, delivered across North Bengaluru 🐾 5% of every order helps feed community dogs.',
+  text: 'Fresh, home-cooked meals for furbabies, delivered across North Bengaluru 🐾 5% of every order helps feed community dogs.',
 }

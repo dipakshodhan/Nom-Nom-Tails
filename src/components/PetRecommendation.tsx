@@ -63,7 +63,7 @@ export default function PetRecommendation({ pet, rec, compact = false }: { pet: 
             Every plan right now contains {allergyText || 'something to check'}. Message us and the kitchen can make a bowl without it.
           </p>
           <a
-            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi! My dog ${pet.name} can't eat ${allergyText}. Can you make a meal plan without it?`)}`}
+            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi! My furbaby ${pet.name} can't eat ${allergyText}. Can you make a meal plan without it?`)}`}
             target="_blank"
             rel="noreferrer"
             className="block text-center w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3 rounded-xl text-sm transition-colors"
@@ -88,8 +88,8 @@ export default function PetRecommendation({ pet, rec, compact = false }: { pet: 
 
       <p className="text-[11px] text-gray-400 leading-snug">
         A starting guide from {pet.name}'s weight, age and activity
-        {rec.estimatedDensity ? `, assuming about ${DEFAULT_KCAL_PER_100G} kcal per 100 g of fresh food` : ''}. Every dog is
-        different: check with your vet, and adjust if {pet.name} gains or loses weight.
+        {rec.estimatedDensity ? `, assuming about ${DEFAULT_KCAL_PER_100G} kcal per 100 g of fresh food` : ''}. Check with your vet and
+        adjust if {pet.name} gains or loses weight.
       </p>
     </div>
   )

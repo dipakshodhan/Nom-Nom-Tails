@@ -25,15 +25,14 @@ export default function CommunityStory({ className = '' }: { className?: string 
           Founded on Kindness and Compassion
         </h2>
         <p className="text-sm md:text-base text-gray-600 mt-2 leading-relaxed max-w-2xl">
-          Nom Nom Tails Care Collective was founded on kindness and compassion. We cook fresh, home-cooked meals for North
-          Bengaluru's dogs: the pets in your home and the community dogs who live on our streets. Every order you place helps
-          us feed them.
+          Founded on kindness. We cook fresh meals for North Bengaluru's furbabies and streeties, and every order helps
+          feed them.
         </p>
       </div>
 
       <div className="px-5 md:px-7 pt-5">
         <h3 className="font-display text-lg md:text-xl font-extrabold text-cocoa">Feed a community dog today</h3>
-        <p className="text-xs md:text-sm text-gray-500">Fresh, home-cooked meals for North Bengaluru's dogs</p>
+        <p className="text-xs md:text-sm text-gray-500">Fresh, home-cooked meals for North Bengaluru's streeties</p>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 px-5 md:px-7 pt-3">
         {STATS.map((s) => (
@@ -44,7 +43,7 @@ export default function CommunityStory({ className = '' }: { className?: string 
         ))}
         <div className="rounded-2xl bg-cocoa p-4">
           <p className="font-display text-2xl md:text-3xl font-extrabold text-orange-400 leading-none">₹{COMMUNITY_MEAL_RUPEES}</p>
-          <p className="text-xs md:text-sm text-white/90 mt-1.5 leading-snug">per meal: all it takes to feed one dog</p>
+          <p className="text-xs md:text-sm text-white/90 mt-1.5 leading-snug">per meal: all it takes to feed one streetie</p>
         </div>
       </div>
 

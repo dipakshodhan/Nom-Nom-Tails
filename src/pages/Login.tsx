@@ -33,7 +33,7 @@ export default function Login() {
       <div className="flex flex-col items-center pt-14 pb-6 px-6">
         <BrandLogo variant="stacked" className="h-32 w-auto mb-4 animate-pop" />
         <h1 className="text-2xl font-bold text-gray-900">Welcome back!</h1>
-        <p className="text-gray-400 text-sm mt-1 text-center">Login to order fresh meals for your pet</p>
+        <p className="text-gray-400 text-sm mt-1 text-center">Log in to order fresh meals for your furbaby</p>
       </div>
       <div className="flex-1 bg-white rounded-t-3xl px-6 pt-8 pb-10 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         <form onSubmit={onSubmit} className="flex flex-col gap-4 max-w-sm mx-auto">

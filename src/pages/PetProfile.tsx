@@ -136,7 +136,7 @@ export default function PetProfile() {
           <>
             <Heading
               kicker={onboarding ? `Welcome${user ? `, ${user.name.split(' ')[0]}` : ''}!` : id ? 'Edit pet' : 'Add a pet'}
-              title="What's your dog's name?"
+              title="What's your furbaby's name?"
               sub="We'll use it to suggest the right meal plan and portion."
             />
             <input
