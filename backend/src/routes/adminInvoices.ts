@@ -49,11 +49,14 @@ adminInvoicesRouter.put('/community-meal', async (req, res) => {
     z.object({
       enabled: z.boolean(),
       price: rupeePrice(100000).refine((v) => v >= 100, 'At least ₹1 a meal'),
+      monthlyGoal: z.number().int().min(1).max(10_000_000).optional(),
     }),
     req.body,
   )
-  await saveSetting('community_meal', value)
-  ok(res, value)
+  // Older admin builds send no goal: keep the one saved.
+  const saved = { ...value, monthlyGoal: value.monthlyGoal ?? (await communityMealSettings()).monthlyGoal }
+  await saveSetting('community_meal', saved)
+  ok(res, saved)
 })
 
 /** What the admin app needs to send an invoice: number, PDF link and a ready WhatsApp message. */
