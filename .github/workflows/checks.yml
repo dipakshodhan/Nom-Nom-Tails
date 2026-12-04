@@ -26,6 +26,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             node backend/scripts/check-migrations.mjs "origin/${{ github.base_ref }}"
+          elif [ -n "${{ github.event.before }}" ] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            # A push to main: compare with what main was before this push.
+            node backend/scripts/check-migrations.mjs "${{ github.event.before }}"
           else
             node backend/scripts/check-migrations.mjs
           fi
