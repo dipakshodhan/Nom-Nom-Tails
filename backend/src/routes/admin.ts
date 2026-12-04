@@ -13,6 +13,7 @@ import { notify } from '../notify.js'
 import { rupeePrice } from '../money.js'
 import { adminPincodesRouter } from './adminPincodes.js'
 import { adminInvoicesRouter } from './adminInvoices.js'
+import { adminGatewayRouter } from './adminGateway.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
 import { adminAccountsRouter } from './adminAccounts.js'
@@ -46,6 +47,8 @@ adminRouter.use(adminPurchasesRouter)
 adminRouter.use(adminAccountsRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
 adminRouter.use(adminInvoicesRouter)
+// Online payment gateway keys and switch (super admin only)
+adminRouter.use(adminGatewayRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()

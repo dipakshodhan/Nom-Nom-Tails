@@ -16,6 +16,7 @@ import {
   FiTag,
   FiX,
 } from 'react-icons/fi'
+import PayOnlineButton from '../components/PayOnlineButton'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
 import PincodeStatus from '../components/PincodeStatus'
 import { buildWeeks, CalendarLegend, currentMonth, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
@@ -361,6 +362,9 @@ export default function Checkout() {
               <li>Pay by UPI (any app: GPay, PhonePe, Paytm).</li>
               <li>We confirm your order and start cooking. 🍲</li>
             </ol>
+            {placedDates.length === 1 && orderId && (
+              <PayOnlineButton kind="order" id={orderId} className="mt-3" onPaid={() => navigate('/orders')} />
+            )}
           </div>
           <div
             className="mx-4 rounded-3xl overflow-hidden mb-5"

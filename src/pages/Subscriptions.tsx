@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiCalendar, FiCheck, FiPause, FiPlay, FiRepeat, FiRotateCcw, FiSkipForward, FiX } from 'react-icons/fi'
+import UnpaidPlans from '../components/UnpaidPlans'
 import PageHeader from '../components/PageHeader'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
@@ -86,6 +87,9 @@ export default function Subscriptions() {
     <div className="min-h-screen bg-gray-50">
       <PageHeader title="My meal plans" />
       <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-4">
+        {subs && token && (
+          <UnpaidPlans subs={subs} onPaid={() => subscriptionsApi.listMine(token).then(setSubs).catch(() => {})} />
+        )}
         {subs === null ? (
           <div className="h-64 rounded-3xl skeleton-shimmer" />
         ) : live.length === 0 ? (
