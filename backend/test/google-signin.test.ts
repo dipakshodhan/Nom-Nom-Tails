@@ -77,6 +77,15 @@ describe('Google sign-in', () => {
     assert.equal(again.body.data.user.id, r.body.data.user.id)
   })
 
+  test('a wrong invite code is shown, not dropped, for new accounts only', async () => {
+    const bad = await request(app).post('/api/auth/google').send({ credential: idToken({ email: 'new@gmail.com', sub: 'g-5' }), referralCode: 'NOPE123' })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.body.error.fields[0].path, 'referralCode')
+    // An existing customer signing in isn't blocked by a stale code.
+    const existing = await request(app).post('/api/auth/google').send({ credential: idToken({ email: 'asha@example.com' }), referralCode: 'NOPE123' })
+    assert.equal(existing.status, 200)
+  })
+
   test('refuses bad tokens, unverified emails and admin accounts', async () => {
     const send = (credential: string) => request(app).post('/api/auth/google').send({ credential })
     assert.equal((await send(idToken({ email: 'x@gmail.com' }, { aud: 'someone-else' }))).status, 401)

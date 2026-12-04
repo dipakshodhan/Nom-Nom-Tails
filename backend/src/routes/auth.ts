@@ -80,7 +80,8 @@ authRouter.post('/google', limiter, async (req, res) => {
   let referredBy: string | null = null
   if (body.referralCode) {
     const friend = await one('SELECT id FROM users WHERE referral_code = $1 AND is_active', [normaliseCode(body.referralCode)])
-    referredBy = friend?.id ?? null
+    if (!friend) throw badRequest("That invite code isn't valid. Check it, or leave it empty.", [{ path: 'referralCode', message: 'Invite code not found' }])
+    referredBy = friend.id
   }
   const randomPassword = crypto.randomBytes(32).toString('base64url')
   const user = await one<AuthUser>(
