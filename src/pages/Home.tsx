@@ -130,7 +130,7 @@ export default function Home() {
 
         {lastOrder && <ReorderCard order={lastOrder} />}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-5 mb-4 md:mb-6">
+        <div className="grid grid-cols-2 gap-3 md:gap-5 mb-4 md:mb-6">
           <OrderBanner href={WHATSAPP_ORDER_URL} index={0} />
           <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
         </div>

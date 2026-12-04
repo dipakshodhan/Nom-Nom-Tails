@@ -1,57 +1,67 @@
 import type React from 'react'
 import { FiArrowRight } from 'react-icons/fi'
-import { GiPawPrint } from 'react-icons/gi'
+import { FaWhatsapp } from 'react-icons/fa'
 
 /**
- * Home banners in the brand kit style: an orange or cream ground, kibble dots, one big disc
- * with a logo icon and small brown/peach satellite circles, a Baloo 2 headline in brown and
- * a brown CTA pill. Built in code so they stay sharp and readable at every size.
+ * The two home cards, side by side on every screen: feed the streeties (WhatsApp order) and
+ * daily meals for your furbaby. Same shape so they read as a pair: a brand disc top-right, a
+ * tracked label, a Baloo 2 headline, one short line and a pill pinned to the bottom.
  */
 
 const base = import.meta.env.BASE_URL
 
-function Disc({ icon, ground }: { icon: 'bowl' | 'paw'; ground: 'white' | 'orange' }) {
+function Disc({ icon, tone }: { icon: 'bowl' | 'paw'; tone: 'dark' | 'light' }) {
   return (
-    <div className="relative shrink-0 w-28 h-28 sm:w-24 sm:h-24 lg:w-40 lg:h-40 xl:w-44 xl:h-44" aria-hidden>
-      <span className="absolute -left-2 top-1 w-5 h-5 lg:w-7 lg:h-7 rounded-full bg-cocoa" />
-      <span className="absolute -right-1 bottom-0 w-8 h-8 lg:w-11 lg:h-11 rounded-full bg-peach" />
+    <div className="absolute -top-3 -right-3 w-20 h-20 sm:w-24 sm:h-24 md:top-1/2 md:-translate-y-1/2 md:right-5 lg:right-7 lg:w-32 lg:h-32" aria-hidden>
+      <span
+        className={`absolute inset-0 rounded-full ${tone === 'dark' ? 'bg-white/10' : 'bg-orange-100'} scale-125 transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-150`}
+      />
       <div
-        className={`relative w-full h-full rounded-full flex items-center justify-center shadow-[0_12px_30px_-12px_rgb(59_42_34/0.35)] transition-transform duration-500 ease-[var(--ease-spring)] group-hover:scale-105 group-hover:-rotate-6 ${
-          ground === 'white' ? 'bg-white' : 'bg-orange-500'
+        className={`relative w-full h-full rounded-full flex items-center justify-center transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-12 group-hover:scale-105 ${
+          tone === 'dark' ? 'bg-orange-500' : 'bg-white shadow-[0_10px_24px_-12px_rgb(244_130_41/0.6)]'
         }`}
       >
-        {icon === 'bowl' ? (
-          <img src={`${base}brand/icon-bowl-orange.svg`} alt="" className="w-[78%] h-[78%]" />
-        ) : (
-          <img src={`${base}brand/icon-paw-orange.svg`} alt="" className="w-full h-full" />
-        )}
+        <img
+          src={`${base}brand/${icon === 'bowl' ? 'icon-bowl-orange.svg' : 'icon-paw-orange.svg'}`}
+          alt=""
+          className={icon === 'bowl' ? 'w-[62%] h-[62%] brightness-0 invert' : 'w-[88%] h-[88%]'}
+        />
       </div>
     </div>
   )
 }
 
-function Pill({ children }: { children: React.ReactNode }) {
+function Pill({ children, tone }: { children: React.ReactNode; tone: 'dark' | 'light' }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap bg-cocoa text-white text-xs sm:text-sm font-bold pl-4 pr-3 py-2 rounded-full shadow-md shadow-cocoa/20 transition-[gap] group-hover:gap-2.5">
+    <span
+      className={`mt-auto self-start inline-flex items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-bold pl-3 pr-2.5 sm:pl-4 sm:pr-3 py-2 rounded-full transition-[gap] group-hover:gap-2.5 ${
+        tone === 'dark' ? 'bg-orange-500 text-cocoa shadow-md shadow-black/20' : 'bg-cocoa text-white shadow-md shadow-cocoa/20'
+      }`}
+    >
       {children}
-      <FiArrowRight size={14} />
     </span>
   )
 }
 
 const card =
-  'stagger lift group relative overflow-hidden rounded-2xl md:rounded-3xl text-left text-cocoa flex items-center gap-3 sm:gap-4 p-4 sm:p-5 lg:p-7 min-h-[168px] lg:min-h-[220px] shadow-sm'
+  'stagger lift group relative overflow-hidden rounded-3xl text-left flex flex-col p-4 sm:p-5 md:pr-32 lg:p-7 lg:pr-40 min-h-[200px] sm:min-h-[210px] md:min-h-[190px] lg:min-h-[220px] shadow-sm'
 
 export function OrderBanner({ href, index = 0 }: { href: string; index?: number }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`${card} bg-orange-500 kibble`} style={{ '--i': index } as React.CSSProperties}>
-      <div className="relative flex-1 min-w-0">
-        <p className="brand-label text-[10px] sm:text-[11px] text-cocoa/80 mb-1">Community dog food</p>
-        <h2 className="text-2xl sm:text-[1.6rem] lg:text-4xl leading-none mb-1.5">Order a full bowl</h2>
-        <p className="text-xs sm:text-sm text-cocoa/85 font-semibold mb-3 max-w-[22ch]">Cooked fresh every morning in our Sahakar Nagar kitchen.</p>
-        <Pill>Order on WhatsApp</Pill>
-      </div>
-      <Disc icon="bowl" ground="white" />
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${card} bg-cocoa text-white`}
+      style={{ '--i': index } as React.CSSProperties}
+    >
+      <Disc icon="bowl" tone="dark" />
+      <p className="brand-label text-[9px] sm:text-[11px] text-orange-300 mt-14 sm:mt-16 md:mt-1 mb-1 tracking-[0.16em]">For streeties</p>
+      <h2 className="text-[clamp(1.15rem,5.4vw,1.35rem)] sm:text-3xl lg:text-4xl leading-none mb-1.5">Feed a streetie</h2>
+      <p className="text-xs sm:text-sm text-white/75 font-semibold mb-3 max-w-[24ch]">Fresh bowls for community dogs near you.</p>
+      <Pill tone="dark">
+        <FaWhatsapp size={15} /> Order
+      </Pill>
     </a>
   )
 }
@@ -60,23 +70,16 @@ export function MealPlanBanner({ onClick, index = 1 }: { onClick: () => void; in
   return (
     <button
       onClick={onClick}
-      className={`${card} w-full border-0 cursor-pointer bg-white kibble-orange ring-1 ring-orange-100`}
+      className={`${card} w-full border-0 cursor-pointer bg-white text-cocoa ring-1 ring-orange-100`}
       style={{ '--i': index } as React.CSSProperties}
     >
-      <div className="relative flex-1 min-w-0">
-        <p className="brand-label text-[10px] sm:text-[11px] text-orange-700 mb-1">Subscribe &amp; save</p>
-        <h2 className="text-2xl sm:text-[1.7rem] lg:text-4xl leading-none mb-2">Daily meals</h2>
-        <ul className="text-xs sm:text-sm font-semibold text-cocoa/85 mb-3 space-y-0.5">
-          {['Sized to your furbaby\'s weight', 'Try 1 day, then weekly or monthly', 'Pause or skip any day'].map((t) => (
-            <li key={t} className="flex items-center gap-1.5">
-              <GiPawPrint className="text-orange-500 shrink-0" size={12} aria-hidden />
-              {t}
-            </li>
-          ))}
-        </ul>
-        <Pill>Plan for my furbaby</Pill>
-      </div>
-      <Disc icon="paw" ground="white" />
+      <Disc icon="paw" tone="light" />
+      <p className="brand-label text-[9px] sm:text-[11px] text-orange-700 mt-14 sm:mt-16 md:mt-1 mb-1 tracking-[0.16em]">Subscribe &amp; save</p>
+      <h2 className="text-[clamp(1.15rem,5.4vw,1.35rem)] sm:text-3xl lg:text-4xl leading-none mb-1.5">Daily meals</h2>
+      <p className="text-xs sm:text-sm text-cocoa/70 font-semibold mb-3 max-w-[24ch]">Sized for your furbaby. Pause any day.</p>
+      <Pill tone="light">
+        Plan meals <FiArrowRight size={14} />
+      </Pill>
     </button>
   )
 }
