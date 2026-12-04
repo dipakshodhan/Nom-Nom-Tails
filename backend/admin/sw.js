@@ -2,7 +2,7 @@
 // The app shell (HTML, CSS, JS, icons) is served network-first, so a new version shows up on the next
 // open, with the cached copy as a fallback when the phone is offline. API calls are never cached:
 // orders and payments must always be live.
-const CACHE = 'nnt-admin-v8'
+const CACHE = 'nnt-admin-v9'
 const SHELL = [
   './',
   'index.html',
@@ -25,6 +25,7 @@ const SHELL = [
   'views/purchases.js',
   'views/accounts.js',
   'views/invoices.js',
+  'views/notifications.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -42,6 +43,19 @@ self.addEventListener('activate', (event) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
+  )
+})
+
+// Tapping a phone notification opens (or focuses) the admin app.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const hash = event.notification.data?.hash || '#/today'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const win = list.find((c) => new URL(c.url).pathname.startsWith('/admin'))
+      if (win) return win.focus().then((w) => w?.navigate?.(`/admin/${hash}`))
+      return self.clients.openWindow(`/admin/${hash}`)
+    }),
   )
 })
 

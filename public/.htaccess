@@ -19,7 +19,7 @@ DirectoryIndex index.php index.html
   </FilesMatch>
   # The page, the app-update files and the manifest must always be fresh.
   # This block comes last so it wins over the rule above for sw.js and registerSW.js.
-  <FilesMatch "^(index\.html|index\.php|sw\.js|registerSW\.js|manifest\.webmanifest)$">
+  <FilesMatch "^(index\.html|index\.php|sw\.js|sw-notifications\.js|registerSW\.js|manifest\.webmanifest)$">
     Header set Cache-Control "no-cache, no-store, must-revalidate"
     Header set CDN-Cache-Control "no-store"
   </FilesMatch>

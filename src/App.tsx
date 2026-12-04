@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
+import NotificationPopups from './components/NotificationPopups'
 import SeoManager from './components/SeoManager'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
@@ -42,6 +43,7 @@ export default function App() {
       <AuthProvider>
         <CartProvider>
           <ToastProvider>
+            <NotificationPopups />
             <Routes>
               <Route path="/login" element={<Animated><Login /></Animated>} />
               <Route path="/signup" element={<Animated><Signup /></Animated>} />

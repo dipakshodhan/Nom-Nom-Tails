@@ -17,6 +17,8 @@ import { purchases } from './views/purchases.js'
 import { accounts } from './views/accounts.js'
 import { invoiceSettings } from './views/invoices.js'
 import { seo } from './views/seo.js'
+import { startBell, stopBell, whenOrderOpened } from './views/notifications.js'
+import { showOrder } from './views/orders.js'
 
 /** Every page. tab: shown in the phone's bottom bar. area: the staff section that opens it (none = owner only, 'super' = super admin only). */
 const PAGES = [
@@ -119,6 +121,7 @@ window.addEventListener('hashchange', () => {
 // ---- Sign in ----
 
 function signOut() {
+  stopBell()
   setToken('')
   $('#app').hidden = true
   $('#login').hidden = false
@@ -170,7 +173,16 @@ async function start() {
     history.replaceState(null, '', `#/${OLD[saved] || saved || visible()[0].id}`)
   }
   render()
+  startBell()
 }
+
+// Tapping an order update opens the Orders page on that order (or Today for logins without Orders).
+whenOrderOpened((id) => {
+  if (!canOpen('orders')) return (location.hash = '#/deliveries')
+  showOrder(id)
+  if (location.hash === '#/orders') render()
+  else location.hash = '#/orders'
+})
 
 // ---- Install as an app ----
 

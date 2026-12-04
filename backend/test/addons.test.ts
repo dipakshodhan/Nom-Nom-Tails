@@ -202,6 +202,7 @@ describe('dish add-ons', () => {
   })
 
   test('kitchen sheet lists add-ons and their extra grams; stock takes them off', async () => {
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     const k = (await request(app).get(`/api/admin/kitchen?date=${deliveryDate}`).set(auth(admin))).body.data
     const byName = (n: string, dish: string) => k.addons.find((a: any) => a.name === n && a.dish === dish)
     assert.deepEqual(

@@ -21,7 +21,9 @@ const petsApi = new PetsApi()
 const ordersApi = new OrdersApi()
 
 const todayIST = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
-const isLive = (s: Subscription) => s.status === 'PAUSED' || (s.status === 'ACTIVE' && !!s.endDate && s.endDate > todayIST())
+// Booked plans waiting for payment show too, so the customer knows we have them.
+const isLive = (s: Subscription) =>
+  s.status === 'PAUSED' || s.status === 'PENDING' || (s.status === 'ACTIVE' && !!s.endDate && s.endDate > todayIST())
 const fmt = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
 /** Cheapest day of a sized dish for this weight (or from its smallest size), delivery included. */
@@ -172,10 +174,10 @@ export default function Premium() {
                     <span className="flex-1 min-w-0">
                       <span className="block font-bold text-gray-900 leading-tight truncate">{name}</span>
                       <span className="block text-xs text-gray-500">
-                        {s.status === 'PAUSED' ? 'Paused' : 'Active'}
-                        {s.endDate ? ` · until ${fmt(s.endDate)}` : ''}
+                        {s.status === 'PENDING' ? 'Awaiting payment' : s.status === 'PAUSED' ? 'Paused' : 'Active'}
+                        {s.status === 'PENDING' && s.startDate ? ` · starts ${fmt(s.startDate)} once paid` : s.endDate ? ` · until ${fmt(s.endDate)}` : ''}
                       </span>
-                      <span className="block text-xs font-semibold text-orange-700 mt-0.5">Pause, skip or change</span>
+                      {s.status !== 'PENDING' && <span className="block text-xs font-semibold text-orange-700 mt-0.5">Pause, skip or change</span>}
                     </span>
                     <FiChevronRight className="text-gray-300 shrink-0" />
                   </button>
