@@ -91,7 +91,7 @@ It does not touch `/root/nom-nom-tails`. It listens only on `127.0.0.1:4100`; ng
    nginx -t && systemctl reload nginx
    certbot --nginx -d api.nomnomtails.in
    ```
-4. Daily backups: `crontab -e` and add `30 2 * * * /root/nomnomtails-in/backend/deploy/backup.sh`.
+4. Daily backups (database + uploaded photos, kept 14 days in `/root/backups/nomnomtails-in`): `sh deploy/install-backup-cron.sh`. It runs at 21:30 UTC (3 AM India), logs to `/var/log/nomnomtails-backup.log`, and checks each dump is readable. Restore a database dump with `docker compose exec -T db pg_restore -U nomnom -d nomnom --clean --if-exists < /root/backups/nomnomtails-in/nomnom-<date>.dump`.
 
 ### Copy the data from the old backend
 

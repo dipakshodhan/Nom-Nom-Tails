@@ -3,10 +3,18 @@
 # (nginx on the server forwards api.nomnomtails.in to it).
 name: nomnomtails-in
 
+# Cap each container's log at 5 files of 10 MB, so logs can never fill the server's disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   api:
     build: .
     restart: unless-stopped
+    logging: *logging
     env_file: .env
     environment:
       DATABASE_URL: postgres://nomnom:${POSTGRES_PASSWORD}@db:5432/nomnom
@@ -23,6 +31,7 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: nomnom
       POSTGRES_DB: nomnom
