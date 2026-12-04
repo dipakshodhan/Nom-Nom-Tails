@@ -15,8 +15,11 @@ export const BUSINESS_FALLBACK: BusinessDetails = {
   supportHours: '',
 }
 
-/** WhatsApp chat link for the business number. */
-export const WHATSAPP_URL = 'https://wa.me/919916869595'
+/** WhatsApp chat link for a phone number (10-digit Indian numbers get the 91 country code). */
+export function whatsappUrl(phone: string) {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '')
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits || '919916869595'}`
+}
 
 let cached: BusinessDetails | null = null
 let pending: Promise<BusinessDetails> | null = null
@@ -45,3 +48,6 @@ export function useBusiness(): BusinessDetails {
 
 /** The name to use in legal text: the registered name when set, else the business name. */
 export const legalName = (b: BusinessDetails) => b.legalName || b.businessName
+
+/** "GST included" only when the business is GST registered (invoices then split GST out). */
+export const taxNote = (b: BusinessDetails) => (b.gstin ? 'GST included' : 'all taxes included')

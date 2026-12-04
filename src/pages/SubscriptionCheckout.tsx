@@ -280,7 +280,7 @@ export default function SubscriptionCheckout() {
       </div>
 
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-        💳 Payment will be collected at the time of delivery (Cash / UPI)
+        💳 After you subscribe, we'll WhatsApp you an invoice with a UPI QR code. Your plan starts once it's paid.
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4 text-sm text-red-600">{error}</div>}

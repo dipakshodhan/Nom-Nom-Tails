@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_BASE, MealPlansApi, ProductsApi } from '../../lib/api'
+import { taxNote, useBusiness } from '../../lib/business'
 import { toRupees } from '../../lib/money'
 import type { MealPlan, Product } from '../../types'
 import PolicyLayout, { List, Section } from './PolicyLayout'
@@ -13,6 +14,7 @@ export default function Pricing() {
   const [plans, setPlans] = useState<MealPlan[]>([])
   const [streetie, setStreetie] = useState<number | null>(null)
   const [error, setError] = useState(false)
+  const b = useBusiness()
 
   useEffect(() => {
     let alive = true
@@ -27,11 +29,12 @@ export default function Pricing() {
     }
   }, [])
 
+  const fees = [...new Set((products ?? []).flatMap((p) => (p.sizing ? [p.sizing.deliveryFeePerDay] : [])))]
   const discounts = new Map<string, number>()
   for (const p of products ?? []) for (const t of p.sizing?.terms ?? []) if (t.discountPct > 0) discounts.set(t.label, Math.max(discounts.get(t.label) ?? 0, t.discountPct))
 
   return (
-    <PolicyLayout title="Pricing" intro="All prices in ₹, GST and delivery included">
+    <PolicyLayout title="Pricing" intro={`All prices in ₹, delivery and ${taxNote(b)}`}>
       <Section title="Dishes">
         {error && <p className="text-red-600">We couldn’t load prices right now. Please see the <Link to="/premium" className={link}>menu</Link>.</p>}
         {!products && !error && <p className="text-gray-400">Loading prices…</p>}
@@ -65,8 +68,10 @@ export default function Pricing() {
         <List
           items={[
             'Prices are in Indian Rupees, rounded to whole rupees.',
-            'GST is included. Your GST invoice shows the split.',
-            'Delivery (₹20 per delivery day) is included. No charges at the door.',
+            b.gstin ? 'GST is included. Your GST invoice shows the split.' : 'All taxes are included. You get an invoice for every paid order.',
+            fees.length === 1
+              ? `Delivery (₹${toRupees(fees[0])} per delivery day) is included. No charges at the door.`
+              : 'Delivery is included in every price. No charges at the door.',
             ...(discounts.size > 0
               ? [`Plan savings: ${[...discounts].map(([label, pct]) => `${label} ${pct}% off`).join(', ')}.`]
               : []),

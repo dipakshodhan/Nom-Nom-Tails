@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { legalName, useBusiness } from '../lib/business'
+import { legalName, taxNote, useBusiness } from '../lib/business'
 import { POLICY_LINKS } from '../lib/policies'
 
 /** Footer on every main page: policy links (payment gateways check for these) and business details. */
@@ -17,7 +17,7 @@ export default function SiteFooter() {
         </nav>
         <p>
           © {new Date().getFullYear()} {legalName(b)}
-          {b.gstin && <> · GSTIN {b.gstin}</>} · Bengaluru, Karnataka · Prices in ₹, GST included
+          {b.gstin && <> · GSTIN {b.gstin}</>} · Bengaluru, Karnataka · Prices in ₹, {taxNote(b)}
         </p>
       </div>
     </footer>

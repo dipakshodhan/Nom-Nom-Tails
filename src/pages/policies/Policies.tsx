@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { FiChevronRight, FiMail, FiMapPin, FiMessageCircle, FiPhone } from 'react-icons/fi'
-import { legalName, useBusiness, WHATSAPP_URL } from '../../lib/business'
+import { legalName, taxNote, useBusiness, whatsappUrl } from '../../lib/business'
 import { POLICY_LINKS } from '../../lib/policies'
 import PolicyLayout, { Fact, List, Section } from './PolicyLayout'
 
@@ -11,7 +11,7 @@ function ReachUs() {
   const b = useBusiness()
   return (
     <p>
-      Questions? WhatsApp or call <a href={WHATSAPP_URL} className={link}>{b.phone}</a>
+      Questions? WhatsApp or call <a href={whatsappUrl(b.phone)} className={link}>{b.phone}</a>
       {b.email && (
         <>
           {' '}or email <a href={`mailto:${b.email}`} className={link}>{b.email}</a>
@@ -72,7 +72,7 @@ export function Contact() {
   const b = useBusiness()
   const tel = b.phone.replace(/[^\d+]/g, '')
   const rows = [
-    { icon: <FiMessageCircle size={18} />, label: 'WhatsApp', value: b.phone, href: WHATSAPP_URL },
+    { icon: <FiMessageCircle size={18} />, label: 'WhatsApp', value: b.phone, href: whatsappUrl(b.phone) },
     { icon: <FiPhone size={18} />, label: 'Call', value: b.phone, href: `tel:${tel}` },
     { icon: <FiMail size={18} />, label: 'Email', value: b.email, href: b.email ? `mailto:${b.email}` : '' },
   ]
@@ -149,7 +149,7 @@ export function ShippingPolicy() {
         />
       </Section>
       <Section title="Delivery charges">
-        <p>Delivery is ₹20 per delivery day and is already included in the prices you see. There are no extra charges at your door.</p>
+        <p>A delivery charge for each delivery day is already included in the prices you see. There are no extra charges at your door.</p>
       </Section>
       <Section title="Receiving your order">
         <List
@@ -246,10 +246,10 @@ export function Terms() {
       <Section title="Prices and payment">
         <List
           items={[
-            'All prices are in Indian Rupees (₹), rounded to whole rupees, and include GST and delivery.',
+            `All prices are in Indian Rupees (₹), rounded to whole rupees, with delivery and ${taxNote(b)}.`,
             'Pay by UPI (we WhatsApp you an invoice with a QR code) or online through our payment partner, when offered.',
             'Your order or meal plan is confirmed only after payment is received.',
-            'We send a GST invoice for every paid order.',
+            b.gstin ? 'We send a GST invoice for every paid order.' : 'We send an invoice for every paid order.',
             'Card and bank details are handled by our payment partner. We never see or store them.',
           ]}
         />
@@ -328,7 +328,7 @@ export function Privacy() {
             'To cook, deliver and bill your orders and meal plans.',
             'To send order updates, invoices and payment requests (in the app and on WhatsApp).',
             'To answer your questions and keep the service safe.',
-            'To meet tax and legal duties, such as GST records.',
+            'To meet tax and legal duties, such as keeping invoice records.',
           ]}
         />
         <p>We don’t sell your data, and we don’t use it for third-party advertising.</p>
