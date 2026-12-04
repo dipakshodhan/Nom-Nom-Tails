@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
+import { rename } from 'node:fs/promises'
 import path from 'node:path'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
 import { canOpen, hashPassword, isSuperAdmin, requireUser } from '../auth.js'
 import { config } from '../config.js'
+import { checkUploadedImage } from '../imageType.js'
 import { one, query, tx } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
@@ -100,18 +102,22 @@ mkdirSync(path.join(config.uploadDir, 'uploads'), { recursive: true })
 const upload = multer({
   storage: multer.diskStorage({
     destination: path.join(config.uploadDir, 'uploads'),
-    filename: (_req, file, cb) => {
-      const ext = (path.extname(file.originalname) || '.jpg').toLowerCase().replace(/[^.a-z0-9]/g, '')
-      cb(null, `${Date.now()}-${randomBytes(6).toString('hex')}${ext}`)
-    },
+    // Saved without an extension first; it gets the one matching its real bytes once checked.
+    filename: (_req, _file, cb) => cb(null, `${Date.now()}-${randomBytes(6).toString('hex')}.upload`),
   }),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => cb(null, /^image\/(jpeg|png|webp|avif|gif)$/.test(file.mimetype)),
 })
 
-adminRouter.post('/uploads', upload.single('file'), (req, res) => {
-  if (!req.file) throw badRequest('Upload a JPG, PNG, WEBP, AVIF or GIF image (max 5 MB) in the "file" field.')
-  const stored = `/storage/uploads/${req.file.filename}`
+const UPLOAD_HELP = 'Upload a JPG, PNG, WEBP, AVIF or GIF image (max 5 MB) in the "file" field.'
+
+adminRouter.post('/uploads', upload.single('file'), async (req, res) => {
+  if (!req.file) throw badRequest(UPLOAD_HELP)
+  const ext = await checkUploadedImage(req.file.path)
+  if (!ext) throw badRequest(`That file is not a real image. ${UPLOAD_HELP}`)
+  const name = req.file.filename.replace(/\.upload$/, ext)
+  await rename(req.file.path, path.join(path.dirname(req.file.path), name))
+  const stored = `/storage/uploads/${name}`
   ok(res, { path: stored, url: imageUrl(stored) }, 201)
 })
 

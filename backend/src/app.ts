@@ -82,7 +82,15 @@ export function createApp() {
   })
 
   // Uploaded images
-  app.use('/storage', express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false }))
+  // Photos only: even if a file that isn't one ever got in, the browser won't run it as a page.
+  app.use(
+    '/storage',
+    (_req, res, next) => {
+      res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox")
+      next()
+    },
+    express.static(config.uploadDir, { maxAge: '30d', immutable: true, fallthrough: false, dotfiles: 'deny' }),
+  )
 
   // Admin page
   // Admin page (also installable as an app). no-cache makes phones check for a new version on every open.
