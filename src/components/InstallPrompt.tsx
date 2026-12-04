@@ -17,7 +17,7 @@ export default function InstallPrompt({ open, onClose }: { open: boolean; onClos
             </div>
           </div>
           <p className="text-gray-500 text-xs mb-4 leading-relaxed">
-            Install the app for a faster, native-like experience — works offline too!
+            Faster, and works offline.
           </p>
           {iosManual ? (
             <>

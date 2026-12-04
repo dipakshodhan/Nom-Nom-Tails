@@ -33,7 +33,7 @@ export default function BenefitsList({ text }: { text: string }) {
   return (
     <section className="bg-orange-50 border border-orange-100 rounded-2xl p-4 mb-5">
       <h2 className="brand-label text-[11px] text-orange-800 mb-3 flex items-center gap-1.5">
-        <GiPawPrint aria-hidden /> Why it's good for dogs
+        <GiPawPrint aria-hidden /> Why it's good for your furbaby
       </h2>
       {structured ? (
         <ul className="flex flex-col gap-3">

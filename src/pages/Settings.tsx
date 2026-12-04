@@ -67,7 +67,7 @@ export default function Settings() {
               <div>
                 <p className="text-sm text-gray-700 font-medium mb-1">Are you sure?</p>
                 <p className="text-xs text-gray-400 mb-3">
-                  This will clear saved addresses, preferences, and notification settings. Your account and orders are not affected.
+                  Clears saved addresses and settings. Your account and orders stay.
                 </p>
                 <div className="flex gap-3">
                   <button onClick={() => setConfirmClear(false)} className="flex-1 border border-gray-200 text-gray-600 font-semibold py-2 rounded-xl text-sm">

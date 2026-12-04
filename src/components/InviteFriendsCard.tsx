@@ -22,7 +22,7 @@ export default function InviteFriendsCard() {
 
   const hash = import.meta.env.VITE_HASH_ROUTER === 'true' ? '/#' : ''
   const link = `${window.location.origin}${hash}/signup?ref=${rewards.referralCode}`
-  const message = `Try Nom Nom Tails, fresh home-cooked meals for dogs 🐾 Sign up with my code ${rewards.referralCode} and get ₹${toRupees(rewards.friendDiscount)} off your first order: ${link}`
+  const message = `Try Nom Nom Tails, fresh home-cooked meals for furbabies 🐾 Sign up with my code ${rewards.referralCode} and get ₹${toRupees(rewards.friendDiscount)} off your first order: ${link}`
 
   const share = async () => {
     if (navigator.share) {

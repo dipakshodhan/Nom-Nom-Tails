@@ -92,7 +92,7 @@ export default function Subscriptions() {
           <div className="text-center py-14">
             <p className="text-6xl mb-3 animate-float">🥣</p>
             <p className="font-bold text-gray-800">{error || 'No active meal plan'}</p>
-            <p className="text-sm text-gray-500 mt-1 mb-5">Pick a daily meal for your dog on My Pet.</p>
+            <p className="text-sm text-gray-500 mt-1 mb-5">Pick a daily meal for your furbaby on My Pet.</p>
             <button onClick={() => navigate('/premium')} className="bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">
               Go to My Pet
             </button>

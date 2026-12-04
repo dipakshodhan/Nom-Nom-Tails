@@ -59,10 +59,10 @@ export default function Pets() {
         ) : pets.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-6xl mb-3 animate-float">🐶</p>
-            <p className="font-bold text-gray-800">{error || 'Tell us about your dog'}</p>
+            <p className="font-bold text-gray-800">{error || 'Tell us about your furbaby'}</p>
             <p className="text-sm text-gray-500 mt-1 mb-5">We'll suggest a meal plan and how much to serve each day.</p>
             <button onClick={() => navigate('/pets/new')} className="bg-cocoa text-white font-bold px-6 py-3 rounded-2xl">
-              Add my dog
+              Add my furbaby
             </button>
           </div>
         ) : (
