@@ -1,11 +1,11 @@
 import PincodeChecker from '../components/PincodeChecker'
-import { GiPawPrint } from 'react-icons/gi'
+import { GiCookingPot, GiPawHeart, GiPawPrint } from 'react-icons/gi'
 import BrandLogo from '../components/BrandLogo'
 import CommunityStory from '../components/CommunityStory'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FiBell, FiChevronDown, FiMapPin, FiSearch, FiX } from 'react-icons/fi'
+import { FiBell, FiChevronDown, FiMapPin, FiSearch, FiX, FiTruck } from 'react-icons/fi'
 import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
 import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
@@ -24,9 +24,9 @@ const productsApi = new ProductsApi()
 const ordersApi = new OrdersApi()
 
 const PROMISES = [
-  { emoji: '🍳', text: 'Home made meals cooked fresh daily' },
-  { emoji: '🚚', text: 'Delivered to your door step' },
-  { emoji: '🐕', text: '5% of every order helps feed community dogs' },
+  { icon: <GiCookingPot size={22} />, text: 'Home made meals cooked fresh daily' },
+  { icon: <FiTruck size={20} />, text: 'Delivered to your door step' },
+  { icon: <GiPawHeart size={22} />, text: '5% of every order helps feed community dogs' },
 ]
 
 /** The menu from the last visit to Home, so coming back shows it at once (and Back lands where you were). */
@@ -135,23 +135,20 @@ export default function Home() {
           <MealPlanBanner onClick={() => navigate('/premium')} index={1} />
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4 mb-5 md:mb-8">
-          {PROMISES.map((p, i) => (
-            <div
-              key={p.text}
-              className="stagger flex flex-col md:flex-row items-start md:items-center last:col-span-2 last:flex-row last:items-center lg:last:col-span-1 gap-2.5 md:gap-3 bg-white border border-orange-100 rounded-2xl p-3.5 md:p-4 shadow-sm"
-              style={{ '--i': i + 2 } as React.CSSProperties}
-            >
+        {/* Our three promises: one compact strip, brand icons, same on every screen. */}
+        <ul className="stagger grid grid-cols-3 divide-x divide-orange-100 bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-5 md:mb-8 py-3 md:py-4" style={{ '--i': 2 } as React.CSSProperties}>
+          {PROMISES.map((p) => (
+            <li key={p.text} className="group flex flex-col md:flex-row items-center md:items-center text-center md:text-left gap-2 md:gap-3 px-2 md:px-5">
               <span
                 aria-hidden="true"
-                className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-full bg-orange-50 ring-1 ring-orange-100 flex items-center justify-center text-2xl md:text-3xl"
+                className="shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105"
               >
-                {p.emoji}
+                {p.icon}
               </span>
-              <span className="font-label text-[13px] md:text-sm font-semibold leading-snug text-cocoa">{p.text}</span>
-            </div>
+              <span className="text-[11px] md:text-sm font-bold leading-tight text-cocoa">{p.text}</span>
+            </li>
           ))}
-        </div>
+        </ul>
 
         <CommunityStory className="reveal mb-5 md:mb-8" />
 
@@ -202,11 +199,23 @@ export default function Home() {
           </div>
         ) : (
           <>
-            <p className="text-xs md:text-sm text-gray-400 mb-3">{filtered.length} items available</p>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+            <div className="flex items-baseline justify-between mb-3">
+              <h2 className="font-display text-xl md:text-2xl font-extrabold text-cocoa">Our menu</h2>
+              <p className="text-xs md:text-sm text-gray-400">
+                {filtered.length} {filtered.length === 1 ? 'dish' : 'dishes'}
+              </p>
+            </div>
+            {/* A lone dish gets a wide card instead of half a row of empty space. */}
+            <div
+              className={
+                filtered.length === 1
+                  ? 'grid grid-cols-1 max-w-3xl'
+                  : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5'
+              }
+            >
               {filtered.map((p, i) => (
                 <div key={p.id} className="stagger flex" style={{ '--i': i } as React.CSSProperties}>
-                  <ProductCard product={p} />
+                  <ProductCard product={p} featured={filtered.length === 1} />
                 </div>
               ))}
             </div>
