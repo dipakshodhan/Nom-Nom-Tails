@@ -1,15 +1,17 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import crypto from 'node:crypto'
-import { checkPassword, hashPassword, publicUser, signToken, type AuthUser } from '../auth.js'
+import { burnPasswordCheck, checkPassword, hashPassword, publicUser, signToken, type AuthUser } from '../auth.js'
 import { one } from '../db.js'
 import { googleClientId, verifyGoogleIdToken } from '../google.js'
 import { badRequest, conflict, forbidden, notFound, ok, parse, unauthorized } from '../http.js'
 import { ensureReferralCode, normaliseCode } from '../offers.js'
-import { rateLimit } from '../rateLimit.js'
+import { failureCounter, rateLimit } from '../rateLimit.js'
 
 export const authRouter = Router()
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30 })
+/** 10 wrong passwords for one email in 15 minutes pauses that email's sign-in (from any IP). */
+const loginFailures = failureCounter({ windowMs: 15 * 60 * 1000, max: 10 })
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email address')
 const password = z.string().min(8, 'Password must be at least 8 characters').max(200)
@@ -43,8 +45,14 @@ authRouter.post('/register', limiter, async (req, res) => {
 
 authRouter.post('/login', limiter, async (req, res) => {
   const body = parse(z.object({ email, password: z.string().min(1, 'Enter your password') }), req.body)
+  loginFailures.check(body.email)
   const user = await one<AuthUser>('SELECT * FROM users WHERE lower(email) = $1', [body.email])
-  if (!user || !(await checkPassword(body.password, user.password_hash))) throw unauthorized('Invalid email or password.')
+  const good = user ? await checkPassword(body.password, user.password_hash) : await burnPasswordCheck(body.password)
+  if (!user || !good) {
+    loginFailures.fail(body.email)
+    throw unauthorized('Invalid email or password.')
+  }
+  loginFailures.clear(body.email)
   if (!user.is_active) throw unauthorized('This account is disabled. Please contact us.')
   ok(res, { token: signToken(user), user: publicUser(user) })
 })

@@ -38,8 +38,12 @@ export const hashPassword = (password: string) => bcrypt.hash(password, 12)
 /** bcryptjs reads $2a$/$2b$/$2y$ hashes, so passwords imported from the old system keep working. */
 export const checkPassword = (password: string, hash: string) => bcrypt.compare(password, hash).catch(() => false)
 
+/** Compared against when the email has no account, so a wrong email takes as long as a wrong password. */
+const DUMMY_HASH = bcrypt.hashSync('no-such-account-placeholder', 12)
+export const burnPasswordCheck = (password: string) => bcrypt.compare(password, DUMMY_HASH).then(() => false)
+
 export function signToken(user: { id: string; session_version?: number }) {
-  return jwt.sign({ sub: user.id, sv: user.session_version ?? 0 }, config.jwtSecret, { expiresIn: config.jwtExpiresIn as jwt.SignOptions['expiresIn'] })
+  return jwt.sign({ sub: user.id, sv: user.session_version ?? 0 }, config.jwtSecret, { algorithm: 'HS256', expiresIn: config.jwtExpiresIn as jwt.SignOptions['expiresIn'] })
 }
 
 export async function requireUser(req: Request, _res: Response, next: NextFunction) {
@@ -49,7 +53,7 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   let sub: string
   let version = 0
   try {
-    const payload = jwt.verify(token, config.jwtSecret) as jwt.JwtPayload
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] }) as jwt.JwtPayload
     sub = String(payload.sub)
     version = Number(payload.sv ?? 0)
   } catch {
