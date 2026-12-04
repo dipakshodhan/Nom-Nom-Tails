@@ -1,0 +1,19 @@
+# nomnomtails.com -> https://nomnomtails.in (301, keeps path and query)
+Options -Indexes
+RewriteEngine On
+
+# Let SSL certificate checks through
+RewriteRule ^\.well-known/ - [L]
+
+# Old .com app installed a service worker. Serve a "kill switch" sw.js (200, never cached)
+# so old phones drop their cached copy and then follow the redirect below.
+RewriteRule ^sw\.js$ - [L]
+
+RewriteRule ^(.*)$ https://nomnomtails.in/$1 [R=301,L]
+
+<Files "sw.js">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+    Header set Service-Worker-Allowed "/"
+  </IfModule>
+</Files>
