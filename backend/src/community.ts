@@ -5,9 +5,11 @@ import { roundRupee } from './money.js'
 export interface CommunityMealSettings {
   enabled: boolean
   price: number
+  /** Streetie meals to serve each month, for the Kindness page ring. */
+  monthlyGoal: number
 }
 
-const DEFAULTS: CommunityMealSettings = { enabled: true, price: 1500 }
+const DEFAULTS: CommunityMealSettings = { enabled: true, price: 1500, monthlyGoal: 5000 }
 
 /** Most community meals one order can carry (a typo guard, not a limit on kindness). */
 export const MAX_COMMUNITY_MEALS = 500

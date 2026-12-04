@@ -46,9 +46,12 @@ after(() => pool.end())
 
 describe('feed a community dog', () => {
   test('price comes from settings, defaults to ₹15 and can be changed or paused by the owner', async () => {
-    assert.deepEqual((await request(app).get('/api/community-meal')).body.data, { enabled: true, price: 1500, mealsSponsored: 0, mealsServed: 0, mealsServedThisMonth: 0 })
+    assert.deepEqual((await request(app).get('/api/community-meal')).body.data, { enabled: true, price: 1500, monthlyGoal: 5000, mealsSponsored: 0, mealsServed: 0, mealsServedThisMonth: 0 })
+    // The monthly goal is kept when an older admin build saves without it.
+    assert.equal((await request(app).put('/api/admin/community-meal').set(auth(admin)).send({ enabled: true, price: 1500, monthlyGoal: 4000 })).body.data.monthlyGoal, 4000)
     const changed = await request(app).put('/api/admin/community-meal').set(auth(admin)).send({ enabled: false, price: 2000 })
     assert.equal(changed.status, 200)
+    assert.equal(changed.body.data.monthlyGoal, 4000)
     const paused = await request(app)
       .post('/api/customer/orders')
       .set(auth(asha))

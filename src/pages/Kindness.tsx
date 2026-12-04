@@ -10,8 +10,8 @@ import { useAuth } from '../context/AuthContext'
 import { useImpact } from '../hooks/useImpact'
 import { pageUrl } from '../lib/share'
 
-/** Streetie meals the community aims to serve through the app each month (the hero ring). */
-const MONTHLY_GOAL_MEALS = 1000
+/** Streetie meals to serve each month (the hero ring), when the API does not send the owner's goal. */
+const MONTHLY_GOAL_MEALS = 5000
 
 interface Tier {
   level: number
@@ -99,7 +99,7 @@ function CommunityHero() {
             <b className="text-orange-400">5%</b> of every order, plus every ₹{COMMUNITY_MEAL_RUPEES} meal sponsored.
           </p>
         </div>
-        <ProgressRing value={month} goal={MONTHLY_GOAL_MEALS} />
+        <ProgressRing value={month} goal={offer?.monthlyGoal || MONTHLY_GOAL_MEALS} />
       </div>
       <div className="relative grid grid-cols-2 gap-2 mt-5">
         <Link

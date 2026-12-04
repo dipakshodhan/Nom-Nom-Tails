@@ -261,6 +261,8 @@ export interface CommunityMealOffer {
   mealsServed?: number
   /** mealsServed for orders and plans placed this month. */
   mealsServedThisMonth?: number
+  /** Streetie meals to serve each month (owner setting). */
+  monthlyGoal?: number
 }
 
 /** Invite code, referral credit and what referrals give (amounts in paise). */
