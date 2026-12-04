@@ -16,6 +16,7 @@
     "seed": "node dist/scripts/seed.js",
     "import-legacy": "node dist/scripts/import-legacy.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check:migrations": "node scripts/check-migrations.mjs origin/main",
     "test": "tsx --test --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {

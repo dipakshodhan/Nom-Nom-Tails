@@ -70,7 +70,6 @@ export async function activeGateway(db?: Queryable): Promise<{ settings: Gateway
 
 /** What the admin page sees: no secrets, only whether they are set and where from. */
 export async function adminGatewayView(db?: Queryable) {
-  const saved = await savedGatewaySettings(db)
   const s = await gatewaySettings(db)
   const fromEnv = (k: keyof GatewayKeys) => !!envValue(s.provider, k)
   return {

@@ -35,32 +35,6 @@ function nextTier(total: number) {
   return TIERS.find((t) => total < t.min) ?? null
 }
 
-function Gauge({ percent, id = 'gaugeGrad' }: { percent: number; id?: string }) {
-  const p = Math.min(100, Math.max(0, percent))
-  return (
-    <svg viewBox="0 0 200 112" className="w-full max-w-[240px] mx-auto">
-      <defs>
-        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#f48229" />
-          <stop offset="50%" stopColor="#eab308" />
-          <stop offset="100%" stopColor="#22c55e" />
-        </linearGradient>
-      </defs>
-      <path d="M 15,100 A 85,85 0 0 1 185,100" fill="none" stroke="#ece1d8" strokeWidth="16" strokeLinecap="round" />
-      <path
-        d="M 15,100 A 85,85 0 0 1 185,100"
-        fill="none"
-        stroke={`url(#${id})`}
-        strokeWidth="16"
-        strokeLinecap="round"
-        pathLength={100}
-        strokeDasharray={`${p} 100`}
-        style={{ transition: 'stroke-dasharray 1.2s ease-out' }}
-      />
-    </svg>
-  )
-}
-
 function Paw({ filled, pulsing = false, size = 20 }: { filled: boolean; pulsing?: boolean; size?: number }) {
   return (
     <svg
