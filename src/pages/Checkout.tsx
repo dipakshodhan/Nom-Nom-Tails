@@ -34,6 +34,7 @@ import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponChe
 import Puppy from '../components/Puppy'
 import PageHero from '../components/PageHero'
 import { pawConfetti } from '../lib/pawFx'
+import MealsTicker from '../components/MealsTicker'
 
 /** Orders placed before midnight (India time) are delivered from the next day. */
 const MIN_LEAD_DAYS = 1
@@ -391,6 +392,7 @@ export default function Checkout() {
                   <p className="text-xs text-orange-300">You just made a difference!</p>
                 </div>
               </div>
+              <MealsTicker variant="dark" className="mb-4" />
               <p className="text-xs text-orange-300 mb-1.5">
                 Total impact: ₹{totalRaised.toLocaleString('en-IN')} raised ({percent}% to monthly goal)
               </p>
@@ -934,6 +936,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
           <p className="text-xs text-gray-500 mt-0.5">
             ₹{rupees} feeds a streetie a fresh meal. Counts on your kindness meter once paid.
           </p>
+          <MealsTicker variant="inline" className="mt-1.5" />
         </div>
       </div>
       <div className="px-4 pb-4 flex items-center gap-2 flex-wrap">

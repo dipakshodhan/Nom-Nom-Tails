@@ -1,16 +1,17 @@
 import PincodeChecker from '../components/PincodeChecker'
-import { GiCookingPot, GiPawHeart, GiPawPrint } from 'react-icons/gi'
+import { GiPawPrint } from 'react-icons/gi'
 import BrandLogo from '../components/BrandLogo'
 import Puppy from '../components/Puppy'
 import CommunityStory from '../components/CommunityStory'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FiBell, FiChevronDown, FiMapPin, FiSearch, FiX, FiTruck } from 'react-icons/fi'
+import { FiBell, FiChevronDown, FiMapPin, FiSearch, FiX } from 'react-icons/fi'
 import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
 import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
 import SponsorBanner from '../components/SponsorBanner'
+import FivePercentPromise from '../components/FivePercentPromise'
 import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { useUserLocation } from '../hooks/useUserLocation'
@@ -24,12 +25,6 @@ import type { Order, Product } from '../types'
 const notificationsApi = new NotificationsApi()
 const productsApi = new ProductsApi()
 const ordersApi = new OrdersApi()
-
-const PROMISES = [
-  { icon: <GiCookingPot size={22} />, text: 'Home made meals cooked fresh daily' },
-  { icon: <FiTruck size={20} />, text: 'Delivered to your door step' },
-  { icon: <GiPawHeart size={22} />, text: '5% of every order helps feed community dogs' },
-]
 
 /** The menu from the last visit to Home, so coming back shows it at once (and Back lands where you were). */
 let menuCache: Product[] | null = null
@@ -147,20 +142,7 @@ export default function Home() {
           <SponsorBanner className="order-first md:order-none" />
         </div>
 
-        {/* Our three promises: one compact strip, brand icons, same on every screen. */}
-        <ul className="stagger grid grid-cols-3 divide-x divide-orange-100 bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-5 md:mb-8 py-3 md:py-4" style={{ '--i': 3 } as React.CSSProperties}>
-          {PROMISES.map((p) => (
-            <li key={p.text} className="group flex flex-col md:flex-row items-center md:items-center text-center md:text-left gap-2 md:gap-3 px-2 md:px-5">
-              <span
-                aria-hidden="true"
-                className="shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105"
-              >
-                {p.icon}
-              </span>
-              <span className="text-[11px] md:text-sm font-bold leading-tight text-cocoa">{p.text}</span>
-            </li>
-          ))}
-        </ul>
+        <FivePercentPromise className="mb-5 md:mb-8" />
 
         <CommunityStory className="reveal mb-5 md:mb-8" />
 

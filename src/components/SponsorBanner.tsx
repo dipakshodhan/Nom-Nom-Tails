@@ -1,29 +1,21 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiArrowRight } from 'react-icons/fi'
 import Puppy from './Puppy'
 import { COMMUNITY_MEAL_RUPEES } from './CommunityStory'
-import { OrdersApi } from '../lib/api'
+import { CountUp, useCommunityMeal } from './MealsTicker'
 import { toRupees } from '../lib/money'
-import type { CommunityMealOffer } from '../types'
-
-const ordersApi = new OrdersApi()
 
 /**
  * The big "Sponsor meals" banner on home, right under the two home cards: a wagging puppy with an
- * empty bowl, the ₹15 price, how many streetie meals people have sponsored so far, and a pulsing
+ * empty bowl, the ₹15 price, how many streetie meals have been served so far, and a pulsing
  * button to /sponsor. Hidden while sponsoring is switched off in admin.
  */
 export default function SponsorBanner({ className = '' }: { className?: string }) {
-  const [offer, setOffer] = useState<CommunityMealOffer | null>(null)
-
-  useEffect(() => {
-    ordersApi.communityMeal().then(setOffer).catch(() => {})
-  }, [])
+  const offer = useCommunityMeal()
 
   if (offer?.enabled === false) return null
   const price = offer ? toRupees(offer.price) : COMMUNITY_MEAL_RUPEES
-  const fed = offer?.mealsSponsored ?? 0
+  const fed = offer?.mealsServed ?? 0
 
   return (
     <Link
@@ -65,7 +57,10 @@ export default function SponsorBanner({ className = '' }: { className?: string }
           <p className="text-xs sm:text-sm text-white/75 mt-1 max-w-[30ch]">
             {fed > 0 ? (
               <>
-                <b className="text-white">{fed.toLocaleString('en-IN')}</b> meals sponsored so far
+                <b className="text-white">
+                  <CountUp value={fed} />
+                </b>{' '}
+                streetie meals served so far
               </>
             ) : (
               'Goes to 100+ volunteer feeders'

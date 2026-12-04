@@ -125,4 +125,12 @@ describe('kindness meter after payment', () => {
     await request(app).patch(`/api/admin/subscriptions/${online}`).set(auth(owner)).send({ status: 'CANCELLED' })
     assert.equal((await impact()).kindnessRupees, 335)
   })
+
+  test('the public meals ticker adds the kindness meter (in ₹15 meals) to the meals paid for directly', async () => {
+    const d = (await request(app).get('/api/community-meal')).body.data
+    // 3 community meals paid for; kindness ₹20 + ₹50 + ₹20 + ₹50 + ₹150 = ₹290 = 19 whole meals.
+    assert.equal(d.mealsSponsored, 3)
+    assert.equal(d.mealsServed, 3 + 19)
+    assert.equal(d.mealsServedThisMonth, 3 + 19)
+  })
 })

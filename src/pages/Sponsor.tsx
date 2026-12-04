@@ -13,6 +13,7 @@ import { pawBurst, pawConfetti } from '../lib/pawFx'
 import { pageUrl } from '../lib/share'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import type { CommunityMealOffer, Order } from '../types'
+import MealsTicker from '../components/MealsTicker'
 
 const ordersApi = new OrdersApi()
 const sponsorshipsApi = new SponsorshipsApi()
@@ -265,6 +266,7 @@ function Hero({ price }: { price: number }) {
             <p className="text-sm text-white/75 mt-2">
               <b className="text-white">₹{price}</b> a meal, GST included. No food order needed.
             </p>
+            <MealsTicker variant="dark" className="mt-3 !py-2" />
           </div>
           <div className="relative shrink-0 -mb-2">
             <span className="absolute inset-x-2 bottom-1 h-4 rounded-full bg-black/25 blur-sm" aria-hidden />
@@ -401,6 +403,7 @@ function ThankYou({ order, onPaid, onAgain }: { order: Order; onPaid: () => void
       <p className="text-sm text-cocoa/75 mt-1">
         {inr(count)} streetie meal{count === 1 ? '' : 's'} · ₹{inr(toRupees(amount))}
       </p>
+      <MealsTicker variant="inline" className="mt-2" />
       <p className="text-xs text-cocoa/60 mt-3">Pay to finish. We'll also WhatsApp you the invoice to pay by UPI.</p>
       <PayOnlineButton kind="order" id={order.id} amount={amount} onPaid={onPaid} className="mt-3" />
       <a href={whatsappLink(count, ref)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 text-xs font-semibold text-green-700 mt-3">

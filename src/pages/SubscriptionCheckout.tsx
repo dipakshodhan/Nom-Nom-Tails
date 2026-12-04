@@ -8,6 +8,7 @@ import { toRupees } from '../lib/money'
 import type { Day, MealPlan } from '../types'
 import { showFallbackImage, FALLBACK_IMG } from '../lib/fallbackImage'
 import PageHero from '../components/PageHero'
+import MealsTicker from '../components/MealsTicker'
 
 const SHORT_DAY: Record<Day, string> = {
   SUNDAY: 'Sun',
@@ -126,6 +127,7 @@ export default function SubscriptionCheckout() {
           {fmt(startDate)} → {fmt(endDate)}
         </p>
         <p className="text-sm text-gray-600 mb-8 max-w-xs">We WhatsApp you the invoice with a UPI QR code. Your plan is confirmed and starts as soon as it’s paid.</p>
+        <MealsTicker className="w-full max-w-xs mb-6 text-left" />
         <button
           onClick={() => navigate('/premium')}
           className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors"
