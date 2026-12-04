@@ -15,6 +15,8 @@ interface AuthContextValue {
   /** Signs in (or signs up) with a Google ID token. isNew is true for a brand-new account. */
   loginWithGoogle: (credential: string, referralCode?: string) => Promise<{ user: User; isNew: boolean }>
   logout: () => void
+  /** Keeps a new sign-in (after a password reset or change, which signs out other devices). */
+  adoptSession: (token: string, user: User) => void
   refreshUser: () => Promise<void>
 }
 
@@ -62,6 +64,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { user: res.user, isNew: res.isNew }
   }, [])
 
+  const adoptSession = useCallback((next: string, nextUser: User) => {
+    localStorage.setItem(TOKEN_KEY, next)
+    setToken(next)
+    setUser(nextUser)
+  }, [])
+
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY)
     setToken(null)
@@ -73,8 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token])
 
   const value = useMemo(
-    () => ({ user, token, isLoading, login, register, loginWithGoogle, logout, refreshUser }),
-    [user, token, isLoading, login, register, loginWithGoogle, logout, refreshUser],
+    () => ({ user, token, isLoading, login, register, loginWithGoogle, logout, adoptSession, refreshUser }),
+    [user, token, isLoading, login, register, loginWithGoogle, logout, adoptSession, refreshUser],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

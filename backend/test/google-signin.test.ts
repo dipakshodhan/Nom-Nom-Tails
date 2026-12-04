@@ -61,9 +61,11 @@ describe('Google sign-in', () => {
     assert.equal(r.body.data.user.name, 'Asha Rao')
     const me = await request(app).get('/api/me').set('Authorization', `Bearer ${r.body.data.token}`)
     assert.equal(me.body.data.email, 'asha@example.com')
-    // The password still works too.
+    assert.equal(r.body.data.user.emailVerified, true)
+    // The email was never confirmed, so a password set by whoever signed up first stops working
+    // (see account-security.test.ts). Google keeps working, and a reset sets a new password.
     const pw = await request(app).post('/api/auth/login').send({ email: 'asha@example.com', password: 'kindness123' })
-    assert.equal(pw.status, 200)
+    assert.equal(pw.status, 401)
   })
 
   test('creates a new customer for a new email', async () => {

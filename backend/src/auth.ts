@@ -20,6 +20,7 @@ export interface AuthUser {
   /** The one owner who controls access: adds, edits and removes owner and staff logins. */
   is_super_admin: boolean
   session_version: number
+  email_verified_at: Date | null
   is_loyalty: boolean
   is_active: boolean
   password_hash: string
@@ -75,5 +76,5 @@ export const canOpen = (u: Pick<AuthUser, 'role' | 'staff_access'>, area: StaffA
 export const isSuperAdmin = (u: Pick<AuthUser, 'role' | 'is_super_admin'> | undefined) => !!u && u.role === 'ADMIN' && !!u.is_super_admin
 
 export function publicUser(u: AuthUser) {
-  return { id: u.id, name: u.name, email: u.email, phone: u.phone, isLoyalty: u.is_loyalty, role: u.role }
+  return { id: u.id, name: u.name, email: u.email, phone: u.phone, isLoyalty: u.is_loyalty, role: u.role, emailVerified: !!u.email_verified_at }
 }

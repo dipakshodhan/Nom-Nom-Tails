@@ -74,6 +74,9 @@ export default function Login() {
               </button>
             </div>
           </div>
+          <Link to="/forgot-password" state={{ email }} className="-mt-2 self-end text-xs font-semibold text-orange-700">
+            Forgot password?
+          </Link>
           <button
             type="submit"
             disabled={loading}

@@ -128,6 +128,9 @@ describe('Nom Nom Tails API', () => {
     assert.equal(bad.status, 400)
     const good = await request(app).patch('/api/me').set(auth(customer)).send({ currentPassword: 'kindness123', newPassword: 'newpassword1' })
     assert.equal(good.status, 200)
+    // A new password signs out other sessions; the response carries this device's new token.
+    assert.equal((await request(app).get('/api/me').set(auth(customer))).status, 401)
+    customer = good.body.data.token
     const login = await request(app).post('/api/auth/login').send({ email: 'asha@example.com', password: 'newpassword1' })
     assert.equal(login.status, 200)
   })

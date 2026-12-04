@@ -1,3 +1,4 @@
+import { rateLimit } from '../rateLimit.js'
 import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
@@ -16,6 +17,9 @@ import { resumeDuePauses } from '../subscriptions.js'
 
 export const customerRouter = Router()
 customerRouter.use(requireUser)
+/** New orders, sponsorships and plans: 30 an hour per customer is far above real use and stops floods of unpaid orders. */
+const placing = rateLimit({ windowMs: 60 * 60 * 1000, max: 30, key: (req) => `u:${req.user!.id}`, message: 'You have placed a lot of orders in the last hour. Please wait a little, or message us on WhatsApp.' })
+customerRouter.post(['/orders', '/sponsorships', '/subscriptions', '/subscriptions/dish', '/campaigns/:id/contributions'], placing)
 
 const date = z.string().refine(isValidDate, 'Use a date like 2026-12-01')
 const weekday = z.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'])
