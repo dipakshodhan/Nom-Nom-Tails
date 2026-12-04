@@ -14,7 +14,7 @@ export const ALLERGEN_LABELS: Record<Allergen, string> = {
 export const ACTIVITY_LABELS: Record<Activity, { label: string; hint: string }> = {
   LOW: { label: 'Relaxed', hint: 'Short walks, lots of naps' },
   NORMAL: { label: 'Playful', hint: 'Daily walks and play' },
-  HIGH: { label: 'Very active', hint: 'Runs, hikes, working dog' },
+  HIGH: { label: 'Very active', hint: 'Runs, hikes, long play sessions' },
 }
 
 // Used for the portion when a plan's dishes don't list calories yet: typical for fresh-cooked dog food.

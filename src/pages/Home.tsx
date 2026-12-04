@@ -103,7 +103,7 @@ export default function Home() {
                 `Hey ${user.name.split(' ')[0]} 👋`
               ) : (
                 <>
-                  Fresh meals for your pet{' '}
+                  Fresh dog food for your furbaby{' '}
                   <GiPawPrint className="inline-block align-[-0.1em] text-orange-700 animate-wiggle" aria-hidden />
                 </>
               )}
