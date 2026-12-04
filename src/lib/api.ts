@@ -71,6 +71,15 @@ export interface AuthResponse {
 
 export class AuthApi {
   constructor(private baseUrl = API_BASE) {}
+  /** Whether "Continue with Google" is switched on, and the Google client ID for the button. */
+  async googleConfig() {
+    return handle<{ enabled: boolean; clientId: string | null }>(await fetch(`${this.baseUrl}/api/auth/google/config`))
+  }
+  async google(body: { credential: string; referralCode?: string }) {
+    return handle<AuthResponse & { isNew: boolean }>(
+      await fetch(`${this.baseUrl}/api/auth/google`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
+    )
+  }
   async login(body: { email: string; password: string }) {
     return handle<AuthResponse>(
       await fetch(`${this.baseUrl}/api/auth/login`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),

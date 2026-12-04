@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiGift, FiLock, FiMail, FiUser } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 
 export default function Signup() {
   const { register } = useAuth()
@@ -147,6 +148,7 @@ export default function Signup() {
           >
             {loading ? <span className="loading loading-spinner loading-sm" /> : 'Create Account'}
           </button>
+          <GoogleSignInButton mode="signup" from={from} referralCode={inviteCode.trim() || undefined} onError={setError} />
           <p className="text-center text-sm text-gray-500">
             Already have an account?{' '}
             <Link to="/login" state={{ from }} className="text-orange-700 font-semibold">
