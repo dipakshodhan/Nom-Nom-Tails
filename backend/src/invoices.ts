@@ -83,6 +83,8 @@ export interface InvoiceData {
   date: string
   orderId: string
   deliveryDate: string
+  /** Meals sponsored for streeties, with no food: no delivery date is printed. */
+  sponsorship?: boolean
   seller: Pick<InvoiceSettings, 'businessName' | 'legalName' | 'gstin' | 'address' | 'state' | 'phone' | 'email' | 'website'>
   buyer: { name: string; phone: string; email: string; address: string; state: string }
   lines: InvoiceLine[]
@@ -142,7 +144,7 @@ async function buildData(orderId: string, number: string, date: string, db?: Que
     } else lines.push({ name: 'Delivery', hsn, quantity: 1, rate: o.delivery_fee, amount: o.delivery_fee })
   }
   if (o.community_meals > 0) {
-    lines.push({ name: 'Feed a community dog (meal)', hsn, quantity: o.community_meals, rate: o.community_meal_price, amount: o.community_meals * o.community_meal_price })
+    lines.push({ name: o.kind === 'SPONSORSHIP' ? 'Sponsored meal for streeties' : 'Feed a community dog (meal)', hsn, quantity: o.community_meals, rate: o.community_meal_price, amount: o.community_meals * o.community_meal_price })
   }
   for (const g of gifts) lines.push({ name: `Kindness: ${g.name}`, hsn, quantity: 1, rate: g.amount, amount: g.amount })
   const adjustments: { label: string; amount: number }[] = []
@@ -158,6 +160,7 @@ async function buildData(orderId: string, number: string, date: string, db?: Que
     number,
     date,
     orderId: o.id,
+    sponsorship: o.kind === 'SPONSORSHIP',
     deliveryDate: typeof o.delivery_date === 'string' ? o.delivery_date : todayIST(new Date(o.delivery_date).getTime()),
     seller: {
       businessName: s.businessName,
@@ -260,14 +263,17 @@ const rupeesText = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN'
 /** The message the admin sends on WhatsApp with the invoice link. */
 export function whatsappText(data: InvoiceData, url: string, due: number, customerFirstName: string) {
   const lines = [
-    `Hi ${customerFirstName}, thank you for your order with ${data.seller.businessName}! 🐾`,
+    data.sponsorship
+      ? `Hi ${customerFirstName}, thank you for sponsoring meals for streeties with ${data.seller.businessName}! 🐾`
+      : `Hi ${customerFirstName}, thank you for your order with ${data.seller.businessName}! 🐾`,
     ``,
     `Invoice ${data.number} for ${rupeesText(data.total)}: ${url}`,
   ]
   if (due > 0 && data.upi.id) {
     lines.push(``, `Please pay ${rupeesText(due)} by UPI to ${data.upi.id} (or scan the QR code in the invoice).`)
   }
-  lines.push(due > 0 ? `We'll confirm your order as soon as the payment comes in.` : `It's paid. Thank you!`)
+  if (data.sponsorship) lines.push(due > 0 ? `Once it's paid, the meals go to our feeders across North Bengaluru.` : `It's paid. Thank you for feeding streeties!`)
+  else lines.push(due > 0 ? `We'll confirm your order as soon as the payment comes in.` : `It's paid. Thank you!`)
   return lines.join('\n')
 }
 
@@ -393,7 +399,7 @@ export async function renderInvoicePdf(data: InvoiceData, paid: number): Promise
     ['Invoice no.', data.number],
     ['Invoice date', longDate(data.date)],
     ['Order', `#${data.orderId.slice(-6).toUpperCase()}`],
-    ['Delivery date', longDate(data.deliveryDate)],
+    ...(data.sponsorship ? [] : ([['Delivery date', longDate(data.deliveryDate)]] as [string, string][])),
   ]
   let my = top + 28
   for (const [k, v] of meta) {

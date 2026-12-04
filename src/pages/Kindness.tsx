@@ -242,7 +242,7 @@ function GuestKindness() {
     { emoji: '🛒', text: 'Place an order on Nom Nom Tails' },
     { emoji: '✦', text: '5% of your item total is donated automatically — no extra charge' },
     { emoji: '🐕', text: 'Funds help feed community dogs' },
-    { emoji: '🍲', text: 'Add ₹15 at checkout to feed one community dog a fresh meal' },
+    { emoji: '🍲', text: 'Add ₹15 at checkout, or sponsor meals any time, to feed a streetie' },
     { emoji: '📊', text: 'Track your personal impact and climb the kindness tiers' },
   ]
   return (

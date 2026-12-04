@@ -31,9 +31,10 @@ export async function payments() {
     </div>
     <div class="list">${list.map((x) => {
       const first = x.customer.name.split(' ')[0]
-      const msg = `Hi ${first}, a gentle reminder from Nom Nom Tails: ${rupees(x.due)} is due for your ${x.kind === 'order' ? `order delivered on ${fmtDay(x.date)}` : 'meal plan'}. You can pay by UPI or cash. Thank you! 🐾`
+      const what = x.sponsorship ? `${x.label.replace(' sponsored', '')} you sponsored` : x.kind === 'order' ? `order delivered on ${fmtDay(x.date)}` : 'meal plan'
+      const msg = `Hi ${first}, a gentle reminder from Nom Nom Tails: ${rupees(x.due)} is due for the ${what}. You can pay by UPI or cash. Thank you! 🐾`
       return `<div class="item"><div class="item-top"><div><h3><a href="#/customer/${x.customer.id}">${esc(x.customer.name)}</a></h3>
-        <span class="item-sub">${esc(x.kind === 'order' ? `Order for ${fmtDay(x.date)}` : x.label)} · ${esc(statusLabel(x.status))}</span></div>
+        <span class="item-sub">${esc(x.sponsorship ? `🐾 ${x.label}` : x.kind === 'order' ? `Order for ${fmtDay(x.date)}` : x.label)} · ${esc(statusLabel(x.status))}</span></div>
         <div style="text-align:right"><div class="amount">${rupees(x.due)}</div>${x.overdue ? '<span class="pill warn">Overdue</span>' : '<span class="pill">Not due yet</span>'}</div></div>
         ${x.paidAmount ? `<span class="item-sub">${rupees(x.paidAmount)} of ${rupees(x.totalAmount)} paid</span>` : ''}
         <div class="item-actions">

@@ -56,7 +56,7 @@ export async function today() {
       pending.length
         ? pending
             .map((o) => `<div class="item"><div class="item-top"><div><h3>${esc(o.customer.name)}</h3>
-              <span class="item-sub">${esc(fmtDay(o.deliveryDate))} · ${o.items.map((i) => `${i.quantity} × ${esc((i.dish || i.product).name)}`).join(', ')}</span></div>
+              <span class="item-sub">${o.kind === 'SPONSORSHIP' ? `🐾 ${o.communityMeals?.count ?? 0} streetie meals sponsored` : `${esc(fmtDay(o.deliveryDate))} · ${o.items.map((i) => `${i.quantity} × ${esc((i.dish || i.product).name)}`).join(', ')}`}</span></div>
               <div style="text-align:right"><span class="amount">${rupees(o.settlement.totalAmount)}</span><br>${o.invoice ? '<span class="pill">Invoice made</span>' : '<span class="pill s-unsettled">No invoice yet</span>'}</div></div>
               <div class="item-actions"><button class="small primary" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>
               <button class="small ghost" data-confirm="${o.id}">${icon('check')} ${o.settlement.status === 'SETTLED' ? 'Confirm' : 'Paid · confirm'}</button>

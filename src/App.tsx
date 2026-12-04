@@ -23,6 +23,7 @@ import DishDetail from './pages/DishDetail'
 import EditProfile from './pages/EditProfile'
 import Home from './pages/Home'
 import Kindness from './pages/Kindness'
+import Sponsor from './pages/Sponsor'
 import Login from './pages/Login'
 import ManageAddresses from './pages/ManageAddresses'
 import NotificationSettings from './pages/NotificationSettings'
@@ -79,6 +80,7 @@ const routes = createRoutesFromElements(
     <Route path="/pets/new" element={<Animated><PetProfile /></Animated>} />
     <Route path="/pets/:id" element={<Animated><PetProfile key="edit" /></Animated>} />
     <Route path="/subscriptions" element={<Animated><Subscriptions /></Animated>} />
+    <Route path="/sponsor" element={<Animated><Sponsor /></Animated>} />
     <Route element={<AppLayout />}>
       <Route index element={<Home />} />
       <Route path="/premium" element={<Premium />} />

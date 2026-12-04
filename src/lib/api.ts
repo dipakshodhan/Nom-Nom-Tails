@@ -331,6 +331,19 @@ export class OrdersApi {
   }
 }
 
+/** Sponsor meals for streeties, with no food order. Paid like an order (WhatsApp invoice or Pay online). */
+export class SponsorshipsApi {
+  constructor(private baseUrl = API_BASE) {}
+  async create(token: string, meals: number) {
+    return handle<Order>(
+      await fetch(`${this.baseUrl}/api/customer/sponsorships`, { method: 'POST', headers: authHeaders(token), body: JSON.stringify({ meals }) }),
+    )
+  }
+  async listMine(token: string) {
+    return handle<Order[]>(await fetch(`${this.baseUrl}/api/customer/sponsorships`, { headers: authHeaders(token) }))
+  }
+}
+
 /** Public delivery coverage: the pincode checker and the coverage map read from here. */
 export class ServiceabilityApi {
   constructor(private baseUrl = API_BASE) {}
