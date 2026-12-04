@@ -31,6 +31,18 @@ Tests (wipe and use a database called `nomnom_test`):
 npm test
 ```
 
+### Checks on every pull request
+
+GitHub Actions (`.github/workflows/checks.yml`) runs on every pull request and push to `main`: the API type check, build and tests against a real PostgreSQL, the website type check and build, and the migration check below. Don't merge a pull request while a check is red.
+
+### Database updates (migrations)
+
+The server runs every `migrations/*.sql` file it hasn't run before, and remembers each one by its full file name. So:
+
+- Name a new file with the next number after the highest one: `021_what_it_does.sql`.
+- Never edit, rename or delete a file that is already on `main`: an edit would never reach the live database, and a renamed file would run a second time. Fix things with a new file.
+- `npm run check:migrations` checks both rules (CI runs it too). The two `017_*` files predate the check and stay as they are.
+
 ## API
 
 All responses are `{ "data": ... }`, errors are `{ "error": { "message", "fields"? } }`.
@@ -79,7 +91,7 @@ It does not touch `/root/nom-nom-tails`. It listens only on `127.0.0.1:4100`; ng
    nginx -t && systemctl reload nginx
    certbot --nginx -d api.nomnomtails.in
    ```
-4. Daily backups: `crontab -e` and add `30 2 * * * /root/nomnomtails-in/backend/deploy/backup.sh`.
+4. Daily backups (database + uploaded photos, kept 14 days in `/root/backups/nomnomtails-in`): `sh deploy/install-backup-cron.sh`. It runs at 21:30 UTC (3 AM India), logs to `/var/log/nomnomtails-backup.log`, and checks each dump is readable. Restore a database dump with `docker compose exec -T db pg_restore -U nomnom -d nomnom --clean --if-exists < /root/backups/nomnomtails-in/nomnom-<date>.dump`.
 
 ### Copy the data from the old backend
 
