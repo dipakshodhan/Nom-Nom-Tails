@@ -298,7 +298,7 @@ meRouter.delete('/pets/:id', async (req, res) => {
 })
 
 // ---- Kindness impact ----
-// Counts only orders that are paid in full and not cancelled.
+// Counts only orders and meal plans that are paid in full and not cancelled.
 
 meRouter.get('/impact', async (req, res) => {
   const rows = await query(
@@ -324,7 +324,15 @@ meRouter.get('/impact', async (req, res) => {
     kindnessRupees += Math.round((r.item_total / 100) * 0.05) + Math.round(r.contributed / 100) + Math.round(meals / 100)
     communityBowls += r.community_bowls + r.community_meals
   }
-  ok(res, { paidOrders: rows.length, communityDogsFed: communityBowls, kindnessRupees })
+  // Meal plans (dish plans and meal-plan subscriptions) are orders too: 5% of each plan paid in full counts,
+  // once it has started (a plan still awaiting payment, or cancelled, does not).
+  const plans = await query(
+    `SELECT price FROM subscriptions
+      WHERE user_id = $1 AND payment_status = 'SETTLED' AND status NOT IN ('PENDING', 'CANCELLED')`,
+    [req.user!.id],
+  )
+  for (const p of plans) kindnessRupees += Math.round((p.price / 100) * 0.05)
+  ok(res, { paidOrders: rows.length + plans.length, communityDogsFed: communityBowls, kindnessRupees })
 })
 
 // ---- Invite friends and credit ----
