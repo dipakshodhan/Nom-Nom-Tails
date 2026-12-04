@@ -6,7 +6,9 @@ import { toRupees } from '../lib/money'
 
 /** Phone-only bar above the tab bar with the cart's running total and a checkout button. */
 export default function StickyCartBar() {
-  const { totalItems, totalPrice } = useCart()
+  const { totalItems, totalPrice, deliveryFee } = useCart()
+  // Prices always include delivery, so the running total does too.
+  const shown = totalPrice + deliveryFee
   const { user } = useAuth()
   const navigate = useNavigate()
   if (totalItems === 0) return null
@@ -28,8 +30,8 @@ export default function StickyCartBar() {
             </span>
           </span>
           <span className="min-w-0">
-            <span key={totalPrice} className="block font-display text-lg leading-none animate-fade-in">
-              ₹{toRupees(totalPrice)}
+            <span key={shown} className="block font-display text-lg leading-none animate-fade-in">
+              ₹{toRupees(shown)}
             </span>
             <span className="block text-[11px] text-white/60">
               {totalItems} item{totalItems === 1 ? '' : 's'} · view cart
