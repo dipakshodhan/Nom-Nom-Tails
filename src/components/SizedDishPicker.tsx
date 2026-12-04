@@ -9,6 +9,8 @@ import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import { dayPrice, grams, mealOptions, mealsText, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
 import { addonsPrice, addonsText, chosenAddons, defaultPicks, missingGroup } from '../lib/addons'
 import AddonPicker from './AddonPicker'
+import { GiPawPrint } from 'react-icons/gi'
+import { pawBurst } from '../lib/pawFx'
 import type { ChosenAddon, DishSize, Pet, PlanTerm, Portion, PortionStyle, Product, Sizing } from '../types'
 
 const subscriptionsApi = new SubscriptionsApi()
@@ -105,6 +107,12 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   const chosenPlan = plans.find((p) => p.term.id === choice)
   const total = !size || day == null ? null : choice === 'TRIAL' ? day + sizing.deliveryFeePerDay : (chosenPlan?.price.total ?? null)
 
+  // Numbered steps, in the order customers choose: meals a day, size, (meal), then trial or plan.
+  const stepMeals = 1
+  const stepSize = meals.length > 1 ? 2 : 1
+  const stepStyle = stepSize + 1
+  const stepPlan = stepSize + (sizing.styles.length > 1 ? 2 : 1)
+
   // With only one style on sale, "With rice" reads better than "Gravy + rice".
   const styleName =
     sizing.styles.length === 1 && activeStyle === 'GRAVY_RICE' ? 'With rice' : sizing.styles.find((s) => s.id === activeStyle)?.label
@@ -121,6 +129,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
       const portion = buildPortion(sizing, size, activeStyle, chosen, mealsPerDay)
       if (!portion) return
       addTrial(product, portion)
+      pawBurst(document.activeElement)
       showToast(`${product.name} trial`, 'Added to your cart')
       navigate('/cart')
       return
@@ -136,8 +145,39 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
 
   return (
     <>
+      <div className="flex items-center gap-2.5 bg-orange-50 border border-orange-100 rounded-2xl px-3 py-2.5 mb-4 text-xs text-cocoa/80">
+        <GiPawPrint className="text-orange-500 shrink-0 animate-wiggle" size={18} aria-hidden />
+        <span>
+          <span className="font-bold text-cocoa">{stepPlan} quick steps:</span>{' '}
+          {[meals.length > 1 && 'meals a day', "your furbaby's size", sizing.styles.length > 1 && 'meal', 'trial or plan'].filter(Boolean).join(', then ')}.
+        </span>
+      </div>
+
+      {meals.length > 1 && (
+        <section className="mb-5">
+          <StepTitle n={stepMeals} title="Meals a day" />
+          <div className={`grid gap-1 bg-gray-100 rounded-2xl p-1`} style={{ gridTemplateColumns: `repeat(${meals.length}, minmax(0, 1fr))` }}>
+            {meals.map((n) => (
+              <button
+                key={n}
+                onClick={() => setMealsPerDay(n)}
+                aria-pressed={mealsPerDay === n}
+                className={`py-2.5 rounded-xl text-sm font-bold transition-colors ${
+                  mealsPerDay === n ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
+                }`}
+              >
+                {mealsText(n)}
+              </button>
+            ))}
+          </div>
+          {mealsPerDay === 1 && (
+            <p className="text-[11px] text-gray-500 mt-1.5">One meal a day suits furbabies who eat their other meal at home.</p>
+          )}
+        </section>
+      )}
+
       <section className="mb-5">
-        <h2 className="brand-label text-[11px] text-gray-500 mb-2">Your furbaby's size</h2>
+        <StepTitle n={stepSize} title="Pick your furbaby's size" pulse={!size} />
         {pets.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3">
             {pets.map((p) => (
@@ -219,7 +259,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
 
       {sizing.styles.length > 1 && (
         <section className="mb-5">
-          <h2 className="brand-label text-[11px] text-gray-500 mb-2">Meal</h2>
+          <StepTitle n={stepStyle} title="Meal" />
           <div className="grid grid-cols-2 gap-1 bg-gray-100 rounded-2xl p-1">
             {sizing.styles.map((st) => (
               <button
@@ -238,35 +278,12 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
         </section>
       )}
 
-      {meals.length > 1 && (
-        <section className="mb-5">
-          <h2 className="brand-label text-[11px] text-gray-500 mb-2">Meals a day</h2>
-          <div className={`grid gap-1 bg-gray-100 rounded-2xl p-1`} style={{ gridTemplateColumns: `repeat(${meals.length}, minmax(0, 1fr))` }}>
-            {meals.map((n) => (
-              <button
-                key={n}
-                onClick={() => setMealsPerDay(n)}
-                aria-pressed={mealsPerDay === n}
-                className={`py-2.5 rounded-xl text-sm font-bold transition-colors ${
-                  mealsPerDay === n ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
-                }`}
-              >
-                {mealsText(n)}
-              </button>
-            ))}
-          </div>
-          {mealsPerDay === 1 && (
-            <p className="text-[11px] text-gray-500 mt-1.5">One meal a day suits dogs who eat their other meal at home.</p>
-          )}
-        </section>
-      )}
-
       {groups.length > 0 && <AddonPicker groups={groups} picked={picked} onChange={setPicked} sizeId={size?.id} perMeal />}
 
       <section className="mb-5">
-        <h2 className="brand-label text-[11px] text-gray-500 mb-2">How often</h2>
+        <StepTitle n={stepPlan} title="Trial day or plan" />
         {!size ? (
-          <p className="text-sm text-gray-500 bg-orange-50 rounded-2xl px-3 py-3">Pick your furbaby's size to see prices.</p>
+          <p className="text-sm text-gray-500 bg-orange-50 rounded-2xl px-3 py-3">Pick your furbaby's size first to see prices.</p>
         ) : (
           <div className="flex flex-col gap-2">
             {sizing.trial && (
@@ -323,6 +340,20 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
         </div>
       </div>
     </>
+  )
+}
+
+/** A numbered step heading. The step waiting on the customer gets a soft pulse. */
+function StepTitle({ n, title, pulse = false }: { n: number; title: string; pulse?: boolean }) {
+  return (
+    <div className="flex items-center gap-2 mb-2">
+      <span
+        className={`relative w-6 h-6 rounded-full bg-cocoa text-white text-[11px] font-black flex items-center justify-center shrink-0 ${pulse ? 'ring-4 ring-orange-200 animate-pulse' : ''}`}
+      >
+        {n}
+      </span>
+      <h2 className="font-display text-[15px] font-extrabold text-cocoa">{title}</h2>
+    </div>
   )
 }
 

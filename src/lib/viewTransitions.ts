@@ -1,4 +1,5 @@
 import type { createBrowserRouter } from 'react-router-dom'
+import { pawTrail } from './pawFx'
 
 type AppRouter = ReturnType<typeof createBrowserRouter>
 
@@ -53,6 +54,7 @@ export function enableViewTransitions<R extends AppRouter>(router: R): R {
             ? 'back'
             : 'forward'
       document.documentElement.dataset.nav = kind
+      if (kind !== 'tab') pawTrail(kind)
     }
     lastIndex = index
   })

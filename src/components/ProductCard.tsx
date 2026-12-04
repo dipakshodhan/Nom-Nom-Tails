@@ -5,6 +5,8 @@ import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { toRupees } from '../lib/money'
 import { tap } from '../lib/haptics'
+import { pawBurst } from '../lib/pawFx'
+import type React from 'react'
 import type { Product } from '../types'
 import { showFallbackImage } from '../lib/fallbackImage'
 
@@ -16,9 +18,10 @@ export default function ProductCard({ product }: { product: Product }) {
   // While opening (or coming back from) this dish, its photo morphs into the dish page's photo.
   const morphing = useViewTransitionState(href)
 
-  function add() {
+  function add(e: React.MouseEvent<HTMLButtonElement>) {
     addProductItem(product)
     tap()
+    pawBurst(e.currentTarget)
     showToast(product.name)
   }
   function increment() {

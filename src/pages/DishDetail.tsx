@@ -18,6 +18,7 @@ import { pageUrl } from '../lib/share'
 import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
 import type { Dish, Nutrition, Pet, Product } from '../types'
 import EmptyArt from '../components/EmptyArt'
+import { pawBurst } from '../lib/pawFx'
 
 const productsApi = new ProductsApi()
 const petsApi = new PetsApi()
@@ -96,6 +97,7 @@ export default function DishDetail() {
   const add = () => {
     if (kind === 'dish') addItem({ ...item, imageUrl: item.imageUrl ?? '' }, chosen)
     else addProductItem(item as Product, chosen)
+    pawBurst(document.activeElement)
     showToast(chosen.length ? `${item.name} · ${chosen.map((a) => a.name).join(', ')}` : item.name)
   }
   const increment = () => updateQuantity(line, qty + 1)

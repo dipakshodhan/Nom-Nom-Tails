@@ -287,6 +287,59 @@ html[data-nav='tab']::view-transition-new(root) {
   overflow: clip;
 }
 
+/* ---------- Paw prints (src/lib/pawFx.ts) ---------- */
+
+.paw-fx {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  color: var(--color-orange-500);
+  view-transition-name: none;
+}
+.paw-fx svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.paw-burst {
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  animation: paw-burst 0.75s var(--ease-out-soft) both;
+}
+@keyframes paw-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--s, 1)) rotate(var(--r, 0deg)); }
+}
+.paw-step {
+  bottom: calc(env(safe-area-inset-bottom) + 5.5rem);
+  width: 16px;
+  height: 16px;
+  opacity: 0;
+  color: var(--color-orange-400);
+  animation: paw-step 0.7s ease-out both;
+}
+@keyframes paw-step {
+  0% { opacity: 0; transform: translateY(var(--lift)) rotate(var(--turn)) scale(0.4); }
+  25% { opacity: 0.55; transform: translateY(var(--lift)) rotate(var(--turn)) scale(1); }
+  100% { opacity: 0; transform: translateY(var(--lift)) rotate(var(--turn)) scale(1); }
+}
+@media (min-width: 768px) {
+  .paw-step { bottom: 1.5rem; }
+}
+
+/* Loader: three paws stepping in turn. */
+.paw-loader span {
+  animation: paw-loader 1.2s ease-in-out infinite;
+}
+.paw-loader span:nth-child(2) { animation-delay: 0.2s; }
+.paw-loader span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes paw-loader {
+  0%, 100% { opacity: 0.25; transform: translateY(0) scale(0.85); }
+  40% { opacity: 1; transform: translateY(-6px) scale(1); }
+}
+
 /* ---------- Scroll reveal ---------- */
 
 /* Sections drift up into place as they scroll into view. Runs on the compositor in browsers with
@@ -325,6 +378,9 @@ html[data-nav='tab']::view-transition-new(root) {
   }
   .reveal {
     animation: none !important;
+  }
+  .paw-fx {
+    display: none;
   }
 }
 
