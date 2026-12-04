@@ -344,7 +344,10 @@ export default function Checkout() {
             <div className="w-20 h-20 rounded-full bg-orange-500 flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
               <FiCheck size={36} className="text-white" strokeWidth={3} />
             </div>
-            <h2 className="text-2xl font-black text-gray-900 mb-1">Order Placed! 🎉</h2>
+            <h2 className="text-2xl font-black text-gray-900 mb-1">Order received! 🎉</h2>
+            <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">
+              Awaiting payment
+            </span>
             <p className="text-gray-500 text-sm mb-0.5 text-center">
               Delivery on{' '}
               {placedDates

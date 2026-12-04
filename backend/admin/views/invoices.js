@@ -22,7 +22,9 @@ function showInvoice(order, inv) {
   const form = $('#dialog-form')
   const paid = inv.due === 0
   const wa = waLink(inv.phone, inv.whatsappText)
-  const canShare = !!navigator.canShare && !!window.File
+  const fileName = `${inv.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`
+  // Phones (and Windows/Mac browsers with a share sheet) can attach the PDF itself to a WhatsApp chat.
+  const canShare = !!navigator.canShare && !!window.File && navigator.canShare({ files: [new File([''], fileName, { type: 'application/pdf' })] })
   const gst = inv.gst
   form.innerHTML = `<div class="dialog-head"><h3>Invoice ${esc(inv.number)}</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">
@@ -34,12 +36,15 @@ function showInvoice(order, inv) {
       ${!gst ? `<p class="callout">${icon('alert')} <span>No GST is shown because your GSTIN is empty.${isOwner() ? ' Add it in <a href="#/invoice-settings">Invoice settings</a>.' : ''}</span></p>` : ''}
       ${!inv.upiId && !paid ? `<p class="callout">${icon('alert')} <span>No UPI QR code yet: add your UPI ID${isOwner() ? ' in <a href="#/invoice-settings">Invoice settings</a>' : ' (ask the owner)'}.</span></p>` : ''}
       <div class="invoice-actions">
-        ${wa ? `<a class="btn" id="inv-wa" href="${wa}" target="_blank" rel="noopener">${icon('message')} Send on WhatsApp</a>` : '<span class="muted">No phone number on this order.</span>'}
-        ${canShare ? `<button type="button" class="ghost" id="inv-share">${icon('download')} Share PDF file</button>` : ''}
-        <a class="btn ghost" href="${esc(inv.url)}" target="_blank" rel="noopener">${icon('printer')} Open PDF</a>
-        <button type="button" class="ghost" id="inv-copy">Copy link</button>
+        ${canShare ? `<button type="button" id="inv-share" disabled>${icon('share')} <span>Preparing PDF…</span></button>` : ''}
+        ${wa ? `<a class="btn ${canShare ? 'ghost' : ''}" id="inv-wa" href="${wa}" target="_blank" rel="noopener">${icon('message')} WhatsApp message + link</a>` : '<span class="muted">No phone number on this order.</span>'}
+        <a class="btn ghost" id="inv-download" href="${esc(pdfPath(inv.url))}" download="${esc(fileName)}">${icon('download')} Download PDF</a>
+        <a class="btn ghost" href="${esc(pdfPath(inv.url))}" target="_blank" rel="noopener">${icon('printer')} Open</a>
+        <button type="button" class="ghost" id="inv-copy">Copy message</button>
       </div>
-      <p class="muted" style="margin:0">“Send on WhatsApp” opens a chat with the customer with the invoice link and UPI details typed in.${canShare ? ' “Share PDF file” attaches the PDF itself: pick WhatsApp, then the customer.' : ''}</p>
+      <p class="muted" style="margin:0">${canShare
+        ? '“Send PDF on WhatsApp” attaches the invoice PDF with the payment message: pick WhatsApp, then the customer. “WhatsApp message + link” opens their chat with the message and a link to the PDF typed in.'
+        : 'This device can’t attach files from the browser. Tap “WhatsApp message + link” to open the customer’s chat with the invoice link and UPI details typed in, or download the PDF and attach it in WhatsApp.'}</p>
       ${!paid && order.status !== 'CANCELLED' ? `<button type="button" id="inv-paid" class="confirm-paid">${icon('check')} Payment received · confirm order</button>` : ''}
       <button type="button" class="ghost small" id="inv-refresh">Refresh invoice</button>
       <span class="help muted">Refresh after changing the order or your invoice settings. The invoice number stays the same.</span>
@@ -57,17 +62,41 @@ function showInvoice(order, inv) {
       toast(inv.url)
     }
   }
-  $('#inv-share')?.addEventListener('click', async () => {
-    try {
-      const blob = await (await fetch(inv.url)).blob()
-      const file = new File([blob], `${inv.number.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf`, { type: 'application/pdf' })
-      if (!navigator.canShare({ files: [file] })) throw new Error('This device can’t share files. Use Send on WhatsApp.')
-      await navigator.share({ files: [file], text: inv.whatsappText })
-      markSent()
-    } catch (err) {
-      if (err?.name !== 'AbortError') toast(err.message || 'Could not share')
-    }
-  })
+  // Fetch the PDF as soon as the panel opens: the share sheet only opens straight from a tap,
+  // and waiting for the download inside the tap made phones refuse it.
+  let file = null
+  const share = $('#inv-share')
+  if (share) {
+    loadPdf(inv.url, fileName)
+      .then((f) => {
+        file = f
+        share.disabled = false
+        share.querySelector('span').textContent = 'Send PDF on WhatsApp'
+      })
+      .catch((err) => {
+        share.querySelector('span').textContent = 'PDF not ready'
+        toast(err.message)
+      })
+    share.addEventListener('click', async () => {
+      if (!file) return
+      try {
+        try {
+          await navigator.share({ files: [file], text: inv.whatsappText })
+        } catch (err) {
+          // Some apps take a file or text, not both: send the PDF alone and copy the message to paste.
+          if (err?.name !== 'TypeError' && err?.name !== 'DataError') throw err
+          await navigator.clipboard?.writeText(inv.whatsappText).catch(() => {})
+          await navigator.share({ files: [file] })
+          toast('PDF shared. The message is copied: paste it in the chat.')
+        }
+        markSent()
+      } catch (err) {
+        if (err?.name === 'AbortError') return
+        toast(err?.name === 'NotAllowedError' ? 'Your phone blocked sharing. Tap the button again.' : err.message || 'Could not share')
+      }
+    })
+  }
+  $('#inv-download').addEventListener('click', markSent)
   $('#inv-refresh').onclick = async () => {
     try {
       showInvoice(order, await api(`/admin/orders/${order.id}/invoice`, { method: 'POST' }))
@@ -87,6 +116,22 @@ function showInvoice(order, inv) {
       toast(err.message)
     }
   })
+}
+
+/** The PDF's address on this server. Same-origin, so the app can fetch it whatever PUBLIC_URL says. */
+function pdfPath(url) {
+  try {
+    return new URL(url).pathname
+  } catch {
+    return url
+  }
+}
+
+async function loadPdf(url, name) {
+  const res = await fetch(pdfPath(url), { cache: 'no-store' })
+  if (!res.ok) throw new Error(`Couldn't load the invoice PDF (${res.status}). Tap Refresh invoice and try again.`)
+  const blob = await res.blob()
+  return new File([blob], name, { type: 'application/pdf' })
 }
 
 /** Records the full amount as received by UPI and moves a new order to Confirmed. */

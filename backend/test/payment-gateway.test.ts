@@ -165,6 +165,9 @@ describe('paying online', () => {
     assert.deepEqual(ledger, [{ amount: 20000, method: 'ONLINE', reference: 'pay_1', recorded_by: null }])
     const notes = (await pool.query("SELECT title FROM notifications WHERE type = 'ORDER_CONFIRMED'")).rows
     assert.equal(notes.length, 1)
+    const alerts = (await pool.query("SELECT title, body FROM admin_notifications WHERE type = 'ORDER_PAID_ONLINE' AND order_id = $1", [o.id])).rows
+    assert.equal(alerts.length, 1)
+    assert.equal(alerts[0].title, 'Paid online · Asha Rao')
 
     // Paid: nothing more to start.
     assert.equal((await request(app).post(`/api/payments/orders/${o.id}/start`).set(auth(asha))).status, 409)

@@ -120,7 +120,7 @@ describe('server enforces sections', () => {
     const list = await get('/orders', tokens.desk)
     assert.equal(list.status, 200)
     assert.equal(list.body.data.length, 1)
-    const upd = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(tokens.desk)).send({ status: 'CONFIRMED', adminNote: 'ring twice' })
+    const upd = await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(tokens.desk)).send({ status: 'CONFIRMED', adminNote: 'ring twice', paidAmount: 40000, paymentMethod: 'UPI' })
     assert.equal(upd.status, 200)
     assert.equal(upd.body.data.adminNote, 'ring twice')
     for (const path of ['/kitchen', '/deliveries', '/payments', `/users/${ids.desk}`, '/export/orders.csv']) assert.equal((await get(path, tokens.desk)).status, 403, path)

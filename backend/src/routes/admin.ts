@@ -7,13 +7,14 @@ import { z } from 'zod'
 import { canOpen, hashPassword, isSuperAdmin, requireUser } from '../auth.js'
 import { config } from '../config.js'
 import { one, query, tx } from '../db.js'
-import { isValidDate } from '../dates.js'
+import { addDays, isValidDate, todayIST } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
-import { notify } from '../notify.js'
+import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { rupeePrice } from '../money.js'
 import { adminPincodesRouter } from './adminPincodes.js'
 import { adminInvoicesRouter } from './adminInvoices.js'
 import { adminGatewayRouter } from './adminGateway.js'
+import { adminNotificationsRouter } from './adminNotifications.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
 import { adminAccountsRouter } from './adminAccounts.js'
@@ -49,6 +50,8 @@ adminRouter.use(adminAccountsRouter)
 adminRouter.use(adminInvoicesRouter)
 // Online payment gateway keys and switch (super admin only)
 adminRouter.use(adminGatewayRouter)
+// The notification bell: every order and subscription update
+adminRouter.use(adminNotificationsRouter)
 
 const money = z.number().int('Amounts are whole paise').min(0)
 const imagePath = z.string().trim().max(1000).nullable().optional()
@@ -315,6 +318,17 @@ const statusMessages: Record<string, [string, string]> = {
   CANCELLED: ['Order cancelled', 'Your order was cancelled. Contact us if this is unexpected.'],
 }
 
+const ORDER_STATUS_TITLES: Record<string, string> = {
+  PENDING: 'Order reopened',
+  CONFIRMED: 'Order confirmed',
+  READY_FOR_DELIVERY: 'Order ready',
+  IN_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Order delivered',
+  CANCELLED: 'Order cancelled',
+}
+/** New, or cancelled: not confirmed (so not cooked). Leaving these needs full payment. */
+const isOpenStatus = (s: string) => s === 'PENDING' || s === 'CANCELLED'
+
 adminRouter.get('/orders', async (req, res) => {
   const q = parse(
     z.object({
@@ -372,6 +386,11 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     const paid = body.paidAmount ?? current.paid_amount
     const paymentStatus = paid >= total ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
+    const nextStatus = body.status ?? current.status
+    // A new (or reopened) order is confirmed, cooked and delivered only once it's paid in full.
+    if (nextStatus !== current.status && isOpenStatus(current.status) && !isOpenStatus(nextStatus) && paymentStatus !== 'SETTLED') {
+      throw badRequest(`This order isn't paid yet. Record the full ${rupeesText(total)} first, or tap "Paid · confirm" once the money is in.`)
+    }
     await query(
       `UPDATE orders SET status = $2, admin_note = $3, paid_amount = $4, payment_status = $5, payment_method = $6,
               total_amount = $7, credit_used = $8, updated_at = now()
@@ -390,8 +409,26 @@ adminRouter.patch('/orders/:id', async (req, res) => {
       const [title, text] = statusMessages[body.status]
       await notify(current.user_id, `ORDER_${body.status}`, title, text, db)
     }
+    // Tell the admin app about the change (status and/or money), whoever made it.
+    const who = await one('SELECT name FROM users WHERE id = $1', [current.user_id], db)
+    const label = `#${current.id.slice(-6)} for ${shortDay(current.delivery_date)}`
+    const statusChanged = nextStatus !== current.status
+    if (statusChanged || paid !== current.paid_amount) {
+      const money = paid !== current.paid_amount ? `${rupeesText(paid)} of ${rupeesText(total)} received${method ? ` by ${method}` : ''}` : ''
+      await notifyAdmins(
+        {
+          type: statusChanged ? `ORDER_${nextStatus}` : 'ORDER_PAYMENT',
+          title: `${statusChanged ? ORDER_STATUS_TITLES[nextStatus] : 'Payment recorded'} · ${who?.name ?? 'Customer'}`,
+          body: [label, money].filter(Boolean).join(' · '),
+          area: !statusChanged || ['IN_DELIVERY', 'DELIVERED'].includes(nextStatus) ? 'delivery' : 'orders',
+          orderId: current.id,
+          customerId: current.user_id,
+          actorId: req.user!.id,
+        },
+        db,
+      )
+    }
     // Kindness contributions added to this order count once it is paid, and fail if it is cancelled.
-    const nextStatus = body.status ?? current.status
     const contribution = nextStatus === 'CANCELLED' ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'
     await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [current.id, contribution], db)
   })
@@ -399,6 +436,9 @@ adminRouter.patch('/orders/:id', async (req, res) => {
 })
 
 // ---- Subscriptions ----
+
+const statusLabelText = (s: string) => ({ PENDING: 'awaiting payment', ACTIVE: 'active', PAUSED: 'paused', CANCELLED: 'cancelled', EXPIRED: 'ended' })[s] ?? s.toLowerCase()
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
 
 adminRouter.get('/subscriptions', async (req, res) => {
   await resumeDuePauses()
@@ -433,28 +473,64 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
     checkStaffPayment(req, current.paid_amount, body.paidAmount)
     const paid = body.paidAmount ?? current.paid_amount
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
+    const paymentStatus = paid >= current.price ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
+    const nextStatus = body.status ?? current.status
+    let startDate = current.start_date
+    let endDate = body.endDate ?? current.end_date
+    // A new plan waits for payment, like an order: it starts only once it's paid in full.
+    const activating = current.status === 'PENDING' && nextStatus === 'ACTIVE'
+    if (activating) {
+      if (paymentStatus !== 'SETTLED') {
+        throw badRequest(`This plan isn't paid yet. Record the full ${rupeesText(current.price)} first, then start it.`)
+      }
+      // Paid after the chosen start day: move the whole plan so the customer still gets every day they paid for.
+      const tomorrow = addDays(todayIST(), 1)
+      if (startDate < tomorrow) {
+        const late = daysBetween(startDate, tomorrow)
+        startDate = tomorrow
+        if (body.endDate === undefined) endDate = addDays(current.end_date, late)
+      }
+    }
+    if (endDate < startDate) throw badRequest('The end date is before the start date.')
     const updated = await one(
-      `UPDATE subscriptions SET status=$2, end_date=$3, is_auto_renew=$4, paid_amount=$5, payment_status=$6, payment_method=$7, updated_at=now()
+      `UPDATE subscriptions SET status=$2, start_date=$3, end_date=$4, is_auto_renew=$5, paid_amount=$6, payment_status=$7, payment_method=$8, updated_at=now()
         WHERE id=$1 RETURNING *`,
-      [
-        current.id,
-        body.status ?? current.status,
-        body.endDate ?? current.end_date,
-        body.isAutoRenew ?? current.is_auto_renew,
-        paid,
-        paid >= current.price ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL',
-        method,
-      ],
+      [current.id, nextStatus, startDate, endDate, body.isAutoRenew ?? current.is_auto_renew, paid, paymentStatus, method],
       db,
     )
     if (paid !== current.paid_amount) {
       await query('INSERT INTO payments (subscription_id, amount, method, recorded_by) VALUES ($1, $2, $3, $4)', [current.id, paid - current.paid_amount, method, req.user!.id], db)
     }
+    if (nextStatus !== current.status || paid !== current.paid_amount) {
+      const who = await one('SELECT name FROM users WHERE id = $1', [current.user_id], db)
+      const statusChanged = nextStatus !== current.status
+      await notifyAdmins(
+        {
+          type: statusChanged ? `SUBSCRIPTION_${nextStatus}` : 'SUBSCRIPTION_PAYMENT',
+          title: `${statusChanged ? (activating ? 'Plan paid and started' : `Plan ${statusLabelText(nextStatus)}`) : 'Plan payment recorded'} · ${who?.name ?? 'Customer'}`,
+          body: [
+            current.plan_name ?? 'Meal plan',
+            activating ? `from ${shortDay(startDate)} to ${shortDay(endDate)}` : '',
+            paid !== current.paid_amount ? `${rupeesText(paid)} of ${rupeesText(current.price)} received` : '',
+          ].filter(Boolean).join(' · '),
+          area: statusChanged ? 'owner' : 'delivery',
+          subscriptionId: current.id,
+          customerId: current.user_id,
+          actorId: req.user!.id,
+        },
+        db,
+      )
+    }
     return { current, updated: updated! }
   })
   const current = row.current
   if (body.status && body.status !== current.status) {
-    await notify(current.user_id, `SUBSCRIPTION_${body.status}`, 'Subscription updated', `Your subscription is now ${body.status.toLowerCase()}.`)
+    if (body.status === 'ACTIVE' && current.status === 'PENDING') {
+      const u = row.updated
+      await notify(current.user_id, 'SUBSCRIPTION_ACTIVE', 'Payment received, plan confirmed', `Thank you! Your meal plan is confirmed. Fresh meals start on ${shortDay(u.start_date)} and run until ${shortDay(u.end_date)}.`)
+    } else {
+      await notify(current.user_id, `SUBSCRIPTION_${body.status}`, 'Subscription updated', `Your subscription is now ${statusLabelText(body.status)}.`)
+    }
   }
   ok(res, subscription(row.updated))
 })
