@@ -39,7 +39,7 @@ export function drawKindnessBadge(opts: {
   ctx.fillText('NOM NOM TAILS · KINDNESS METER', 32, 42)
   ctx.fillStyle = '#ffffff'
   ctx.font = 'bold 26px system-ui'
-  ctx.fillText(`Raised ₹${totalRaised.toLocaleString('en-IN')} for stray dogs`, 32, 84)
+  ctx.fillText(`Raised ₹${totalRaised.toLocaleString('en-IN')} for streeties`, 32, 84)
   ctx.fillStyle = 'rgba(244,130,41,0.85)'
   ctx.font = '15px system-ui'
   ctx.fillText(`+₹${thisOrder} contributed from this order`, 32, 110)
@@ -77,7 +77,7 @@ export function drawKindnessBadge(opts: {
   ctx.fill()
   ctx.fillStyle = '#fff6ee'
   ctx.font = '13px system-ui'
-  ctx.fillText(`Your ₹${thisOrder} just helped fund care for a stray dog in Bangalore.`, 48, 302)
+  ctx.fillText(`Your ₹${thisOrder} just helped fund care for a streetie in Bangalore.`, 48, 302)
   ctx.fillStyle = 'rgba(244,130,41,0.7)'
   ctx.font = 'bold 12px system-ui'
   ctx.fillText('#NomNomTails  #KindnessMeter', 48, 324)

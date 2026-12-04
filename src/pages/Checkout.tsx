@@ -919,7 +919,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
         <div className="flex-1 min-w-0">
           <h3 className="font-bold text-gray-900 text-sm">Feed a community dog</h3>
           <p className="text-xs text-gray-500 mt-0.5">
-            Add ₹{rupees} to feed 1 community dog a fresh, home-cooked meal. It counts on your kindness meter once your order is paid.
+            ₹{rupees} feeds a streetie a fresh meal. Counts on your kindness meter once paid.
           </p>
         </div>
       </div>
@@ -934,7 +934,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
               count === n ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 text-gray-700 hover:border-orange-300'
             }`}
           >
-            {n === 0 ? 'No, thanks' : `${n} dog${n === 1 ? '' : 's'} · ₹${n * rupees}`}
+            {n === 0 ? 'No, thanks' : `${n} streetie${n === 1 ? '' : 's'} · ₹${n * rupees}`}
           </button>
         ))}
         <div className="flex items-center gap-1 ml-auto" role="group" aria-label="Number of community dogs to feed">

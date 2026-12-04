@@ -49,8 +49,7 @@ export function OutOfCoverage({ pincode, compact = false }: { pincode: string; c
   return (
     <div className={`mt-2 rounded-xl border border-orange-200 bg-orange-50 ${compact ? 'p-3' : 'p-4'}`} role="status">
       <p className="text-sm text-gray-800 leading-relaxed">
-        We don't deliver to <b>{pincode}</b> yet, but we're expanding across Bengaluru! Tap below to enquire about delivery to your
-        area.
+        We don't deliver to <b>{pincode}</b> yet. Tap below to ask about your area.
       </p>
       <a
         href={whatsappEnquiryUrl(pincode)}

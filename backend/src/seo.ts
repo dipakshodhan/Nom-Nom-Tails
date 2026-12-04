@@ -35,12 +35,12 @@ export const seoSettingsSchema = z.object({
   titleSeparator: z.enum(['|', '-', '·', '–']).default('|'),
   defaultDescription: text(
     320,
-    'Fresh, home-style dog food cooked every morning in Bengaluru and delivered to your door across North Bengaluru. 5% of every order helps feed community dogs.',
+    'Fresh, home-cooked dog food made every morning and delivered to your door in North Bengaluru. Try a day, then subscribe. 5% helps feed streeties.',
   ),
   /** Picture shown when a page without its own photo is shared (1200 × 630 works best). Empty = the built-in one. */
   defaultImage: text(1000),
-  defaultImageAlt: text(300, 'Nom Nom Tails: fresh home-cooked dog food in Bengaluru'),
-  keywords: text(500, 'fresh dog food Bengaluru, home cooked dog food, dog meal delivery, North Bengaluru, dog food subscription'),
+  defaultImageAlt: text(300, 'Nom Nom Tails: fresh home-cooked dog food delivered in Bengaluru'),
+  keywords: text(500, 'fresh dog food Bengaluru, home cooked dog food Bangalore, dog food delivery North Bengaluru, dog meal subscription, healthy dog food, community dogs Bengaluru'),
   /** X (Twitter) account, like @nomnomtails. */
   twitterHandle: z
     .string()
@@ -50,10 +50,10 @@ export const seoSettingsSchema = z.object({
     .transform((v) => (v && !v.startsWith('@') ? `@${v}` : v)),
   pages: z
     .object({
-      home: page('Fresh dog food delivered in North Bengaluru', ''),
-      premium: page('Dog meal plans and subscriptions', 'Weekly and monthly fresh food plans for your dog, portioned by weight and delivered across North Bengaluru.'),
-      kindness: page('Kindness meter: feeding community dogs', 'See how many community dogs Nom Nom Tails customers have helped feed, and add a meal for a community dog with your order.'),
-      deliveryAreas: page('Delivery areas in Bengaluru', 'Check whether Nom Nom Tails delivers fresh dog food to your pincode in North Bengaluru.'),
+      home: page('Fresh home-cooked dog food in North Bengaluru', ''),
+      premium: page('Fresh dog food plans: weekly and monthly', 'Daily fresh dog food portioned to your furbaby\'s weight. Weekly or monthly plans across North Bengaluru. Pause or skip any time.'),
+      kindness: page('Feed community dogs and streeties in Bengaluru', '5% of every Nom Nom Tails order helps feed community dogs. Add a fresh meal for a streetie to any order.'),
+      deliveryAreas: page('Dog food delivery areas in North Bengaluru', 'Check if Nom Nom Tails delivers fresh, home-cooked dog food to your pincode in North Bengaluru.'),
     })
     .prefault({}),
   /** The business as Google shows it (schema.org LocalBusiness on the home page). */
