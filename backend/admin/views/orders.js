@@ -20,6 +20,9 @@ export async function recordPayment(kind, id, total, paid, method) {
 /** A new order that isn't paid yet: send the invoice, then confirm once the money comes in. */
 const awaitingPayment = (o) => o.status === 'PENDING' && o.settlement.status !== 'SETTLED'
 const canInvoice = (o) => o.status !== 'CANCELLED' && canOpen('orders')
+/** A new or cancelled order moves on (confirmed, packed, delivered) only once it's paid in full. */
+const needsPayment = (o, next) =>
+  ['PENDING', 'CANCELLED'].includes(o.status) && !['PENDING', 'CANCELLED'].includes(next) && o.settlement.status !== 'SETTLED'
 
 export function orderCard(o, { showDate = true } = {}) {
   const s = o.settlement
@@ -41,7 +44,7 @@ export function orderCard(o, { showDate = true } = {}) {
     <div class="item-actions">
       ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
       ${awaitingPayment(o) && canOpen('orders') ? `<button class="small ghost" data-confirm-paid="${o.id}">${icon('check')} Paid · confirm</button>` : ''}
-      <select data-status="${o.id}" aria-label="Order status">${ORDER_STATUSES.map((x) => `<option value="${x}" ${x === o.status ? 'selected' : ''}>${statusLabel(x)}</option>`).join('')}</select>
+      <select data-status="${o.id}" aria-label="Order status">${ORDER_STATUSES.map((x) => `<option value="${x}" ${x === o.status ? 'selected' : ''} ${needsPayment(o, x) ? 'disabled' : ''}>${statusLabel(x)}${needsPayment(o, x) ? ' (after payment)' : ''}</option>`).join('')}</select>
       <button class="small ghost" data-pay="${o.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
       ${contactButtons(phone, `Hi ${o.customer.name.split(' ')[0]}, this is Nom Nom Tails about your order for ${fmtDay(o.deliveryDate)}.`)}
       ${mapsLink(o.address) ? `<a class="btn small ghost" href="${mapsLink(o.address)}" target="_blank" rel="noopener">${icon('nav')} Map</a>` : ''}
@@ -78,6 +81,11 @@ export function bindOrderCards(list, root = view()) {
 }
 
 const filter = { status: '', from: '', to: '', search: '' }
+
+/** Shows just this order next time the Orders page opens (from a notification). */
+export function showOrder(id) {
+  Object.assign(filter, { status: '', from: '', to: '', search: id })
+}
 
 export async function orders() {
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()

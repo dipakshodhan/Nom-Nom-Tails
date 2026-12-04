@@ -21,7 +21,9 @@ const petsApi = new PetsApi()
 const ordersApi = new OrdersApi()
 
 const todayIST = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10)
-const isLive = (s: Subscription) => s.status === 'PAUSED' || (s.status === 'ACTIVE' && !!s.endDate && s.endDate > todayIST())
+// Booked plans waiting for payment show too, so the customer knows we have them.
+const isLive = (s: Subscription) =>
+  s.status === 'PAUSED' || s.status === 'PENDING' || (s.status === 'ACTIVE' && !!s.endDate && s.endDate > todayIST())
 const fmt = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 
 /** Cheapest day of a sized dish for this weight (or from its smallest size), fewest meals, delivery included. */
@@ -92,20 +94,20 @@ export default function Premium() {
           </h1>
           <ShareButton
             variant="pill"
-            share={{ url: pageUrl('/premium'), title: 'Dog meal plans | Nom Nom Tails', text: 'Fresh daily dog meals from Nom Nom Tails, delivered in North Bengaluru 🐾' }}
+            share={{ url: pageUrl('/premium'), title: 'Furbaby meal plans | Nom Nom Tails', text: 'Fresh daily meals for furbabies from Nom Nom Tails, delivered in North Bengaluru 🐾' }}
           />
         </div>
-        <p className="text-gray-500 text-sm md:text-base mt-1">Your dog's profile, daily meals and plan, all in one place.</p>
+        <p className="text-gray-500 text-sm md:text-base mt-1">Your furbaby's profile, daily meals and plan, all in one place.</p>
       </div>
 
       <div className="md:grid md:grid-cols-2 md:gap-6">
         {/* 1. Your dog */}
         <Section
-          title="Your dog"
+          title="Your furbaby"
           action={
             pets && pets.length > 0 ? (
               <button onClick={() => navigate('/pets/new')} className="flex items-center gap-1 text-sm font-semibold text-orange-700">
-                <FiPlus size={14} /> Add dog
+                <FiPlus size={14} /> Add furbaby
               </button>
             ) : null
           }
@@ -142,12 +144,12 @@ export default function Premium() {
                   <GiSittingDog className="text-orange-500" size={26} />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-display text-lg leading-tight">Tell us about your dog</p>
+                  <p className="font-display text-lg leading-tight">Tell us about your furbaby</p>
                   <p className="text-xs">We'll show the right size and how much to serve each day.</p>
                 </div>
               </div>
               <button onClick={() => go('/pets/new')} className="relative mt-3 w-full bg-cocoa text-white font-bold py-3 rounded-xl text-sm">
-                {user ? 'Add my dog' : 'Log in to add my dog'}
+                {user ? 'Add my furbaby' : 'Log in to add my furbaby'}
               </button>
             </div>
           )}
@@ -172,10 +174,10 @@ export default function Premium() {
                     <span className="flex-1 min-w-0">
                       <span className="block font-bold text-gray-900 leading-tight truncate">{name}</span>
                       <span className="block text-xs text-gray-500">
-                        {s.status === 'PAUSED' ? 'Paused' : 'Active'}
-                        {s.endDate ? ` · until ${fmt(s.endDate)}` : ''}
+                        {s.status === 'PENDING' ? 'Awaiting payment' : s.status === 'PAUSED' ? 'Paused' : 'Active'}
+                        {s.status === 'PENDING' && s.startDate ? ` · starts ${fmt(s.startDate)} once paid` : s.endDate ? ` · until ${fmt(s.endDate)}` : ''}
                       </span>
-                      <span className="block text-xs font-semibold text-orange-700 mt-0.5">Pause, skip or change</span>
+                      {s.status !== 'PENDING' && <span className="block text-xs font-semibold text-orange-700 mt-0.5">Pause, skip or change</span>}
                     </span>
                     <FiChevronRight className="text-gray-300 shrink-0" />
                   </button>
@@ -186,7 +188,7 @@ export default function Premium() {
             <div className="bg-white rounded-2xl shadow-sm p-4">
               <p className="font-bold text-gray-900 text-sm">No plan yet</p>
               <p className="text-xs text-gray-500 mt-0.5">
-                Try a dish for one day first. Then pick a weekly or monthly plan and save. You can pause or skip a day any time.
+                Try a dish for a day, then save with a weekly or monthly plan. Pause or skip any time.
               </p>
             </div>
           )}
@@ -199,7 +201,7 @@ export default function Premium() {
       </div>
 
       {/* 3. Daily meals you can subscribe to */}
-      <Section title="Daily meals for your dog">
+      <Section title="Daily meals for your furbaby">
         {dishes === null ? (
           <div className="h-28 rounded-2xl skeleton-shimmer" />
         ) : dishes.length === 0 ? (

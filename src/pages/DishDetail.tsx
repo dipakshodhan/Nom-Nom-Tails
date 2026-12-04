@@ -131,7 +131,7 @@ export default function DishDetail() {
             share={{
               url: pageUrl(`/dish/${item.slug || item.id}`),
               title: `${item.name} | Nom Nom Tails`,
-              text: `${item.name}: fresh, home-cooked dog food from Nom Nom Tails 🐾`,
+              text: `${item.name}: fresh, home-cooked food for furbabies from Nom Nom Tails 🐾`,
             }}
           />
         </div>

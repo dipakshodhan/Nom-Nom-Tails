@@ -5,6 +5,7 @@ import { one, query, tx } from '../db.js'
 import { notFound, ok, parse } from '../http.js'
 import { invoiceSettings, invoiceSettingsSchema, issueInvoice, renderInvoicePdf, sampleInvoice, whatsappText, type InvoiceData } from '../invoices.js'
 import { rupeePrice } from '../money.js'
+import { notifyAdmins, rupeesText } from '../notify.js'
 import { invoiceUrl } from '../serializers.js'
 
 /**
@@ -98,5 +99,15 @@ adminInvoicesRouter.post('/orders/:id/invoice', async (req, res) => {
 adminInvoicesRouter.post('/orders/:id/invoice/sent', async (req, res) => {
   const inv = await one('UPDATE invoices SET sent_at = now() WHERE order_id = $1 RETURNING *', [req.params.id])
   if (!inv) throw notFound('This order has no invoice yet.')
-  ok(res, await invoiceJson(inv))
+  const json = await invoiceJson(inv)
+  const o = await one('SELECT o.user_id, u.name FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1', [req.params.id])
+  await notifyAdmins({
+    type: 'INVOICE_SENT',
+    title: `Invoice sent · ${o.name}`,
+    body: `${inv.number} · ${json.due ? `${rupeesText(json.due)} to collect` : 'paid'}`,
+    orderId: req.params.id,
+    customerId: o.user_id,
+    actorId: req.user!.id,
+  })
+  ok(res, json)
 })

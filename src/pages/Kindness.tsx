@@ -346,8 +346,8 @@ function MemberKindness({ total, count }: { total: number; count: number }) {
       {total > 0 ? (
         <div className="bg-white rounded-2xl p-4 shadow-sm">
           <p className="text-sm text-gray-600 leading-relaxed">
-            {firstName}'s kindness of <span className="font-bold text-orange-700">₹{total.toLocaleString('en-IN')}</span> (5% of every
-            order plus the community dog meals you added) has helped feed community dogs.
+            {firstName}, your <span className="font-bold text-orange-700">₹{total.toLocaleString('en-IN')}</span> of kindness has
+            helped feed community dogs.
           </p>
         </div>
       ) : (

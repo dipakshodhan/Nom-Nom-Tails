@@ -132,7 +132,7 @@ describe('page tags', () => {
     assert.equal(cart.canonical, null)
     assert.equal((await page('/profile/edit')).robots, 'noindex, follow')
     assert.equal((await page('/no-such-page')).status, 404)
-    assert.equal((await page('/premium/')).title, 'Dog meal plans and subscriptions | Nom Nom Tails')
+    assert.equal((await page('/premium/')).title, 'Fresh dog food plans: weekly and monthly | Nom Nom Tails')
   })
 
   test('the owner edits site-wide SEO settings; staff cannot', async () => {

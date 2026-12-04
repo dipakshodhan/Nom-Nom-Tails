@@ -137,7 +137,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
   return (
     <>
       <section className="mb-5">
-        <h2 className="brand-label text-[11px] text-gray-500 mb-2">Your dog's size</h2>
+        <h2 className="brand-label text-[11px] text-gray-500 mb-2">Your furbaby's size</h2>
         {pets.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-3">
             {pets.map((p) => (
@@ -165,7 +165,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
               {pet!.name} is bigger than our largest size ({sizes[sizes.length - 1].maxWeightKg} kg).{' '}
               <a
                 className="font-semibold underline"
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi! My dog ${pet!.name} is ${pet!.weightKg} kg. Can you make ${product.name} for them?`)}`}
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi! My furbaby ${pet!.name} is ${pet!.weightKg} kg. Can you make ${product.name} for them?`)}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -175,7 +175,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
             </span>
           </div>
         )}
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Dog size">
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Furbaby size">
           {sizes.map((s) => {
             const selected = s.id === sizeId
             const o = s.options[activeStyle] ?? Object.values(s.options)[0]
@@ -266,7 +266,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
       <section className="mb-5">
         <h2 className="brand-label text-[11px] text-gray-500 mb-2">How often</h2>
         {!size ? (
-          <p className="text-sm text-gray-500 bg-orange-50 rounded-2xl px-3 py-3">Pick your dog's size to see prices.</p>
+          <p className="text-sm text-gray-500 bg-orange-50 rounded-2xl px-3 py-3">Pick your furbaby's size to see prices.</p>
         ) : (
           <div className="flex flex-col gap-2">
             {sizing.trial && (

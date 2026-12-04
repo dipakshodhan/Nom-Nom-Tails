@@ -144,11 +144,11 @@ export const termDiscountPct = (s: Sizing, term: Term) =>
 
 /** The full portion for a size and style of this dish, or a 400 if it doesn't exist (any more). */
 export function resolvePortion(sizing: Sizing, choice: PortionChoice | null | undefined, dishName = 'this dish'): Portion {
-  if (!choice) throw badRequest(`Choose your dog's size for ${dishName}.`, [{ path: 'portion', message: 'Choose a size' }])
+  if (!choice) throw badRequest(`Choose your furbaby's size for ${dishName}.`, [{ path: 'portion', message: 'Choose a size' }])
   const size = sizing.sizes.find((s) => s.id === choice.sizeId)
   const opt = offeredStyles(sizing).includes(choice.style) ? size?.options[choice.style] : undefined
   if (!size || !opt) {
-    throw badRequest(`That size of ${dishName} is no longer available. Please choose your dog's size again.`, [
+    throw badRequest(`That size of ${dishName} is no longer available. Please choose your furbaby's size again.`, [
       { path: 'portion', message: 'Choose a size' },
     ])
   }

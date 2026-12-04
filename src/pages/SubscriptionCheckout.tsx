@@ -116,12 +116,14 @@ export default function SubscriptionCheckout() {
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-4">
           <FiCheck size={36} className="text-green-500" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-1">Subscribed! 🎉</h2>
-        <p className="text-gray-500 text-sm mb-1">You're now subscribed to</p>
+        <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked! 🎉</h2>
+        <span className="inline-block text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">Awaiting payment</span>
+        <p className="text-gray-500 text-sm mb-1">You've booked</p>
         <p className="font-bold text-gray-800 text-base mb-4">{plan.name}</p>
-        <p className="text-xs text-gray-400 mb-8">
+        <p className="text-xs text-gray-400 mb-3">
           {fmt(startDate)} → {fmt(endDate)}
         </p>
+        <p className="text-sm text-gray-600 mb-8 max-w-xs">We WhatsApp you the invoice with a UPI QR code. Your plan is confirmed and starts as soon as it’s paid.</p>
         <button
           onClick={() => navigate('/premium')}
           className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors"

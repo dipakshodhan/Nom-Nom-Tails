@@ -93,14 +93,16 @@ export default function SubscribeDish() {
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-4">
           <FiCheck size={36} className="text-green-500" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-1">You're subscribed! 🎉</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked! 🎉</h2>
+        <span className="inline-block text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">Awaiting payment</span>
         <p className="text-gray-600 text-sm">
           {product.name}, {size?.name}, {styleLabel.toLowerCase()}, {mealsText(meals)} a day
           {addons.length > 0 && `, with ${addons.map((a) => a.name.toLowerCase()).join(', ')}`}
         </p>
         <p className="text-xs text-gray-400 mt-1 mb-8">
-          Every day from {fmt(startDate)} to {fmt(done.endDate)} · ₹{rupees(done.price)}, paid on delivery
+          Every day from {fmt(startDate)} to {fmt(done.endDate)} · ₹{rupees(done.price)}
         </p>
+        <p className="text-sm text-gray-600 -mt-5 mb-8 max-w-xs">We WhatsApp you the invoice with a UPI QR code. Your plan is confirmed and starts as soon as it’s paid.</p>
         <button onClick={() => navigate('/subscriptions')} className="w-full max-w-xs bg-cocoa text-white font-bold py-3.5 rounded-2xl">
           See my meal plans
         </button>

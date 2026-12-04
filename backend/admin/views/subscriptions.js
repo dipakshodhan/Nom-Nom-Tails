@@ -20,8 +20,26 @@ function followCard(s, note) {
     <div class="item-actions">${contactButtons(c.phone, msg)}</div></div>`
 }
 
+/** A booked plan that isn't paid yet: collect the money, then start it. */
+function waitingCard(s) {
+  const c = s.customer
+  const due = Math.max(0, s.price - s.settlement.paidAmount)
+  const msg = `Hi ${c.name.split(' ')[0]}, thank you for booking ${s.mealPlanName} with Nom Nom Tails! 🐾 Please pay ${rupees(due)} by UPI and we'll confirm your plan straight away.`
+  return `<div class="item"><div class="item-top"><div><h3><a href="#/customer/${c.id}">${esc(c.name)}</a></h3>
+    <span class="item-sub">${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · from ${fmtDay(s.startDate)}</span></div>
+    <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${statusPill(s.settlement.status)}</div></div>
+    <span class="item-sub await">⏳ Waiting for payment${s.settlement.paidAmount ? `: ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : ''}. If it's paid after the start day, the plan moves so no days are lost.</span>
+    <div class="item-actions"><button class="small" data-start="${s.id}">${icon('check')} Paid · start plan</button>
+      <button class="small ghost" data-pay="${s.id}">${icon('rupee')} Record part payment</button>
+      ${contactButtons(c.phone, msg)}</div></div>`
+}
+
 export async function subscriptions() {
-  const [cal, all] = await Promise.all([api('/admin/subscription-calendar?days=14'), tab === 'all' ? api('/admin/subscriptions') : null])
+  const [cal, all, waiting] = await Promise.all([
+    api('/admin/subscription-calendar?days=14'),
+    tab === 'all' ? api('/admin/subscriptions') : null,
+    api('/admin/subscriptions?status=PENDING'),
+  ])
   const t = todayIST()
   const follow = cal.ending.filter((s) => !s.isAutoRenew).length + cal.lapsed.length
   let body = ''
@@ -57,6 +75,7 @@ export async function subscriptions() {
           <button class="small ghost" data-pay="${s.id}">${icon('rupee')} Payment</button></div></div>`).join('') || empty('No subscriptions yet.', '📅')}</div>`
   }
   view().innerHTML = `${pageHead('Subscriptions', `${cal.counts.active} active · ${cal.counts.paused} paused · ${cal.counts.deliveriesInRange} deliveries in the next 2 weeks`)}
+    ${waiting.length ? `<div class="section-title"><h2>New plans waiting for payment</h2></div><div class="list" style="margin-bottom:18px">${waiting.map(waitingCard).join('')}</div>` : ''}
     <div class="chips">
       <button class="chip ${tab === 'calendar' ? 'on' : ''}" data-tab="calendar">Next 2 weeks</button>
       <button class="chip ${tab === 'follow' ? 'on' : ''}" data-tab="follow">Follow up <b>${follow}</b></button>
@@ -67,7 +86,15 @@ export async function subscriptions() {
     sel.addEventListener('change', () => save(() => api(`/admin/subscriptions/${sel.dataset.sub}`, { method: 'PATCH', body: { status: sel.value } }), 'Subscription updated')),
   )
   view().querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => {
-    const s = all.find((x) => x.id === b.dataset.pay)
+    const s = [...(all || []), ...waiting].find((x) => x.id === b.dataset.pay)
     recordPayment('subscription', s.id, s.price, s.settlement.paidAmount, s.settlement.method)
+  }))
+  view().querySelectorAll('[data-start]').forEach((b) => (b.onclick = () => {
+    const s = waiting.find((x) => x.id === b.dataset.start)
+    if (!confirm(`Mark ${rupees(s.price)} received by UPI and start this plan? The customer is told it's confirmed.`)) return
+    save(
+      () => api(`/admin/subscriptions/${s.id}`, { method: 'PATCH', body: { status: 'ACTIVE', paidAmount: s.price, paymentMethod: s.settlement.method || 'UPI' } }),
+      'Paid and started, customer notified',
+    )
   }))
 }

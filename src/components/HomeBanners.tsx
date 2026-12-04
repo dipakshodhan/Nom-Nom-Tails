@@ -67,14 +67,14 @@ export function MealPlanBanner({ onClick, index = 1 }: { onClick: () => void; in
         <p className="brand-label text-[10px] sm:text-[11px] text-orange-700 mb-1">Subscribe &amp; save</p>
         <h2 className="text-2xl sm:text-[1.7rem] lg:text-4xl leading-none mb-2">Daily meals</h2>
         <ul className="text-xs sm:text-sm font-semibold text-cocoa/85 mb-3 space-y-0.5">
-          {['Sized to your dog\'s weight', 'Try 1 day, then weekly or monthly', 'Pause or skip any day'].map((t) => (
+          {['Sized to your furbaby\'s weight', 'Try 1 day, then weekly or monthly', 'Pause or skip any day'].map((t) => (
             <li key={t} className="flex items-center gap-1.5">
               <GiPawPrint className="text-orange-500 shrink-0" size={12} aria-hidden />
               {t}
             </li>
           ))}
         </ul>
-        <Pill>Plan for my dog</Pill>
+        <Pill>Plan for my furbaby</Pill>
       </div>
       <Disc icon="paw" ground="white" />
     </button>

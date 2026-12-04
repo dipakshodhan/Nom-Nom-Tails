@@ -16,6 +16,7 @@ import {
   FiTag,
   FiX,
 } from 'react-icons/fi'
+import PayOnlineButton from '../components/PayOnlineButton'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
 import PincodeStatus from '../components/PincodeStatus'
 import { buildWeeks, CalendarLegend, currentMonth, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
@@ -347,7 +348,10 @@ export default function Checkout() {
             <div className="w-20 h-20 rounded-full bg-orange-500 flex items-center justify-center mb-4 shadow-lg shadow-orange-200">
               <FiCheck size={36} className="text-white" strokeWidth={3} />
             </div>
-            <h2 className="text-2xl font-black text-gray-900 mb-1">Order Placed! 🎉</h2>
+            <h2 className="text-2xl font-black text-gray-900 mb-1">Order received! 🎉</h2>
+            <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">
+              Awaiting payment
+            </span>
             <p className="text-gray-500 text-sm mb-0.5 text-center">
               Delivery on{' '}
               {placedDates
@@ -365,6 +369,9 @@ export default function Checkout() {
               <li>Pay by UPI (any app: GPay, PhonePe, Paytm).</li>
               <li>We confirm your order and start cooking. 🍲</li>
             </ol>
+            {placedDates.length === 1 && orderId && (
+              <PayOnlineButton kind="order" id={orderId} className="mt-3" onPaid={() => navigate('/orders')} />
+            )}
           </div>
           <div
             className="mx-4 rounded-3xl overflow-hidden mb-5"
@@ -918,7 +925,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
         <div className="flex-1 min-w-0">
           <h3 className="font-bold text-gray-900 text-sm">Feed a community dog</h3>
           <p className="text-xs text-gray-500 mt-0.5">
-            Add ₹{rupees} to feed 1 community dog a fresh, home-cooked meal. It counts on your kindness meter once your order is paid.
+            ₹{rupees} feeds a streetie a fresh meal. Counts on your kindness meter once paid.
           </p>
         </div>
       </div>
@@ -933,7 +940,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
               count === n ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-200 text-gray-700 hover:border-orange-300'
             }`}
           >
-            {n === 0 ? 'No, thanks' : `${n} dog${n === 1 ? '' : 's'} · ₹${n * rupees}`}
+            {n === 0 ? 'No, thanks' : `${n} streetie${n === 1 ? '' : 's'} · ₹${n * rupees}`}
           </button>
         ))}
         <div className="flex items-center gap-1 ml-auto" role="group" aria-label="Number of community dogs to feed">

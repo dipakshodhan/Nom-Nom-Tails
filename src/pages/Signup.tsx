@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { FiEye, FiEyeOff, FiGift, FiLock, FiMail, FiUser } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
+import GoogleSignInButton from '../components/GoogleSignInButton'
 
 export default function Signup() {
   const { register } = useAuth()
@@ -58,7 +59,7 @@ export default function Signup() {
       <div className="flex flex-col items-center pt-12 pb-6 px-6">
         <BrandLogo variant="stacked" className="h-32 w-auto mb-4 animate-pop" />
         <h1 className="text-2xl font-bold text-gray-900">Create account</h1>
-        <p className="text-gray-400 text-sm mt-1 text-center">Join Nom Nom Tails and treat your pet!</p>
+        <p className="text-gray-400 text-sm mt-1 text-center">Join Nom Nom Tails and treat your furbaby!</p>
       </div>
       <div className="flex-1 bg-white rounded-t-3xl px-6 pt-8 pb-10 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
         <form onSubmit={onSubmit} className="flex flex-col gap-4 max-w-sm mx-auto">
@@ -147,6 +148,7 @@ export default function Signup() {
           >
             {loading ? <span className="loading loading-spinner loading-sm" /> : 'Create Account'}
           </button>
+          <GoogleSignInButton mode="signup" from={from} referralCode={inviteCode.trim() || undefined} onError={setError} />
           <p className="text-center text-sm text-gray-500">
             Already have an account?{' '}
             <Link to="/login" state={{ from }} className="text-orange-700 font-semibold">

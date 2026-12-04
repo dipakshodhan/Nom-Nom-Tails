@@ -12,6 +12,8 @@ interface AuthContextValue {
   isLoading: boolean
   login: (email: string, password: string) => Promise<User>
   register: (name: string, email: string, password: string, referralCode?: string) => Promise<User>
+  /** Signs in (or signs up) with a Google ID token. isNew is true for a brand-new account. */
+  loginWithGoogle: (credential: string, referralCode?: string) => Promise<{ user: User; isNew: boolean }>
   logout: () => void
   refreshUser: () => Promise<void>
 }
@@ -52,6 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user
   }, [])
 
+  const loginWithGoogle = useCallback(async (credential: string, referralCode?: string) => {
+    const res = await authApi.google({ credential, ...(referralCode ? { referralCode } : {}) })
+    localStorage.setItem(TOKEN_KEY, res.token)
+    setToken(res.token)
+    setUser(res.user)
+    return { user: res.user, isNew: res.isNew }
+  }, [])
+
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY)
     setToken(null)
@@ -63,8 +73,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token])
 
   const value = useMemo(
-    () => ({ user, token, isLoading, login, register, logout, refreshUser }),
-    [user, token, isLoading, login, register, logout, refreshUser],
+    () => ({ user, token, isLoading, login, register, loginWithGoogle, logout, refreshUser }),
+    [user, token, isLoading, login, register, loginWithGoogle, logout, refreshUser],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -197,6 +197,7 @@ describe('UX features', () => {
       .send({ mealPlanId: planA, deliveryDay: day, startDate: tomorrow, endDate: addDays(tomorrow, 28), isAutoRenew: false })
     assert.equal(created.status, 201)
     const sub = created.body.data
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     const patch = (body: object) => request(app).patch(`/api/customer/subscriptions/${sub.id}`).set(auth(customer)).send(body)
     const firstDelivery = addDays(tomorrow, 1)
 

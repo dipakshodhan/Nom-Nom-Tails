@@ -175,6 +175,8 @@ describe('EasyBase: dish priced by dog weight', () => {
       .send({ dishId: easybase, portion: classicsRice, term: 'MONTH', startDate: start })
     assert.equal(res.status, 201)
     const s = res.body.data
+    assert.equal(s.status, 'PENDING') // waits for payment
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     assert.equal(s.deliveryDay, 'DAILY')
     assert.equal(s.term, 'MONTH')
     assert.equal(s.endDate, addDays(start, 29))
@@ -234,6 +236,7 @@ describe('EasyBase: dish priced by dog weight', () => {
   })
 
   test('kitchen sheet adds up meals per size and raw ingredients', async () => {
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     const start = addDays(todayIST(), 3)
     const k = (await request(app).get(`/api/admin/kitchen?date=${start}`).set(auth(admin))).body.data
     assert.equal(k.totals.subscriptionDeliveries, 2)

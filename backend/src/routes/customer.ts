@@ -4,7 +4,7 @@ import { requireUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
 import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayDates } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
-import { notify } from '../notify.js'
+import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { roundRupee } from '../money.js'
 import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
@@ -169,7 +169,19 @@ customerRouter.post('/orders', async (req, res) => {
       )
     }
     const when = new Date(`${body.deliveryDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    await notify(userId, 'ORDER_PLACED', 'Order placed', `We've received your order for ${when}. We'll WhatsApp you the invoice to pay, and confirm your order once it's paid.`, db)
+    await notify(userId, 'ORDER_PLACED', 'Order placed, awaiting payment', `We've received your order for ${when}. We'll WhatsApp you the invoice to pay, and confirm your order once it's paid.`, db)
+    const who = await one('SELECT name FROM users WHERE id = $1', [userId], db)
+    await notifyAdmins(
+      {
+        type: 'ORDER_PLACED',
+        title: `New order · ${who?.name ?? 'Customer'}`,
+        body: `#${order!.id.slice(-6)} for ${when} · ${rupeesText(total)} · ${lines.map((l) => `${l.quantity} × ${l.p.name}`).join(', ')}${total > 0 ? ' · send the invoice' : ' · already covered, confirm it'}`,
+        orderId: order!.id,
+        customerId: userId,
+        actorId: userId,
+      },
+      db,
+    )
     return (await orders('WHERE o.id = $1', [order!.id], '', db))[0]
   })
   ok(res, created, 201)
@@ -295,12 +307,13 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   const row = await tx(async (db) => {
     const s = await one(
       `INSERT INTO subscriptions (user_id, product_id, plan_name, term, portion, delivery_day, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'ACTIVE') RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'PENDING') RETURNING *`,
       [userId, p.id, planName, body.term, { ...portion, ...price }, body.startDate, endDate, body.isAutoRenew, price.total],
       db,
     )
     const when = new Date(`${body.startDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    await notify(userId, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${TERMS[body.term].label.toLowerCase()} ${p.name} starts on ${when}.`, db)
+    await notify(userId, 'SUBSCRIPTION_CREATED', 'Plan booked, awaiting payment', `Your ${TERMS[body.term].label.toLowerCase()} ${p.name} from ${when} is booked. We'll WhatsApp you the details to pay, and confirm your plan once it's paid.`, db)
+    await subscriptionBooked(s!, planName, userId, db)
     return s
   })
   ok(res, subscription(row), 201)
@@ -330,15 +343,33 @@ customerRouter.post('/subscriptions', async (req, res) => {
   const row = await tx(async (db) => {
     const s = await one(
       `INSERT INTO subscriptions (user_id, meal_plan_id, delivery_day, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE') RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING') RETURNING *`,
       [req.user!.id, plan.id, deliveryDay, body.startDate, body.endDate, body.isAutoRenew, plan.price * monthsBetween(body.startDate, body.endDate)],
       db,
     )
-    await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Subscription started', `Your ${plan.name} subscription starts on ${body.startDate}.`, db)
+    await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Plan booked, awaiting payment', `Your ${plan.name} from ${shortDay(body.startDate)} is booked. We'll WhatsApp you the details to pay, and confirm your plan once it's paid.`, db)
+    await subscriptionBooked(s!, plan.name, req.user!.id, db)
     return s
   })
   ok(res, subscription({ ...row, meal_plan_name: plan.name }), 201)
 })
+
+/** Tells the admin app a new plan is waiting for payment. */
+async function subscriptionBooked(s: any, name: string, userId: string, db: Queryable) {
+  const who = await one('SELECT name FROM users WHERE id = $1', [userId], db)
+  await notifyAdmins(
+    {
+      type: 'SUBSCRIPTION_CREATED',
+      title: `New plan · ${who?.name ?? 'Customer'}`,
+      body: `${name} from ${shortDay(s.start_date)} · ${rupeesText(s.price)} · collect payment, then start it`,
+      area: 'owner',
+      subscriptionId: s.id,
+      customerId: userId,
+      actorId: userId,
+    },
+    db,
+  )
+}
 
 /**
  * Self-serve controls: pause (until a date, or until resumed), resume, skip or un-skip one delivery,
@@ -472,6 +503,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
     const plan = row!.meal_plan_id ? await one('SELECT name FROM meal_plans WHERE id = $1', [row!.meal_plan_id], db) : null
     const name = row!.plan_name ?? plan?.name
     await notify(req.user!.id, 'SUBSCRIPTION_UPDATED', `${name ?? 'Subscription'} updated`, note, db)
+    await notifyAdmins({ type: 'SUBSCRIPTION_UPDATED', title: `Plan changed by ${req.user!.name}`, body: `${name ?? 'Meal plan'} · ${note}`, area: 'owner', subscriptionId: s.id, customerId: req.user!.id, actorId: req.user!.id }, db)
     return { ...row, meal_plan_name: name }
   })
   ok(res, subscription(result))
@@ -515,6 +547,10 @@ customerRouter.post('/campaigns/:id/contributions', async (req, res) => {
               updated_at = now()
         WHERE id = $1`,
       [order.id, inserted.amount],
+      db,
+    )
+    await notifyAdmins(
+      { type: 'ORDER_UPDATED', title: `Kindness added · ${req.user!.name}`, body: `#${order.id.slice(-6)} · ${campaign.name} +${rupeesText(inserted.amount)}, refresh the invoice if you sent it`, orderId: order.id, customerId: req.user!.id, actorId: req.user!.id },
       db,
     )
     return inserted
