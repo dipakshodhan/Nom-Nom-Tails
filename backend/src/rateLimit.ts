@@ -2,14 +2,14 @@ import type { NextFunction, Request, Response } from 'express'
 import { HttpError } from './http.js'
 
 /** Small in-memory limiter (one API instance), enough to slow down password guessing. */
-export function rateLimit({ windowMs, max }: { windowMs: number; max: number }) {
+export function rateLimit({ windowMs, max, key: keyOf, message }: { windowMs: number; max: number; key?: (req: Request) => string; message?: string }) {
   const hits = new Map<string, { count: number; reset: number }>()
   setInterval(() => {
     const now = Date.now()
     for (const [k, v] of hits) if (v.reset < now) hits.delete(k)
   }, windowMs).unref()
   return (req: Request, _res: Response, next: NextFunction) => {
-    const key = req.ip ?? 'unknown'
+    const key = keyOf?.(req) ?? req.ip ?? 'unknown'
     const now = Date.now()
     const entry = hits.get(key)
     if (!entry || entry.reset < now) {
@@ -17,7 +17,7 @@ export function rateLimit({ windowMs, max }: { windowMs: number; max: number }) 
       return next()
     }
     entry.count++
-    if (entry.count > max) throw new HttpError(429, 'Too many attempts. Please wait a few minutes and try again.')
+    if (entry.count > max) throw new HttpError(429, message ?? 'Too many attempts. Please wait a few minutes and try again.')
     next()
   }
 }

@@ -85,6 +85,25 @@ export class AuthApi {
       await fetch(`${this.baseUrl}/api/auth/login`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
     )
   }
+  /** What the sign-in pages can offer: email links need the server's email settings. */
+  async config() {
+    return handle<{ email: boolean; google: boolean }>(await fetch(`${this.baseUrl}/api/auth/config`))
+  }
+  async forgotPassword(email: string) {
+    return handle<{ sent: boolean }>(
+      await fetch(`${this.baseUrl}/api/auth/forgot-password`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify({ email }) }),
+    )
+  }
+  async resetPassword(token: string, password: string) {
+    return handle<AuthResponse>(
+      await fetch(`${this.baseUrl}/api/auth/reset-password`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify({ token, password }) }),
+    )
+  }
+  async verifyEmail(token: string) {
+    return handle<{ verified: boolean }>(
+      await fetch(`${this.baseUrl}/api/auth/verify-email`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify({ token }) }),
+    )
+  }
   async register(body: { name: string; email: string; password: string; referralCode?: string }) {
     return handle<AuthResponse>(
       await fetch(`${this.baseUrl}/api/auth/register`, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body) }),
@@ -97,10 +116,15 @@ export class MeApi {
   async getMe(token: string) {
     return handle<User>(await fetch(`${this.baseUrl}/api/me`, { headers: authHeaders(token) }))
   }
+  /** A new password signs out other devices and comes back with a fresh token for this one. */
   async updateMe(token: string, body: Record<string, unknown>) {
-    return handle<User>(
+    return handle<User & { token?: string }>(
       await fetch(`${this.baseUrl}/api/me`, { method: 'PATCH', headers: authHeaders(token), body: JSON.stringify(body) }),
     )
+  }
+  /** Emails the link that confirms the customer's email. */
+  async sendVerifyEmail(token: string) {
+    return handle<{ sent: boolean; verified: boolean }>(await fetch(`${this.baseUrl}/api/me/verify-email`, { method: 'POST', headers: authHeaders(token) }))
   }
   /** Invite code, referral credit and the friend's welcome discount. */
   async rewards(token: string) {

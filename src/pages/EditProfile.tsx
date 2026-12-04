@@ -12,7 +12,7 @@ const inputClass =
 
 export default function EditProfile() {
   const navigate = useNavigate()
-  const { user, token, refreshUser } = useAuth()
+  const { user, token, refreshUser, adoptSession } = useAuth()
   const [name, setName] = useState(user?.name ?? '')
   const [email, setEmail] = useState(user?.email ?? '')
   const [phone, setPhone] = useState(user?.phone ?? '')
@@ -63,8 +63,12 @@ export default function EditProfile() {
     }
     setSaving(true)
     try {
-      await meApi.updateMe(token, changes)
-      await refreshUser()
+      const updated = await meApi.updateMe(token, changes)
+      // A new password signed out every other device; keep this one signed in with the fresh token.
+      if (updated.token) {
+        const { token: fresh, ...me } = updated
+        adoptSession(fresh, me)
+      } else await refreshUser()
       setSaved(true)
       setTimeout(() => navigate('/profile'), 2000)
     } catch (err) {

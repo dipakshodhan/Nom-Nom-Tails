@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { canOpen, hashPassword, isSuperAdmin, requireUser } from '../auth.js'
 import { config } from '../config.js'
 import { checkUploadedImage } from '../imageType.js'
+import { createAccountToken, OWNER_RESET_HOURS, resetUrl } from '../accountTokens.js'
 import { one, query, tx } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
@@ -685,6 +686,19 @@ adminRouter.post('/users', async (req, res) => {
     body.role,
   ])
   ok(res, row, 201)
+})
+
+/**
+ * A one-time password reset link (24 hours) for the owner to send the customer on WhatsApp, for when
+ * email isn't set up or didn't arrive. Owner logins only; links for owner or staff logins need the super admin.
+ */
+adminRouter.post('/users/:id/reset-link', async (req, res) => {
+  const target = await one('SELECT id, name, email, phone, role, is_active FROM users WHERE id = $1', [req.params.id])
+  if (!target) throw notFound('User not found')
+  if (!target.is_active) throw badRequest('This account is switched off. Switch it on first.')
+  if (target.role !== 'CUSTOMER' && !isSuperAdmin(req.user)) throw forbidden('Only the super admin can make reset links for owner and staff logins.')
+  const token = await tx((db) => createAccountToken(target, 'RESET', OWNER_RESET_HOURS * 3_600_000, req.user!.id, db))
+  ok(res, { url: resetUrl(token), hours: OWNER_RESET_HOURS, name: target.name, phone: target.phone }, 201)
 })
 
 // ---- Notifications to customers ----

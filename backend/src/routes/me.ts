@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { checkPassword, hashPassword, publicUser, requireUser, type AuthUser } from '../auth.js'
+import { checkPassword, hashPassword, publicUser, requireUser, signToken, type AuthUser } from '../auth.js'
+import { emailVerifyLink } from '../accountTokens.js'
+import { emailEnabled } from '../mailer.js'
 import { one, query, tx, type Queryable } from '../db.js'
-import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, HttpError, noContent, notFound, ok, parse } from '../http.js'
 import { allergenList } from '../petFood.js'
 import { address, pet, product } from '../serializers.js'
 import { ensureReferralCode, referralSettings, welcomeDiscount } from '../offers.js'
@@ -43,11 +45,31 @@ meRouter.patch('/', async (req, res) => {
     }
     passwordHash = await hashPassword(body.newPassword)
   }
+  const emailChanged = !!body.email && body.email !== user.email.toLowerCase()
+  // A new password signs out every other device; this one gets a fresh sign-in token back.
+  // A new email needs confirming again.
   const updated = await one<AuthUser>(
-    `UPDATE users SET name = $2, email = $3, phone = $4, password_hash = $5, updated_at = now() WHERE id = $1 RETURNING *`,
-    [user.id, body.name ?? user.name, body.email ?? user.email, body.phone === undefined ? user.phone : body.phone, passwordHash],
+    `UPDATE users SET name = $2, email = $3, phone = $4, password_hash = $5,
+            session_version = session_version + $6, email_verified_at = CASE WHEN $7 THEN NULL ELSE email_verified_at END, updated_at = now()
+      WHERE id = $1 RETURNING *`,
+    [user.id, body.name ?? user.name, body.email ?? user.email, body.phone === undefined ? user.phone : body.phone, passwordHash, body.newPassword ? 1 : 0, emailChanged],
   )
-  ok(res, publicUser(updated!))
+  if (emailChanged && emailEnabled()) await emailVerifyLink(updated!)
+  ok(res, { ...publicUser(updated!), ...(body.newPassword ? { token: signToken(updated!) } : {}) })
+})
+
+/** Sends (again) the link that confirms the customer's email. */
+meRouter.post('/verify-email', async (req, res) => {
+  const u = req.user!
+  if (u.email_verified_at) return ok(res, { sent: false, verified: true })
+  if (!emailEnabled()) throw new HttpError(503, 'Email confirmation is not set up yet.')
+  const recent = await one(
+    `SELECT 1 FROM account_tokens WHERE user_id = $1 AND purpose = 'VERIFY' AND created_at > now() - interval '1 minute'`,
+    [u.id],
+  )
+  if (recent) throw new HttpError(429, 'We just sent one. Please check your inbox (and spam), or try again in a minute.')
+  await emailVerifyLink(u)
+  ok(res, { sent: true, verified: false })
 })
 
 // ---- Cart ----

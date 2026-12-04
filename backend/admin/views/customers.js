@@ -1,6 +1,6 @@
 // Customers: searchable list, and one customer's pets, allergies, orders, plans, credit and notes.
 import {
-  addressText, api, contactButtons, dayName, download, empty, esc, fmtDate, fmtDay, icon, openForm, pageHead, plural, refresh, rupees, save, statusPill, toast, view,
+  addressText, api, contactButtons, dayName, download, empty, esc, fmtDate, fmtDay, icon, openForm, pageHead, plural, refresh, rupees, save, statusPill, toast, view, waLink,
 } from '../lib.js'
 import { bindOrderCards, orderCard } from './orders.js'
 
@@ -38,7 +38,7 @@ export async function customer(id) {
   view().innerHTML = `<a class="back" href="#/customers">${icon('left')} Customers</a>
     <div class="card"><div class="profile-head"><div class="avatar">${esc(u.name.charAt(0).toUpperCase())}</div>
       <div style="flex:1"><h1 style="font-size:22px">${esc(u.name)}</h1><span class="muted">Customer since ${fmtDate(u.createdAt)}${u.role === 'ADMIN' ? ' · Admin' : ''}${u.isActive ? '' : ' · Disabled'}</span></div></div>
-      <div class="item-actions" style="margin-top:12px">${contactButtons(u.phone, `Hi ${first}, this is Nom Nom Tails. `)}<a class="btn small ghost" href="mailto:${esc(u.email)}">✉️ Email</a></div>
+      <div class="item-actions" style="margin-top:12px">${contactButtons(u.phone, `Hi ${first}, this is Nom Nom Tails. `)}<a class="btn small ghost" href="mailto:${esc(u.email)}">✉️ Email</a><button class="small ghost" id="reset-link" title="A one-time link to set a new password, to send on WhatsApp">🔑 Password reset link</button></div>
       <dl class="kv" style="margin-top:12px"><dt>Phone</dt><dd>${esc(u.phone || 'Not given')}</dd><dt>Email</dt><dd>${esc(u.email)}</dd>
         ${u.addresses[0] ? `<dt>Address</dt><dd>${esc(addressText(u.addresses[0]))}${u.addresses.length > 1 ? ` <span class="muted">+${u.addresses.length - 1} more</span>` : ''}</dd>` : ''}
         <dt>Invite code</dt><dd>${esc(u.referralCode || '–')}${u.referredBy ? ` · invited by <a href="#/customer/${u.referredBy.id}">${esc(u.referredBy.name)}</a>` : ''}</dd></dl>
@@ -65,6 +65,22 @@ export async function customer(id) {
     <div class="list">${u.orders.map((o) => orderCard(o)).join('') || empty('No orders yet.', '🛒')}</div>
     ${u.creditHistory.length ? `<div class="section-title"><h2>Credit history</h2></div><div class="card">${u.creditHistory.map((c) => `<div class="row-link"><span>${esc(c.reason)}<br><span class="muted">${fmtDate(c.createdAt)}</span></span><b class="${c.amount > 0 ? 'up' : ''}">${c.amount > 0 ? '+' : '−'}${rupees(Math.abs(c.amount))}</b></div>`).join('')}</div>` : ''}`
   bindOrderCards(u.orders)
+  document.getElementById('reset-link').onclick = async () => {
+    if (!confirm(`Make a one-time password reset link for ${u.name}? Send it only to them: anyone with the link can set their password for the next 24 hours.`)) return
+    try {
+      const r = await api(`/admin/users/${encodeURIComponent(u.id)}/reset-link`, { method: 'POST' })
+      const text = `Hi ${first}, here is your Nom Nom Tails link to set a new password (works once, for ${r.hours} hours): ${r.url}`
+      const wa = waLink(r.phone, text)
+      if (wa) window.open(wa, '_blank', 'noopener')
+      else {
+        await navigator.clipboard?.writeText(r.url).catch(() => {})
+        prompt('No phone number saved. Copy this link and send it to the customer:', r.url)
+      }
+      toast('Reset link made. It works once, for 24 hours.')
+    } catch (err) {
+      toast(err.message)
+    }
+  }
   document.getElementById('edit-note').onclick = async () => {
     const v = await openForm(`Notes about ${u.name}`, [{ name: 'note', label: 'Only admins see this', type: 'textarea', value: u.adminNote }])
     if (v) save(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body: { adminNote: v.note } }), 'Notes saved')
