@@ -3,6 +3,7 @@ import {
   addressText, api, canOpen, contactButtons, customerName, download, esc, fmtDay, icon, isOwner, mapsLink, openForm, pageHead, refresh, rupees, save, statusLabel, statusPill, toast, toPaise, view,
 } from '../lib.js'
 import { confirmPaid, openInvoice } from './invoices.js'
+import { bindPlanCards, waitingCard } from './subscriptions.js'
 
 export const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'READY_FOR_DELIVERY', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED']
 
@@ -121,9 +122,13 @@ export function showOrder(id) {
 
 export async function orders() {
   const qs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString()
-  const list = await api(`/admin/orders${qs ? '?' + qs : ''}`)
+  // New meal plans wait for payment like orders, so the owner sees them here too.
+  const showPlans = isOwner() && !filter.kind && ['', 'PENDING'].includes(filter.status)
+  const [list, allPlans] = await Promise.all([api(`/admin/orders${qs ? '?' + qs : ''}`), showPlans ? api('/admin/subscriptions?status=PENDING') : []])
+  const q = filter.search.toLowerCase()
+  const plans = q ? allPlans.filter((s) => [s.customer.name, s.customer.email, s.customer.phone, s.id].some((v) => String(v || '').toLowerCase().includes(q))) : allPlans
   const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, s === 'PENDING' ? 'New · awaiting payment' : statusLabel(s)]), ['SPONSORSHIP', '🐾 Sponsorships']]
-  view().innerHTML = `${pageHead('Orders', `New orders and meal sponsorships wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
+  view().innerHTML = `${pageHead('Orders', `New orders, meal plans and meal sponsorships wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” (or “Paid · start plan”) when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
     <div class="chips">${chips.map(([v, l]) => `<button class="chip ${(v === 'SPONSORSHIP' ? filter.kind === v : !filter.kind && v === filter.status) ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
       <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
@@ -131,7 +136,10 @@ export async function orders() {
       <label class="toolbar-date">to<input type="date" id="f-to" value="${filter.to}"></label>
       <button id="f-go" class="ghost">${icon('search')} Filter</button>
     </div>
-    <div class="list">${list.map((o) => orderCard(o)).join('') || '<div class="empty"><span>🐾</span><p>No orders match.</p></div>'}</div>`
+    ${plans.length ? `<div class="section-title"><h2>New meal plans waiting for payment</h2><a href="#/subscriptions">All plans</a></div>
+      <div class="list" style="margin-bottom:18px">${plans.map(waitingCard).join('')}</div>
+      <div class="section-title"><h2>Orders</h2></div>` : ''}
+    <div class="list">${list.map((o) => orderCard(o)).join('') || `<div class="empty"><span>🐾</span><p>${plans.length ? 'No one-off orders match.' : 'No orders match.'}</p></div>`}</div>`
   view().querySelectorAll('[data-chip]').forEach((c) => (c.onclick = () => {
     if (c.dataset.chip === 'SPONSORSHIP') Object.assign(filter, { status: '', kind: 'SPONSORSHIP' })
     else Object.assign(filter, { status: c.dataset.chip, kind: '' })
@@ -150,4 +158,5 @@ export async function orders() {
     download(`/admin/export/orders.csv?${p}`, 'orders.csv').catch((e) => toast(e.message))
   }
   bindOrderCards(list)
+  bindPlanCards(plans)
 }

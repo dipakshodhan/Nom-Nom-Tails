@@ -323,6 +323,10 @@ export class SubscriptionsApi {
   async listMine(token: string) {
     return handle<Subscription[]>(await fetch(`${this.baseUrl}/api/customer/subscriptions`, { headers: authHeaders(token) }))
   }
+  /** Cancels a plan that is still waiting for payment with nothing paid. */
+  async cancel(token: string, id: string) {
+    return handle<Subscription>(await fetch(`${this.baseUrl}/api/customer/subscriptions/${id}/cancel`, { method: 'POST', headers: authHeaders(token) }))
+  }
   /** Pause, resume, skip a delivery, change plan or day, or auto-renewal. */
   async update(token: string, id: string, change: SubscriptionChange) {
     return handle<Subscription>(
@@ -373,6 +377,10 @@ export class OrdersApi {
   }
   async listMine(token: string) {
     return handle<Order[]>(await fetch(`${this.baseUrl}/api/customer/orders`, { headers: authHeaders(token) }))
+  }
+  /** Cancels an order that is still waiting for payment with nothing paid. */
+  async cancel(token: string, id: string) {
+    return handle<Order>(await fetch(`${this.baseUrl}/api/customer/orders/${id}/cancel`, { method: 'POST', headers: authHeaders(token) }))
   }
 }
 

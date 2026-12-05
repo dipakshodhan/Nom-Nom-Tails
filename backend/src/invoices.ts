@@ -111,6 +111,8 @@ export interface InvoiceData {
   deliveryDate: string
   /** Meals sponsored for streeties, with no food: no delivery date is printed. */
   sponsorship?: boolean
+  /** A meal plan's invoice: orderId is the plan's id, and the plan's dates are printed instead of a delivery date. */
+  plan?: { startDate: string; endDate: string }
   seller: Pick<InvoiceSettings, 'businessName' | 'legalName' | 'gstin' | 'address' | 'state' | 'phone' | 'email' | 'website'>
   buyer: { name: string; phone: string; email: string; address: string; state: string }
   lines: InvoiceLine[]
@@ -218,6 +220,17 @@ async function buildData(orderId: string, number: string, date: string, db?: Que
   }
 }
 
+/** The next invoice number, PREFIX/2026-27/0001 within each financial year. Call inside a transaction. */
+async function nextNumber(db: Queryable) {
+  const date = todayIST()
+  const fy = financialYear(date)
+  const { prefix } = await invoiceSettings(db)
+  // One numbering at a time, so two invoices made at once can't take the same number.
+  await query('SELECT pg_advisory_xact_lock(727275)', [], db)
+  const seq = ((await one('SELECT MAX(seq) AS n FROM invoices WHERE fy = $1', [fy], db))?.n ?? 0) + 1
+  return { date, fy, seq, number: `${prefix}/${fy}/${String(seq).padStart(4, '0')}` }
+}
+
 /**
  * Creates the order's invoice, or refreshes it (same number) so it matches the order and settings
  * as they are now. Numbers run PREFIX/2026-27/0001 within each financial year.
@@ -231,17 +244,84 @@ export async function issueInvoice(orderId: string, db: Queryable) {
     const data = await buildData(orderId, existing.number, existing.data.date, db)
     return one('UPDATE invoices SET data = $2, updated_at = now() WHERE id = $1 RETURNING *', [existing.id, data], db)
   }
-  const date = todayIST()
-  const fy = financialYear(date)
-  const { prefix } = await invoiceSettings(db)
-  // One numbering at a time, so two invoices made at once can't take the same number.
-  await query('SELECT pg_advisory_xact_lock(727275)', [], db)
-  const seq = ((await one('SELECT MAX(seq) AS n FROM invoices WHERE fy = $1', [fy], db))?.n ?? 0) + 1
-  const number = `${prefix}/${fy}/${String(seq).padStart(4, '0')}`
-  const data = await buildData(orderId, number, date, db)
+  const n = await nextNumber(db)
+  const data = await buildData(orderId, n.number, n.date, db)
   return one(
     'INSERT INTO invoices (order_id, number, fy, seq, token, data) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
-    [orderId, number, fy, seq, randomBytes(18).toString('base64url'), data],
+    [orderId, n.number, n.fy, n.seq, randomBytes(18).toString('base64url'), data],
+    db,
+  )
+}
+
+const shortDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+/** What a meal plan's invoice shows: the plan as one line, at the price the customer booked it for. */
+async function buildPlanData(subscriptionId: string, number: string, date: string, db?: Queryable): Promise<InvoiceData> {
+  const s = await one(
+    `SELECT s.*, COALESCE(s.plan_name, m.name, 'Meal plan') AS name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+       FROM subscriptions s JOIN users u ON u.id = s.user_id LEFT JOIN meal_plans m ON m.id = s.meal_plan_id WHERE s.id = $1`,
+    [subscriptionId],
+    db,
+  )
+  if (!s) throw notFound('Meal plan not found')
+  const settings = await invoiceSettings(db)
+  // Plans are delivered to the customer's latest saved address.
+  const a = (await one('SELECT * FROM addresses WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1', [s.user_id], db)) ?? {}
+  const day = (d: unknown) => (typeof d === 'string' ? d : todayIST(new Date(d as string).getTime()))
+  const startDate = day(s.start_date)
+  const endDate = day(s.end_date)
+  const buyerState = a.state ?? ''
+  return {
+    number,
+    date,
+    orderId: s.id,
+    deliveryDate: startDate,
+    plan: { startDate, endDate },
+    seller: {
+      businessName: settings.businessName,
+      legalName: settings.legalName,
+      gstin: settings.gstin,
+      address: settings.address,
+      state: settings.state,
+      phone: settings.phone,
+      email: settings.email,
+      website: settings.website,
+    },
+    buyer: {
+      name: a.full_name || s.user_name,
+      phone: a.phone || s.user_phone || '',
+      email: s.user_email,
+      address: [a.line1, a.line2, a.city, a.state, a.pin].filter(Boolean).join(', '),
+      state: buyerState,
+    },
+    lines: [{ name: `${s.name} (${shortDate(startDate)} to ${shortDate(endDate)})`, hsn: settings.hsnCode, quantity: 1, rate: s.price, amount: s.price }],
+    adjustments: [],
+    total: s.price,
+    gst: settings.gstin ? splitGst(s.price, settings.gstRate, sameState(settings.state, buyerState)) : null,
+    upi: { id: settings.upiId, name: settings.upiName || settings.businessName },
+    notes: settings.notes,
+    terms: settings.terms,
+    signatory: settings.signatory,
+    accentColor: settings.accentColor,
+    logoUrl: settings.logoUrl,
+  }
+}
+
+/** Creates a meal plan's invoice, or refreshes it with the same number. Same numbering as orders. */
+export async function issuePlanInvoice(subscriptionId: string, db: Queryable) {
+  const sub = await one('SELECT id, status FROM subscriptions WHERE id = $1 FOR UPDATE', [subscriptionId], db)
+  if (!sub) throw notFound('Meal plan not found')
+  if (sub.status === 'CANCELLED') throw badRequest('This plan was cancelled, so it has no invoice.')
+  const existing = await one('SELECT * FROM invoices WHERE subscription_id = $1', [subscriptionId], db)
+  if (existing) {
+    const data = await buildPlanData(subscriptionId, existing.number, existing.data.date, db)
+    return one('UPDATE invoices SET data = $2, updated_at = now() WHERE id = $1 RETURNING *', [existing.id, data], db)
+  }
+  const n = await nextNumber(db)
+  const data = await buildPlanData(subscriptionId, n.number, n.date, db)
+  return one(
+    'INSERT INTO invoices (subscription_id, number, fy, seq, token, data) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+    [subscriptionId, n.number, n.fy, n.seq, randomBytes(18).toString('base64url'), data],
     db,
   )
 }
@@ -291,7 +371,9 @@ export function whatsappText(data: InvoiceData, url: string, due: number, custom
   const lines = [
     data.sponsorship
       ? `Hi ${customerFirstName}, thank you for sponsoring meals for streeties with ${data.seller.businessName}! 🐾`
-      : `Hi ${customerFirstName}, thank you for your order with ${data.seller.businessName}! 🐾`,
+      : data.plan
+        ? `Hi ${customerFirstName}, thank you for booking a meal plan with ${data.seller.businessName}! 🐾`
+        : `Hi ${customerFirstName}, thank you for your order with ${data.seller.businessName}! 🐾`,
     ``,
     `Invoice ${data.number} for ${rupeesText(data.total)}: ${url}`,
   ]
@@ -299,6 +381,7 @@ export function whatsappText(data: InvoiceData, url: string, due: number, custom
     lines.push(``, `Please pay ${rupeesText(due)} by UPI to ${data.upi.id} (or scan the QR code in the invoice).`)
   }
   if (data.sponsorship) lines.push(due > 0 ? `Once it's paid, the meals go to our feeders across North Bengaluru.` : `It's paid. Thank you for feeding streeties!`)
+  else if (data.plan) lines.push(due > 0 ? `We'll confirm your plan as soon as the payment comes in.` : `It's paid. Thank you!`)
   else lines.push(due > 0 ? `We'll confirm your order as soon as the payment comes in.` : `It's paid. Thank you!`)
   return lines.join('\n')
 }
@@ -424,8 +507,12 @@ export async function renderInvoicePdf(data: InvoiceData, paid: number): Promise
   const meta: [string, string][] = [
     ['Invoice no.', data.number],
     ['Invoice date', longDate(data.date)],
-    ['Order', `#${data.orderId.slice(-6).toUpperCase()}`],
-    ...(data.sponsorship ? [] : ([['Delivery date', longDate(data.deliveryDate)]] as [string, string][])),
+    [data.plan ? 'Meal plan' : 'Order', `#${data.orderId.slice(-6).toUpperCase()}`],
+    ...(data.plan
+      ? ([['Plan starts', longDate(data.plan.startDate)], ['Plan ends', longDate(data.plan.endDate)]] as [string, string][])
+      : data.sponsorship
+        ? []
+        : ([['Delivery date', longDate(data.deliveryDate)]] as [string, string][])),
   ]
   let my = top + 28
   for (const [k, v] of meta) {
@@ -545,7 +632,7 @@ export async function renderInvoicePdf(data: InvoiceData, paid: number): Promise
     doc.text('Scan the QR code with any UPI app (Google Pay, PhonePe, Paytm, BHIM).', tx, y + 36, { width: width - 150 })
     doc.font('bold').fillColor(ink).text(`UPI ID: ${data.upi.id}`, tx, y + 62, { width: width - 150 })
     doc.font('regular').fillColor(muted).text(`Name: ${data.upi.name}`, tx, y + 76, { width: width - 150 })
-    doc.text(`Please add "${data.number}" in the payment note. We confirm your order once the payment comes in.`, tx, y + 92, { width: width - 150 })
+    doc.text(`Please add "${data.number}" in the payment note. We confirm your ${data.plan ? 'plan' : 'order'} once the payment comes in.`, tx, y + 92, { width: width - 150 })
     y += 142
   }
 

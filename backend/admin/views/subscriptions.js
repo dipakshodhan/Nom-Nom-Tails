@@ -2,6 +2,7 @@
 import {
   api, contactButtons, dayName, empty, esc, fmtDate, fmtDay, icon, pageHead, plural, refresh, rupees, save, statusLabel, statusPill, todayIST, view,
 } from '../lib.js'
+import { openPlanInvoice, startPlan } from './invoices.js'
 import { recordPayment } from './orders.js'
 
 let tab = 'calendar'
@@ -20,18 +21,40 @@ function followCard(s, note) {
     <div class="item-actions">${contactButtons(c.phone, msg)}</div></div>`
 }
 
-/** A booked plan that isn't paid yet: collect the money, then start it. */
-function waitingCard(s) {
+/** A booked plan that isn't paid yet: send the invoice, collect the money, then start it. */
+export function waitingCard(s) {
   const c = s.customer
   const due = Math.max(0, s.price - s.settlement.paidAmount)
   const msg = `Hi ${c.name.split(' ')[0]}, thank you for booking ${s.mealPlanName} with Nom Nom Tails! 🐾 Please pay ${rupees(due)} by UPI and we'll confirm your plan straight away.`
   return `<div class="item"><div class="item-top"><div><h3><a href="#/customer/${c.id}">${esc(c.name)}</a></h3>
-    <span class="item-sub">${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · from ${fmtDay(s.startDate)}</span></div>
-    <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${statusPill(s.settlement.status)}</div></div>
-    <span class="item-sub await">⏳ Waiting for payment${s.settlement.paidAmount ? `: ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : ''}. If it's paid after the start day, the plan moves so no days are lost.</span>
-    <div class="item-actions"><button class="small" data-start="${s.id}">${icon('check')} Paid · start plan</button>
-      <button class="small ghost" data-pay="${s.id}">${icon('rupee')} Record part payment</button>
+    <span class="item-sub">📅 Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
+    <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${s.invoice ? '<span class="pill">Invoice made</span>' : '<span class="pill s-unsettled">No invoice yet</span>'}</div></div>
+    <span class="item-sub await">⏳ Waiting for payment${s.settlement.paidAmount ? `: ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : s.invoice ? `: invoice ${esc(s.invoice.number)}${s.invoice.sentAt ? ' sent' : ' made'}` : '. Send the invoice'}. If it's paid after the start day, the plan moves so no days are lost.</span>
+    <div class="item-actions"><button class="small primary" data-plan-invoice="${s.id}">🧾 ${s.invoice ? 'Invoice' : 'Send invoice'}</button>
+      <button class="small ghost" data-plan-start="${s.id}">${icon('check')} Paid · start plan</button>
+      <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} Part payment</button>
+      <button class="small ghost" data-plan-cancel="${s.id}">${icon('x')} Cancel</button>
       ${contactButtons(c.phone, msg)}</div></div>`
+}
+
+/** Wires the buttons rendered by waitingCard. */
+export function bindPlanCards(list, root = view()) {
+  const find = (id) => list.find((x) => x.id === id)
+  root.querySelectorAll('[data-plan-invoice]').forEach((b) => (b.onclick = () => openPlanInvoice(find(b.dataset.planInvoice))))
+  root.querySelectorAll('[data-plan-pay]').forEach((b) => (b.onclick = () => {
+    const s = find(b.dataset.planPay)
+    recordPayment('subscription', s.id, s.price, s.settlement.paidAmount, s.settlement.method)
+  }))
+  root.querySelectorAll('[data-plan-start]').forEach((b) => (b.onclick = () => {
+    const s = find(b.dataset.planStart)
+    if (!confirm(`Mark ${rupees(s.price)} received by UPI and start this plan? The customer is told it's confirmed.`)) return
+    save(() => startPlan(s), 'Paid and started, customer notified')
+  }))
+  root.querySelectorAll('[data-plan-cancel]').forEach((b) => (b.onclick = () => {
+    const s = find(b.dataset.planCancel)
+    if (!confirm(`Cancel ${s.customer.name}'s ${s.mealPlanName} from ${fmtDay(s.startDate)}? The customer is told.`)) return
+    save(() => api(`/admin/subscriptions/${s.id}`, { method: 'PATCH', body: { status: 'CANCELLED' } }), 'Plan cancelled, customer notified')
+  }))
 }
 
 export async function subscriptions() {
@@ -86,15 +109,8 @@ export async function subscriptions() {
     sel.addEventListener('change', () => save(() => api(`/admin/subscriptions/${sel.dataset.sub}`, { method: 'PATCH', body: { status: sel.value } }), 'Subscription updated')),
   )
   view().querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => {
-    const s = [...(all || []), ...waiting].find((x) => x.id === b.dataset.pay)
+    const s = all.find((x) => x.id === b.dataset.pay)
     recordPayment('subscription', s.id, s.price, s.settlement.paidAmount, s.settlement.method)
   }))
-  view().querySelectorAll('[data-start]').forEach((b) => (b.onclick = () => {
-    const s = waiting.find((x) => x.id === b.dataset.start)
-    if (!confirm(`Mark ${rupees(s.price)} received by UPI and start this plan? The customer is told it's confirmed.`)) return
-    save(
-      () => api(`/admin/subscriptions/${s.id}`, { method: 'PATCH', body: { status: 'ACTIVE', paidAmount: s.price, paymentMethod: s.settlement.method || 'UPI' } }),
-      'Paid and started, customer notified',
-    )
-  }))
+  bindPlanCards(waiting)
 }

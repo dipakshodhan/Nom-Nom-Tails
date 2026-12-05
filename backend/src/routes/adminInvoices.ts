@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { communityMealSettings } from '../community.js'
 import { one, query, tx } from '../db.js'
 import { notFound, ok, parse } from '../http.js'
-import { invoiceSettings, invoiceSettingsSchema, issueInvoice, renderInvoicePdf, sampleInvoice, whatsappText, type InvoiceData } from '../invoices.js'
+import { invoiceSettings, invoiceSettingsSchema, issueInvoice, issuePlanInvoice, renderInvoicePdf, sampleInvoice, whatsappText, type InvoiceData } from '../invoices.js'
 import { rupeePrice } from '../money.js'
 import { notifyAdmins, rupeesText } from '../notify.js'
 import { invoiceUrl } from '../serializers.js'
@@ -61,10 +61,16 @@ adminInvoicesRouter.put('/community-meal', async (req, res) => {
 
 /** What the admin app needs to send an invoice: number, PDF link and a ready WhatsApp message. */
 async function invoiceJson(inv: any) {
-  const o = await one(
-    `SELECT o.total_amount, o.paid_amount, o.address, u.name, u.phone FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1`,
-    [inv.order_id],
-  )
+  // An order's invoice, or a meal plan's: both carry the total, what's paid, and who to send it to.
+  const o = inv.subscription_id
+    ? await one(
+        `SELECT s.price AS total_amount, s.paid_amount, u.name,
+                COALESCE(NULLIF(u.phone, ''), (SELECT a.phone FROM addresses a WHERE a.user_id = s.user_id ORDER BY a.updated_at DESC LIMIT 1)) AS phone,
+                (SELECT jsonb_build_object('fullName', a.full_name) FROM addresses a WHERE a.user_id = s.user_id ORDER BY a.updated_at DESC LIMIT 1) AS address
+           FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE s.id = $1`,
+        [inv.subscription_id],
+      )
+    : await one(`SELECT o.total_amount, o.paid_amount, o.address, u.name, u.phone FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1`, [inv.order_id])
   const data = inv.data as InvoiceData
   const url = invoiceUrl(inv.token)
   const due = Math.max(0, data.total - o.paid_amount)
@@ -110,6 +116,37 @@ adminInvoicesRouter.post('/orders/:id/invoice/sent', async (req, res) => {
     body: `${inv.number} · ${json.due ? `${rupeesText(json.due)} to collect` : 'paid'}`,
     orderId: req.params.id,
     customerId: o.user_id,
+    actorId: req.user!.id,
+  })
+  ok(res, json)
+})
+
+// ---- Meal plans (owner only): a new plan waits for payment like an order, so it gets an invoice too. ----
+
+adminInvoicesRouter.get('/subscriptions/:id/invoice', async (req, res) => {
+  const inv = await one('SELECT * FROM invoices WHERE subscription_id = $1', [req.params.id])
+  if (!inv) throw notFound('This plan has no invoice yet.')
+  ok(res, await invoiceJson(inv))
+})
+
+/** Creates the plan's invoice, or refreshes it with the same number. */
+adminInvoicesRouter.post('/subscriptions/:id/invoice', async (req, res) => {
+  const inv = await tx((db) => issuePlanInvoice(req.params.id, db))
+  ok(res, await invoiceJson(inv), 201)
+})
+
+adminInvoicesRouter.post('/subscriptions/:id/invoice/sent', async (req, res) => {
+  const inv = await one('UPDATE invoices SET sent_at = now() WHERE subscription_id = $1 RETURNING *', [req.params.id])
+  if (!inv) throw notFound('This plan has no invoice yet.')
+  const json = await invoiceJson(inv)
+  const s = await one('SELECT s.user_id, u.name FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE s.id = $1', [req.params.id])
+  await notifyAdmins({
+    type: 'INVOICE_SENT',
+    title: `Plan invoice sent · ${s.name}`,
+    body: `${inv.number} · ${json.due ? `${rupeesText(json.due)} to collect` : 'paid'}`,
+    area: 'owner',
+    subscriptionId: req.params.id,
+    customerId: s.user_id,
     actorId: req.user!.id,
   })
   ok(res, json)

@@ -38,7 +38,7 @@ function orderNumber(id: string) {
   return id.replace('ord', '').toUpperCase().slice(0, 8)
 }
 
-function OrderCard({ order, onReorder, busy, onPaid }: { order: Order; onReorder: (o: Order) => void; busy: boolean; onPaid: () => void }) {
+function OrderCard({ order, onReorder, busy, onPaid, onCancel }: { order: Order; onReorder: (o: Order) => void; busy: boolean; onPaid: () => void; onCancel: (o: Order) => void }) {
   const settledPending = order.status === 'PENDING' && order.settlement?.status === 'SETTLED'
   const status = settledPending
     ? { label: 'Awaiting confirmation', className: STATUS_STYLES.PENDING.className }
@@ -96,6 +96,11 @@ function OrderCard({ order, onReorder, busy, onPaid }: { order: Order; onReorder
           className="mb-3"
         />
       )}
+      {awaitingPayment && !order.settlement?.paidAmount && (
+        <button onClick={() => onCancel(order)} className="block text-xs font-semibold text-gray-500 underline mb-3">
+          Cancel this order
+        </button>
+      )}
       {order.invoice && (
         <a
           href={order.invoice.url}
@@ -135,6 +140,15 @@ export default function Orders() {
   // After paying online the order shows as paid and confirmed (the server already moved it).
   const reload = () => {
     if (token) ordersApi.listMine(token).then(setOrders).catch(() => {})
+  }
+  const cancel = async (o: Order) => {
+    if (!token || !window.confirm('Cancel this order? Nothing is due once it’s cancelled.')) return
+    try {
+      await ordersApi.cancel(token, o.id)
+      reload()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Could not cancel. Please message us on WhatsApp.')
+    }
   }
 
   useEffect(() => {
@@ -228,7 +242,7 @@ export default function Orders() {
             )}
           </div>
         ) : (
-          visible.map((o) => <OrderCard key={o.id} order={o} onReorder={reorder} busy={busy === o.id} onPaid={reload} />)
+          visible.map((o) => <OrderCard key={o.id} order={o} onReorder={reorder} busy={busy === o.id} onPaid={reload} onCancel={cancel} />)
         )}
       </div>
     </div>
