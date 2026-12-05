@@ -2,9 +2,12 @@
 import {
   addDays, api, barChart, download, empty, esc, fmtDay, fmtTime, icon, pageHead, plural, refresh, rupees, save, stat, statusLabel, telLink, toast, todayIST, view, waLink,
 } from '../lib.js'
+import { openPlanInvoice, startPlan } from './invoices.js'
 import { recordPayment } from './orders.js'
 
 let range = 7
+/** A meal plan booked but not paid yet: it needs its invoice sent and starting once paid. */
+const newPlan = (x) => x.kind === 'subscription' && x.status === 'PENDING'
 let show = 'overdue'
 
 export async function payments() {
@@ -38,7 +41,9 @@ export async function payments() {
         <div style="text-align:right"><div class="amount">${rupees(x.due)}</div>${x.overdue ? '<span class="pill warn">Overdue</span>' : '<span class="pill">Not due yet</span>'}</div></div>
         ${x.paidAmount ? `<span class="item-sub">${rupees(x.paidAmount)} of ${rupees(x.totalAmount)} paid</span>` : ''}
         <div class="item-actions">
-          <button class="small primary" data-pay="${x.kind}:${x.id}">${icon('rupee')} Record payment</button>
+          ${newPlan(x) ? `<button class="small primary" data-plan-invoice="${x.id}">🧾 Send invoice</button>
+          <button class="small ghost" data-plan-start="${x.id}">${icon('check')} Paid · start plan</button>` : ''}
+          <button class="small ${newPlan(x) ? 'ghost' : 'primary'}" data-pay="${x.kind}:${x.id}">${icon('rupee')} ${newPlan(x) ? 'Part payment' : 'Record payment'}</button>
           ${waLink(x.customer.phone, msg) ? `<a class="btn small ghost" href="${waLink(x.customer.phone, msg)}" target="_blank" rel="noopener">${icon('message')} WhatsApp reminder</a>` : ''}
           <button class="small ghost" data-remind="${x.kind}:${x.id}">${icon('bell')} App reminder</button>
           ${telLink(x.customer.phone) ? `<a class="btn small ghost" href="${telLink(x.customer.phone)}">${icon('phone')} Call</a>` : ''}
@@ -56,6 +61,16 @@ export async function payments() {
     const [kind, id] = b.dataset.pay.split(':')
     const x = p.pending.find((y) => y.id === id)
     recordPayment(kind, id, x.totalAmount, x.paidAmount, null)
+  }))
+  const plan = (id) => {
+    const x = p.pending.find((y) => y.id === id)
+    return { id, customer: x.customer, price: x.totalAmount, status: x.status, mealPlanName: x.label, settlement: { paidAmount: x.paidAmount, method: null } }
+  }
+  view().querySelectorAll('[data-plan-invoice]').forEach((b) => (b.onclick = () => openPlanInvoice(plan(b.dataset.planInvoice))))
+  view().querySelectorAll('[data-plan-start]').forEach((b) => (b.onclick = () => {
+    const s = plan(b.dataset.planStart)
+    if (!confirm(`Mark ${rupees(s.price)} received by UPI and start this plan? The customer is told it's confirmed.`)) return
+    save(() => startPlan(s), 'Paid and started, customer notified')
   }))
   view().querySelectorAll('[data-remind]').forEach((b) => (b.onclick = () => {
     const [kind, id] = b.dataset.remind.split(':')

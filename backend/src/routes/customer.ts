@@ -42,6 +42,46 @@ customerRouter.get('/orders', async (req, res) => {
   ok(res, await orders("WHERE o.user_id = $1 AND o.kind = 'FOOD'", [req.user!.id]))
 })
 
+/**
+ * The customer cancels an order (or meal sponsorship) that is still waiting for payment and has
+ * nothing paid on it. Once money has come in, cancelling (and any refund) stays with the owner.
+ */
+customerRouter.post('/orders/:id/cancel', async (req, res) => {
+  const userId = req.user!.id
+  await tx(async (db) => {
+    const o = await one('SELECT * FROM orders WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, userId], db)
+    if (!o) throw notFound('Order not found')
+    if (o.status === 'CANCELLED') return
+    if (o.status !== 'PENDING' || o.paid_amount > 0) {
+      throw badRequest('This order is already paid or on its way, so it can’t be cancelled here. Please message us on WhatsApp.')
+    }
+    // Any credit spent on it goes back to the customer.
+    if (o.credit_used > 0) await addCredit(userId, o.credit_used, 'Order cancelled, credit returned', o.id, db)
+    await query(
+      `UPDATE orders SET status = 'CANCELLED', total_amount = total_amount + credit_used, credit_used = 0, updated_at = now() WHERE id = $1`,
+      [o.id],
+      db,
+    )
+    await query("UPDATE campaign_contributions SET status = 'FAILED' WHERE order_id = $1", [o.id], db)
+    const sponsorship = o.kind === 'SPONSORSHIP'
+    await notify(userId, sponsorship ? 'SPONSORSHIP_CANCELLED' : 'ORDER_CANCELLED', sponsorship ? 'Sponsorship cancelled' : 'Order cancelled', sponsorship ? 'You cancelled your meal sponsorship. Nothing is due.' : 'You cancelled your order. Nothing is due.', db)
+    const who = await one('SELECT name FROM users WHERE id = $1', [userId], db)
+    await notifyAdmins(
+      {
+        type: sponsorship ? 'SPONSORSHIP_CANCELLED' : 'ORDER_CANCELLED',
+        title: `${sponsorship ? 'Sponsorship' : 'Order'} cancelled by ${who?.name ?? 'customer'}`,
+        body: sponsorship ? `#${o.id.slice(-6)} · ${o.community_meals} streetie meals` : `#${o.id.slice(-6)} for ${shortDay(o.delivery_date)} · ${rupeesText(o.total_amount)}`,
+        area: 'orders',
+        orderId: o.id,
+        customerId: userId,
+        actorId: userId,
+      },
+      db,
+    )
+  })
+  ok(res, (await orders('WHERE o.id = $1', [req.params.id]))[0])
+})
+
 // ---- Sponsor meals for streeties (no food order) ----
 
 customerRouter.get('/sponsorships', async (req, res) => {
@@ -359,7 +399,14 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   await assertDeliverable(addr.pin)
   const planName = withAddonsName(`${p.name} · ${portion.sizeName} · ${portion.styleLabel}`, addons)
   const endDate = addDays(body.startDate, price.days - 1)
-  const row = await tx(async (db) => {
+  const result = await tx(async (db) => {
+    const same = await sameNewPlan(
+      userId,
+      'product_id = $2 AND plan_name = $3 AND term = $4 AND start_date = $5 AND price = $6',
+      [p.id, planName, body.term, body.startDate, price.total],
+      db,
+    )
+    if (same) return { s: same, repeat: true }
     const s = await one(
       `INSERT INTO subscriptions (user_id, product_id, plan_name, term, portion, delivery_day, start_date, end_date, is_auto_renew, price, status)
        VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'PENDING') RETURNING *`,
@@ -369,9 +416,9 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
     const when = new Date(`${body.startDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
     await notify(userId, 'SUBSCRIPTION_CREATED', 'Plan booked, awaiting payment', `Your ${TERMS[body.term].label.toLowerCase()} ${p.name} from ${when} is booked. We'll WhatsApp you the details to pay, and confirm your plan once it's paid.`, db)
     await subscriptionBooked(s!, planName, userId, db)
-    return s
+    return { s, repeat: false }
   })
-  ok(res, subscription(row), 201)
+  ok(res, subscription(result.s), result.repeat ? 200 : 201)
 })
 
 customerRouter.post('/subscriptions', async (req, res) => {
@@ -397,7 +444,14 @@ customerRouter.post('/subscriptions', async (req, res) => {
     deliveryDay = (await one('SELECT day FROM time_slots WHERE id = $1', [body.timeSlotId]))?.day ?? null
   }
   if (!deliveryDay) throw badRequest('Choose a delivery day.', [{ path: 'deliveryDay', message: 'Choose a delivery day' }])
-  const row = await tx(async (db) => {
+  const result = await tx(async (db) => {
+    const same = await sameNewPlan(
+      req.user!.id,
+      'meal_plan_id = $2 AND delivery_day = $3 AND start_date = $4 AND end_date = $5',
+      [plan.id, deliveryDay, body.startDate, body.endDate],
+      db,
+    )
+    if (same) return { s: same, repeat: true }
     const s = await one(
       `INSERT INTO subscriptions (user_id, meal_plan_id, delivery_day, start_date, end_date, is_auto_renew, price, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING') RETURNING *`,
@@ -406,9 +460,56 @@ customerRouter.post('/subscriptions', async (req, res) => {
     )
     await notify(req.user!.id, 'SUBSCRIPTION_CREATED', 'Plan booked, awaiting payment', `Your ${plan.name} from ${shortDay(body.startDate)} is booked. We'll WhatsApp you the details to pay, and confirm your plan once it's paid.`, db)
     await subscriptionBooked(s!, plan.name, req.user!.id, db)
-    return s
+    return { s, repeat: false }
   })
-  ok(res, subscription({ ...row, meal_plan_name: plan.name }), 201)
+  ok(res, subscription({ ...result.s, meal_plan_name: plan.name }), result.repeat ? 200 : 201)
+})
+
+/**
+ * The same new plan booked again within a few minutes is a double tap (or a retried request), not a
+ * second plan: hand back the first one instead of booking it twice. Locks the customer's bookings,
+ * so two taps that arrive at the same moment can't both get through.
+ */
+async function sameNewPlan(userId: string, match: string, params: unknown[], db: Queryable) {
+  await query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan:${userId}`], db)
+  return one(
+    `SELECT * FROM subscriptions WHERE user_id = $1 AND status = 'PENDING' AND created_at > now() - interval '10 minutes' AND ${match}
+      ORDER BY created_at LIMIT 1`,
+    [userId, ...params],
+    db,
+  )
+}
+
+/** The customer cancels a plan that is still waiting for payment with nothing paid. After that it's the owner's call. */
+customerRouter.post('/subscriptions/:id/cancel', async (req, res) => {
+  const userId = req.user!.id
+  const row = await tx(async (db) => {
+    const s = await one('SELECT * FROM subscriptions WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, userId], db)
+    if (!s) throw notFound('Subscription not found')
+    if (s.status === 'CANCELLED') return s
+    if (s.status !== 'PENDING' || s.paid_amount > 0) {
+      throw badRequest('This plan is already paid, so it can’t be cancelled here. You can pause it, or message us on WhatsApp.')
+    }
+    const updated = await one("UPDATE subscriptions SET status = 'CANCELLED', updated_at = now() WHERE id = $1 RETURNING *", [s.id], db)
+    const name = s.plan_name ?? (await one('SELECT name FROM meal_plans WHERE id = $1', [s.meal_plan_id], db))?.name ?? 'Meal plan'
+    await notify(userId, 'SUBSCRIPTION_CANCELLED', 'Plan cancelled', 'You cancelled your meal plan. Nothing is due.', db)
+    const who = await one('SELECT name FROM users WHERE id = $1', [userId], db)
+    await notifyAdmins(
+      {
+        type: 'SUBSCRIPTION_CANCELLED',
+        title: `Plan cancelled by ${who?.name ?? 'customer'}`,
+        body: `${name} from ${shortDay(s.start_date)} · ${rupeesText(s.price)}`,
+        area: 'owner',
+        subscriptionId: s.id,
+        customerId: userId,
+        actorId: userId,
+      },
+      db,
+    )
+    return updated
+  })
+  const name = row.plan_name ?? (await one('SELECT name FROM meal_plans WHERE id = $1', [row.meal_plan_id]))?.name
+  ok(res, subscription({ ...row, meal_plan_name: name }))
 })
 
 /** Tells the admin app a new plan is waiting for payment. */

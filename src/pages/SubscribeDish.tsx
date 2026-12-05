@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiCheck, FiMapPin, FiRefreshCw } from 'react-icons/fi'
 import Toggle from '../components/Toggle'
@@ -45,6 +45,8 @@ export default function SubscribeDish() {
   const [startDate, setStartDate] = useState(tomorrow)
   const [autoRenew, setAutoRenew] = useState(false)
   const [busy, setBusy] = useState(false)
+  // A second tap before the button turns grey must not book the plan twice.
+  const sending = useRef(false)
   const [error, setError] = useState<{ text: string; code?: string } | null>(null)
   const [done, setDone] = useState<{ endDate: string; price: number } | null>(null)
 
@@ -68,7 +70,8 @@ export default function SubscribeDish() {
   const starts = Array.from({ length: 7 }, (_, i) => addDays(tomorrow, i))
 
   const subscribe = async () => {
-    if (!token || !size) return
+    if (!token || !size || sending.current) return
+    sending.current = true
     setBusy(true)
     setError(null)
     try {
@@ -84,6 +87,7 @@ export default function SubscribeDish() {
     } catch (e) {
       setError(e instanceof ApiError ? { text: e.message, code: e.code } : { text: 'Something went wrong. Please try again.' })
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }

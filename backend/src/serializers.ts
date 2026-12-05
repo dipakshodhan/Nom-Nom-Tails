@@ -217,6 +217,7 @@ export function subscription(r: any) {
     skippedDates: r.skipped_dates ?? [],
     settlement: { totalAmount: r.price, paidAmount: r.paid_amount ?? 0, status: r.payment_status ?? 'UNSETTLED', method: r.payment_method ?? null },
     createdAt: r.created_at,
+    ...(r.invoice_number !== undefined ? { invoice: r.invoice_number ? { number: r.invoice_number, sentAt: r.invoice_sent_at ?? null } : null } : {}),
     ...(r.user_name ? { customer: { id: r.user_id, name: r.user_name, email: r.user_email, phone: r.user_phone } } : {}),
   }
 }

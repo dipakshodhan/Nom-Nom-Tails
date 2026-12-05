@@ -87,6 +87,15 @@ export default function Subscriptions() {
   const reload = () => {
     if (token) subscriptionsApi.listMine(token).then(setSubs).catch(() => {})
   }
+  const cancel = async (s: Subscription) => {
+    if (!token || !window.confirm('Cancel this plan? Nothing is due once it’s cancelled.')) return
+    try {
+      await subscriptionsApi.cancel(token, s.id)
+      reload()
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Could not cancel. Please message us on WhatsApp.')
+    }
+  }
   const live = subs?.filter(isLive) ?? []
   const past = subs?.filter((s) => !isLive(s) && s.status !== 'PENDING') ?? []
 
@@ -118,6 +127,11 @@ export default function Subscriptions() {
               onPaid={reload}
               className="mt-3"
             />
+            {!s.settlement?.paidAmount && (
+              <button onClick={() => cancel(s)} className="block text-xs font-semibold text-gray-500 underline mt-3">
+                Cancel this plan
+              </button>
+            )}
           </div>
         ))}
         {subs === null ? (

@@ -473,8 +473,11 @@ adminRouter.get('/subscriptions', async (req, res) => {
   await resumeDuePauses()
   const status = typeof req.query.status === 'string' ? req.query.status : undefined
   const rows = await query(
-    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email,
+            COALESCE(NULLIF(u.phone, ''), (SELECT a.phone FROM addresses a WHERE a.user_id = s.user_id ORDER BY a.updated_at DESC LIMIT 1)) AS user_phone,
+            inv.number AS invoice_number, inv.sent_at AS invoice_sent_at
        FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
+       LEFT JOIN invoices inv ON inv.subscription_id = s.id
       ${status ? 'WHERE s.status = $1' : ''} ORDER BY s.created_at DESC LIMIT 500`,
     status ? [status] : [],
   )
@@ -503,7 +506,9 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
     const paid = body.paidAmount ?? current.paid_amount
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
     const paymentStatus = paid >= current.price ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
-    const nextStatus = body.status ?? current.status
+    // The owner recording the full amount on a new plan starts it, the same as "Paid · start plan".
+    const autoStart = body.status === undefined && current.status === 'PENDING' && paymentStatus === 'SETTLED' && req.user!.role === 'ADMIN'
+    const nextStatus = autoStart ? 'ACTIVE' : (body.status ?? current.status)
     let startDate = current.start_date
     let endDate = body.endDate ?? current.end_date
     // A new plan waits for payment, like an order: it starts only once it's paid in full.
@@ -553,12 +558,13 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
     return { current, updated: updated! }
   })
   const current = row.current
-  if (body.status && body.status !== current.status) {
-    if (body.status === 'ACTIVE' && current.status === 'PENDING') {
+  const newStatus = row.updated.status
+  if (newStatus !== current.status) {
+    if (newStatus === 'ACTIVE' && current.status === 'PENDING') {
       const u = row.updated
       await notify(current.user_id, 'SUBSCRIPTION_ACTIVE', 'Payment received, plan confirmed', `Thank you! Your meal plan is confirmed. Fresh meals start on ${shortDay(u.start_date)} and run until ${shortDay(u.end_date)}.`)
     } else {
-      await notify(current.user_id, `SUBSCRIPTION_${body.status}`, 'Subscription updated', `Your subscription is now ${statusLabelText(body.status)}.`)
+      await notify(current.user_id, `SUBSCRIPTION_${newStatus}`, 'Subscription updated', `Your subscription is now ${statusLabelText(newStatus)}.`)
     }
   }
   ok(res, subscription(row.updated))

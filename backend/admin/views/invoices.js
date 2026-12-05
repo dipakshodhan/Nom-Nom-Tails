@@ -6,19 +6,49 @@ import { $, api, esc, fieldHtml, fmtDate, getToken, icon, isOwner, pageHead, ref
 
 const dialog = () => $('#dialog')
 
+/** What the invoice panel needs to know about an order or a meal plan. */
+function orderTarget(order) {
+  return {
+    base: `/admin/orders/${order.id}`,
+    name: order.customer.name,
+    canConfirm: order.status !== 'CANCELLED',
+    paidLabel: 'Payment received · confirm order',
+    paidQuestion: `Mark ${rupees(order.settlement.totalAmount)} received by UPI and confirm the order? The customer is told it's confirmed.`,
+    paidToast: 'Paid and confirmed, customer notified',
+    onPaid: () => confirmPaid(order),
+  }
+}
+
+function planTarget(plan) {
+  return {
+    base: `/admin/subscriptions/${plan.id}`,
+    name: plan.customer.name,
+    canConfirm: plan.status === 'PENDING',
+    paidLabel: 'Payment received · start plan',
+    paidQuestion: `Mark ${rupees(plan.price)} received by UPI and start this plan? The customer is told it's confirmed.`,
+    paidToast: 'Paid and started, customer notified',
+    onPaid: () => startPlan(plan),
+  }
+}
+
 /** Opens the invoice panel for an order: create, send on WhatsApp, share the PDF, confirm payment. */
-export async function openInvoice(order) {
+export const openInvoice = (order) => openFor(orderTarget(order))
+
+/** The same for a new meal plan ({ id, customer, price, status, settlement }): send the invoice, then start it once paid. */
+export const openPlanInvoice = (plan) => openFor(planTarget(plan))
+
+async function openFor(target) {
   let inv
   try {
-    inv = await api(`/admin/orders/${order.id}/invoice`, { method: 'POST' })
+    inv = await api(`${target.base}/invoice`, { method: 'POST' })
   } catch (err) {
     toast(err.message)
     return
   }
-  showInvoice(order, inv)
+  showInvoice(target, inv)
 }
 
-function showInvoice(order, inv) {
+function showInvoice(target, inv) {
   const form = $('#dialog-form')
   const paid = inv.due === 0
   const wa = waLink(inv.phone, inv.whatsappText)
@@ -29,7 +59,7 @@ function showInvoice(order, inv) {
   form.innerHTML = `<div class="dialog-head"><h3>Invoice ${esc(inv.number)}</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">
       <dl class="kv">
-        <dt class="muted">Customer</dt><dd>${esc(order.customer.name)}${inv.phone ? ` · ${esc(inv.phone)}` : ''}</dd>
+        <dt class="muted">Customer</dt><dd>${esc(target.name)}${inv.phone ? ` · ${esc(inv.phone)}` : ''}</dd>
         <dt class="muted">Total</dt><dd><b>${rupees(inv.total)}</b>${gst ? ` <span class="muted">incl. GST ${rupees(gst.cgst + gst.sgst + gst.igst)}</span>` : ''}</dd>
         <dt class="muted">Status</dt><dd>${paid ? '<span class="pill s-settled">Paid</span>' : `<span class="pill s-unsettled">${rupees(inv.due)} due</span>`}${inv.sentAt ? ` <span class="muted">sent ${esc(fmtDate(inv.sentAt))}</span>` : ''}</dd>
       </dl>
@@ -37,7 +67,7 @@ function showInvoice(order, inv) {
       ${!inv.upiId && !paid ? `<p class="callout">${icon('alert')} <span>No UPI QR code yet: add your UPI ID${isOwner() ? ' in <a href="#/invoice-settings">Invoice settings</a>' : ' (ask the owner)'}.</span></p>` : ''}
       <div class="invoice-actions">
         ${canShare ? `<button type="button" id="inv-share" disabled>${icon('share')} <span>Preparing PDF…</span></button>` : ''}
-        ${wa ? `<a class="btn ${canShare ? 'ghost' : ''}" id="inv-wa" href="${wa}" target="_blank" rel="noopener">${icon('message')} WhatsApp message + link</a>` : '<span class="muted">No phone number on this order.</span>'}
+        ${wa ? `<a class="btn ${canShare ? 'ghost' : ''}" id="inv-wa" href="${wa}" target="_blank" rel="noopener">${icon('message')} WhatsApp message + link</a>` : '<span class="muted">No phone number saved for this customer. Use Send PDF or Copy message.</span>'}
         <a class="btn ghost" id="inv-download" href="${esc(pdfPath(inv.url))}" download="${esc(fileName)}">${icon('download')} Download PDF</a>
         <a class="btn ghost" href="${esc(pdfPath(inv.url))}" target="_blank" rel="noopener">${icon('printer')} Open</a>
         <button type="button" class="ghost" id="inv-copy">Copy message</button>
@@ -45,14 +75,14 @@ function showInvoice(order, inv) {
       <p class="muted" style="margin:0">${canShare
         ? '“Send PDF on WhatsApp” attaches the invoice PDF with the payment message: pick WhatsApp, then the customer. “WhatsApp message + link” opens their chat with the message and a link to the PDF typed in.'
         : 'This device can’t attach files from the browser. Tap “WhatsApp message + link” to open the customer’s chat with the invoice link and UPI details typed in, or download the PDF and attach it in WhatsApp.'}</p>
-      ${!paid && order.status !== 'CANCELLED' ? `<button type="button" id="inv-paid" class="confirm-paid">${icon('check')} Payment received · confirm order</button>` : ''}
+      ${!paid && target.canConfirm ? `<button type="button" id="inv-paid" class="confirm-paid">${icon('check')} ${esc(target.paidLabel)}</button>` : ''}
       <button type="button" class="ghost small" id="inv-refresh">Refresh invoice</button>
       <span class="help muted">Refresh after changing the order or your invoice settings. The invoice number stays the same.</span>
     </div>
     <div class="dialog-actions"><button value="cancel" class="ghost" formnovalidate>Close</button></div>`
   if (!dialog().open) dialog().showModal()
 
-  const markSent = () => api(`/admin/orders/${order.id}/invoice/sent`, { method: 'POST' }).catch(() => {})
+  const markSent = () => api(`${target.base}/invoice/sent`, { method: 'POST' }).catch(() => {})
   $('#inv-wa')?.addEventListener('click', markSent)
   $('#inv-copy').onclick = async () => {
     try {
@@ -99,18 +129,18 @@ function showInvoice(order, inv) {
   $('#inv-download').addEventListener('click', markSent)
   $('#inv-refresh').onclick = async () => {
     try {
-      showInvoice(order, await api(`/admin/orders/${order.id}/invoice`, { method: 'POST' }))
+      showInvoice(target, await api(`${target.base}/invoice`, { method: 'POST' }))
       toast('Invoice refreshed')
     } catch (err) {
       toast(err.message)
     }
   }
   $('#inv-paid')?.addEventListener('click', async () => {
-    if (!confirm(`Mark ${rupees(order.settlement.totalAmount)} received by UPI and confirm the order? The customer is told it's confirmed.`)) return
+    if (!confirm(target.paidQuestion)) return
     try {
-      await confirmPaid(order)
+      await target.onPaid()
       dialog().close()
-      toast('Paid and confirmed, customer notified')
+      toast(target.paidToast)
       refresh()
     } catch (err) {
       toast(err.message)
@@ -139,6 +169,11 @@ export function confirmPaid(order, method = 'UPI') {
   const body = { paidAmount: order.settlement.totalAmount, paymentMethod: order.settlement.method || method }
   if (order.status === 'PENDING') body.status = 'CONFIRMED'
   return api(`/admin/orders/${order.id}`, { method: 'PATCH', body })
+}
+
+/** Records a new plan's full price as received and starts it (moved to tomorrow if paid after its start day). */
+export function startPlan(plan, method = 'UPI') {
+  return api(`/admin/subscriptions/${plan.id}`, { method: 'PATCH', body: { status: 'ACTIVE', paidAmount: plan.price, paymentMethod: plan.settlement?.method || method } })
 }
 
 // ---- Invoice settings page (owner only) ----

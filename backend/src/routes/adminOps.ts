@@ -349,7 +349,8 @@ adminOpsRouter.get('/payments', async (req, res) => {
     ),
     query(
       `SELECT s.id, s.start_date, s.end_date, s.status, s.price, s.paid_amount, s.user_id, COALESCE(s.plan_name, m.name) AS plan_name,
-              u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+              u.name AS user_name, u.email AS user_email,
+              COALESCE(NULLIF(u.phone, ''), (SELECT a.phone FROM addresses a WHERE a.user_id = s.user_id ORDER BY a.updated_at DESC LIMIT 1)) AS user_phone
          FROM subscriptions s JOIN users u ON u.id = s.user_id LEFT JOIN meal_plans m ON m.id = s.meal_plan_id
         WHERE s.status IN ('PENDING', 'ACTIVE', 'PAUSED') AND s.paid_amount < s.price
         ORDER BY s.start_date LIMIT 300`,

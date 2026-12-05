@@ -71,7 +71,14 @@ export function createApp() {
   // Invoice PDFs, by their unguessable link (sent to the customer on WhatsApp). The paid mark is live.
   app.get('/invoices/:file', async (req, res) => {
     const token = /^([A-Za-z0-9_-]{16,64})\.pdf$/.exec(req.params.file)?.[1]
-    const inv = token && (await pool.query('SELECT i.data, o.paid_amount, o.status FROM invoices i JOIN orders o ON o.id = i.order_id WHERE i.token = $1', [token])).rows[0]
+    const inv = token && (
+        await pool.query(
+          `SELECT i.data, COALESCE(o.paid_amount, s.paid_amount) AS paid_amount, COALESCE(o.status, s.status) AS status
+             FROM invoices i LEFT JOIN orders o ON o.id = i.order_id LEFT JOIN subscriptions s ON s.id = i.subscription_id
+            WHERE i.token = $1`,
+          [token],
+        )
+      ).rows[0]
     if (!inv || inv.status === 'CANCELLED') throw notFound('Invoice not found')
     const pdf = await renderInvoicePdf(inv.data, inv.paid_amount)
     res.setHeader('Content-Type', 'application/pdf')

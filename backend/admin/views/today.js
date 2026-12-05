@@ -1,10 +1,11 @@
 // Today: what needs doing now, at a glance.
 import { confirmPaid, openInvoice } from './invoices.js'
-import { addDays, api, barChart, esc, fmtDay, icon, plural, rupees, save, stat, todayIST, view } from '../lib.js'
+import { bindPlanCards, waitingCard } from './subscriptions.js'
+import { addDays, api, barChart, esc, fmtDay, icon, isOwner, plural, rupees, save, stat, todayIST, view } from '../lib.js'
 
 export async function today() {
   const t = todayIST()
-  const [stats, run, kitchen, pay, cal, pending, sales, stockAlerts] = await Promise.all([
+  const [stats, run, kitchen, pay, cal, pending, sales, stockAlerts, plans] = await Promise.all([
     api('/admin/stats'),
     api(`/admin/deliveries?date=${t}`),
     api(`/admin/kitchen?date=${addDays(t, 1)}`),
@@ -14,6 +15,8 @@ export async function today() {
     api('/admin/sales?days=7'),
     // Low stock (owner only; a failure here shouldn't stop the page).
     api('/admin/stock/alerts').catch(() => null),
+    // New meal plans waiting for payment (owner only).
+    isOwner() ? api('/admin/subscriptions?status=PENDING').catch(() => []) : [],
   ])
   const hour = Number(new Date(Date.now() + 330 * 60000).toISOString().slice(11, 13))
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -51,6 +54,9 @@ export async function today() {
       </a>` : ''}
     </div>
 
+    ${plans.length ? `<div class="section-title"><h2>New meal plans waiting for payment</h2><a href="#/subscriptions">All plans</a></div>
+    <div class="list" style="margin-bottom:18px">${plans.map(waitingCard).join('')}</div>` : ''}
+
     <div class="section-title"><h2>New orders waiting for payment</h2><a href="#/orders">All orders</a></div>
     <div class="list">${
       pending.length
@@ -72,6 +78,7 @@ export async function today() {
       ${barChart(sales.daily.map((d) => ({ label: new Date(d.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short' }), value: d.revenue })), { height: 120, highlightLast: true })}
     </div>`
   view().querySelectorAll('[data-invoice]').forEach((b) => (b.onclick = () => openInvoice(pending.find((o) => o.id === b.dataset.invoice))))
+  bindPlanCards(plans)
   view().querySelectorAll('[data-confirm]').forEach((b) =>
     (b.onclick = () => {
       const o = pending.find((x) => x.id === b.dataset.confirm)
