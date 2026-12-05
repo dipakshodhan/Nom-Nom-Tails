@@ -25,16 +25,23 @@ function followCard(s, note) {
 export function waitingCard(s) {
   const c = s.customer
   const due = Math.max(0, s.price - s.settlement.paidAmount)
+  // Paid in full but not started (paid before this button existed, or recorded elsewhere): just start it.
+  const paid = due === 0
   const msg = `Hi ${c.name.split(' ')[0]}, thank you for booking ${s.mealPlanName} with Nom Nom Tails! 🐾 Please pay ${rupees(due)} by UPI and we'll confirm your plan straight away.`
   return `<div class="item"><div class="item-top"><div><h3><a href="#/customer/${c.id}">${esc(c.name)}</a></h3>
     <span class="item-sub">📅 Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
-    <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${s.invoice ? '<span class="pill">Invoice made</span>' : '<span class="pill s-unsettled">No invoice yet</span>'}</div></div>
-    <span class="item-sub await">⏳ Waiting for payment${s.settlement.paidAmount ? `: ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : s.invoice ? `: invoice ${esc(s.invoice.number)}${s.invoice.sentAt ? ' sent' : ' made'}` : '. Send the invoice'}. If it's paid after the start day, the plan moves so no days are lost.</span>
-    <div class="item-actions"><button class="small primary" data-plan-invoice="${s.id}">🧾 ${s.invoice ? 'Invoice' : 'Send invoice'}</button>
+    <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${paid ? '<span class="pill s-settled">Paid</span>' : s.invoice ? '<span class="pill">Invoice made</span>' : '<span class="pill s-unsettled">No invoice yet</span>'}</div></div>
+    ${paid
+      ? `<span class="item-sub await">✅ Paid in full${s.settlement.method ? ` by ${esc(s.settlement.method)}` : ''}. Tap “Start plan” so it shows in Kitchen and Deliveries.</span>`
+      : `<span class="item-sub await">⏳ Waiting for payment${s.settlement.paidAmount ? `: ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : s.invoice ? `: invoice ${esc(s.invoice.number)}${s.invoice.sentAt ? ' sent' : ' made'}` : '. Send the invoice'}. If it's paid after the start day, the plan moves so no days are lost.</span>`}
+    <div class="item-actions">${paid
+      ? `<button class="small primary" data-plan-start="${s.id}">${icon('check')} Start plan</button>
+      <button class="small ghost" data-plan-invoice="${s.id}">🧾 Invoice</button>`
+      : `<button class="small primary" data-plan-invoice="${s.id}">🧾 ${s.invoice ? 'Invoice' : 'Send invoice'}</button>
       <button class="small ghost" data-plan-start="${s.id}">${icon('check')} Paid · start plan</button>
-      <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} Part payment</button>
+      <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} Part payment</button>`}
       <button class="small ghost" data-plan-cancel="${s.id}">${icon('x')} Cancel</button>
-      ${contactButtons(c.phone, msg)}</div></div>`
+      ${contactButtons(c.phone, paid ? `Hi ${c.name.split(' ')[0]}, this is Nom Nom Tails about your ${s.mealPlanName}.` : msg)}</div></div>`
 }
 
 /** Wires the buttons rendered by waitingCard. */
@@ -47,7 +54,8 @@ export function bindPlanCards(list, root = view()) {
   }))
   root.querySelectorAll('[data-plan-start]').forEach((b) => (b.onclick = () => {
     const s = find(b.dataset.planStart)
-    if (!confirm(`Mark ${rupees(s.price)} received by UPI and start this plan? The customer is told it's confirmed.`)) return
+    const paid = s.settlement.paidAmount >= s.price
+    if (!confirm(paid ? `Start ${s.customer.name}'s plan? The customer is told it's confirmed.` : `Mark ${rupees(s.price)} received by UPI and start this plan? The customer is told it's confirmed.`)) return
     save(() => startPlan(s), 'Paid and started, customer notified')
   }))
   root.querySelectorAll('[data-plan-cancel]').forEach((b) => (b.onclick = () => {
