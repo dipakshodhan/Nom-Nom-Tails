@@ -53,7 +53,7 @@ export default function Home() {
         setError('')
       })
       .catch(() => {
-        if (menuCache === null) setError('Failed to load products. Please try again.')
+        if (menuCache === null) setError("Couldn't load the menu. Please try again.")
       })
       .finally(() => setLoading(false))
   }, [])
@@ -156,7 +156,7 @@ export default function Home() {
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input
             type="text"
-            placeholder="Search products..."
+            placeholder="Search dishes…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-10 py-3 md:py-3.5 bg-white rounded-2xl border border-gray-100 shadow-sm text-sm md:text-base outline-none focus:border-orange-300 focus:ring-4 focus:ring-orange-100 transition-all"
@@ -189,7 +189,7 @@ export default function Home() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-16">
             <p className="text-4xl mb-3">🐶</p>
-            <p className="text-gray-500">{search ? `No products found for "${search}"` : 'No products available yet.'}</p>
+            <p className="text-gray-500">{search ? `No dishes match "${search}"` : 'New dishes are on the way.'}</p>
           </div>
         ) : (
           <>

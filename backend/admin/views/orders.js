@@ -127,8 +127,8 @@ export async function orders() {
     <div class="chips">${chips.map(([v, l]) => `<button class="chip ${(v === 'SPONSORSHIP' ? filter.kind === v : !filter.kind && v === filter.status) ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
       <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
-      <input type="date" id="f-from" value="${filter.from}" aria-label="Delivery from">
-      <input type="date" id="f-to" value="${filter.to}" aria-label="Delivery to">
+      <label class="toolbar-date">Delivery from<input type="date" id="f-from" value="${filter.from}"></label>
+      <label class="toolbar-date">to<input type="date" id="f-to" value="${filter.to}"></label>
       <button id="f-go" class="ghost">${icon('search')} Filter</button>
     </div>
     <div class="list">${list.map((o) => orderCard(o)).join('') || '<div class="empty"><span>🐾</span><p>No orders match.</p></div>'}</div>`

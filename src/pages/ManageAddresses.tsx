@@ -145,7 +145,7 @@ export default function ManageAddresses() {
             )}
             {formOpen && (
               <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4">
-                <h3 className="text-sm font-bold text-gray-800 mb-4">{editingId ? 'Edit Address' : 'Add New Address'}</h3>
+                <h3 className="text-sm font-bold text-gray-800 mb-4">{editingId ? 'Edit address' : 'Add new address'}</h3>
                 <div className="flex gap-2 mb-4">
                   {(Object.keys(ADDRESS_TYPES) as AddressType[]).map((t) => (
                     <button
@@ -204,7 +204,7 @@ export default function ManageAddresses() {
                     ) : saving ? (
                       'Saving…'
                     ) : (
-                      'Save Address'
+                      'Save address'
                     )}
                   </button>
                 </div>

@@ -33,7 +33,9 @@ export function slotLabel(s: { day: string; start_time: string; end_time: string
 /** Whole months a subscription covers (meal plan prices are per month), at least 1. */
 export function monthsBetween(start: string, end: string) {
   const days = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000
-  return Math.max(1, Math.round(days / 30.44))
+  // Any part of a month is charged as a month, so a 45-day plan can't be booked at the one-month price.
+  // Three days of slack keep calendar months (28 to 31 days, as the app picks them) at their own count.
+  return Math.max(1, Math.ceil((days - 3) / 30.44))
 }
 
 /** Adds whole days to a YYYY-MM-DD date. */

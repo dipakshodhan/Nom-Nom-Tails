@@ -7,10 +7,10 @@ const loadPrefs = notificationPrefs
 const permission = () => ('Notification' in window ? Notification.permission : 'unsupported')
 
 const OPTIONS: { key: keyof Prefs; label: string; description: string }[] = [
-  { key: 'orderUpdates', label: 'Order Updates', description: 'Get notified when your order status changes' },
-  { key: 'deliveryUpdates', label: 'Delivery Updates', description: 'Track your delivery in real time' },
-  { key: 'promotions', label: 'Promotions & Offers', description: 'Discounts, deals, and special offers' },
-  { key: 'newDishes', label: 'New Dishes', description: 'Be the first to know when new meals are added' },
+  { key: 'orderUpdates', label: 'Order updates', description: 'When your order is confirmed, cooked or changes' },
+  { key: 'deliveryUpdates', label: 'Delivery updates', description: 'When your meals are on the way and delivered' },
+  { key: 'promotions', label: 'Offers', description: 'Discounts and special deals' },
+  { key: 'newDishes', label: 'New dishes', description: 'Be first to hear about new meals' },
 ]
 
 export default function NotificationSettings() {

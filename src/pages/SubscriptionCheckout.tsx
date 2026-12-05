@@ -172,7 +172,7 @@ export default function SubscriptionCheckout() {
       </div>
 
       <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 mb-4">
-        <p className="text-sm font-semibold text-gray-800 mb-3">Subscription Duration</p>
+        <p className="text-sm font-semibold text-gray-800 mb-3">Plan length</p>
         <div className="flex gap-2 mb-3">
           {DURATIONS.map((d) => (
             <button

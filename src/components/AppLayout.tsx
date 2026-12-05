@@ -22,10 +22,12 @@ export default function AppLayout() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopNav />
+      {/* On phones the round install button sits only on Home: elsewhere it would cover the page header's
+          own buttons (Share, search). Account > Install app and the install banner cover the other pages. */}
       {canInstall && (
         <button
           onClick={() => setShowInstall(true)}
-          className="fixed right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-30 bg-cocoa hover:bg-cocoa-soft text-white w-10 h-10 rounded-full shadow-lg flex items-center justify-center transition-colors animate-pop md:top-auto md:bottom-6 md:right-6 md:w-12 md:h-12"
+          className={`${pathname === '/' ? 'flex' : 'hidden md:flex'} fixed right-4 top-[calc(env(safe-area-inset-top)+1rem)] z-30 bg-cocoa hover:bg-cocoa-soft text-white w-10 h-10 rounded-full shadow-lg items-center justify-center transition-colors animate-pop md:top-auto md:bottom-6 md:right-6 md:w-12 md:h-12`}
           aria-label="Install app"
         >
           <FiDownload size={18} />

@@ -129,7 +129,7 @@ export default function Cart() {
         className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         <FiShoppingBag size={18} />
-        Proceed to Checkout · ₹{toRupees(payable)}
+        Proceed to checkout · ₹{toRupees(payable)}
       </button>
       </div>
       </div>

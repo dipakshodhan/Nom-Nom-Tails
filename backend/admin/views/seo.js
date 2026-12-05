@@ -56,7 +56,7 @@ function previewHtml(m, s) {
     <div class="seo-preview-box">
       <p class="seo-preview-label">${icon('share')} WhatsApp, Facebook, X</p>
       <div class="share-card">
-        <img src="${esc(m.image)}" alt="" onerror="this.style.visibility='hidden'">
+        <img src="${esc(m.image)}" alt="" data-hide-broken>
         <div><b>${esc(m.title)}</b><span>${esc(m.description)}</span><small>${esc(host(s.siteUrl))}</small></div>
       </div>
     </div>

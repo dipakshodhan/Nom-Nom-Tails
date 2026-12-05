@@ -325,7 +325,7 @@ export default function Checkout() {
           try {
             await navigator.share({
               files: [file],
-              title: 'My Kindness Badge',
+              title: 'My kindness badge',
               text: `I just raised ₹${totalRaised} to feed community dogs! #NomNomTails`,
             })
             return
@@ -388,7 +388,7 @@ export default function Checkout() {
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-11 h-11 bg-orange-500 rounded-xl flex items-center justify-center text-xl flex-shrink-0">🌱</div>
                 <div>
-                  <p className="font-bold text-white text-sm">Your Kindness Meter</p>
+                  <p className="font-bold text-white text-sm">Your kindness meter</p>
                   <p className="text-xs text-orange-300">You just made a difference!</p>
                 </div>
               </div>
@@ -404,8 +404,8 @@ export default function Checkout() {
               </div>
               <div className="grid grid-cols-2 gap-2 mb-4">
                 {[
-                  { label: 'Total Raised', value: `₹${totalRaised.toLocaleString('en-IN')}`, color: 'text-orange-400' },
-                  { label: 'Orders Made', value: String(pastOrderCount + 1), color: 'text-amber-400' },
+                  { label: 'Total raised', value: `₹${totalRaised.toLocaleString('en-IN')}`, color: 'text-orange-400' },
+                  { label: 'Orders made', value: String(pastOrderCount + 1), color: 'text-amber-400' },
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl p-2.5 text-center" style={{ background: 'rgba(255,255,255,0.07)' }}>
                     <p className={`text-sm font-black ${s.color}`}>{s.value}</p>
@@ -494,7 +494,7 @@ export default function Checkout() {
                     {selected && pinState.status === 'serviceable' && (
                       <div className="mt-3">
                         <span className="inline-block bg-orange-500 text-cocoa text-xs font-bold px-4 py-1.5 rounded-lg tracking-wide">
-                          DELIVER HERE
+                          Deliver here
                         </span>
                       </div>
                     )}
@@ -535,14 +535,14 @@ export default function Checkout() {
               <div className="w-5 h-5 rounded-full border-2 border-gray-300 flex-shrink-0 flex items-center justify-center">
                 <FiPlus size={10} className="text-gray-400" />
               </div>
-              <span className="text-sm font-semibold text-orange-700">Add New Address</span>
+              <span className="text-sm font-semibold text-orange-700">Add new address</span>
             </button>
           )}
           {addingAddress && (
             <div className="px-4 py-4 bg-orange-50">
               <div className="flex items-center gap-3 mb-4">
                 <RadioDot selected />
-                <span className="text-sm font-bold text-gray-800">Add New Address</span>
+                <span className="text-sm font-bold text-gray-800">Add new address</span>
               </div>
               <div className="flex gap-2 mb-4">
                 {(Object.keys(ADDRESS_TYPES) as AddressType[]).map((t) => (
@@ -607,7 +607,7 @@ export default function Checkout() {
                   onClick={saveNewAddress}
                   className="flex-1 bg-cocoa hover:bg-cocoa-soft text-white font-bold py-2.5 rounded-xl text-sm transition-colors tracking-wide"
                 >
-                  SAVE &amp; DELIVER HERE
+                  Save &amp; deliver here
                 </button>
               </div>
             </div>
@@ -618,7 +618,7 @@ export default function Checkout() {
       {/* Delivery date & time */}
       <div className="bg-white rounded-2xl pt-4 pb-4 shadow-sm mb-4">
         <h3 className="text-sm font-semibold text-gray-800 mb-3 px-4 flex items-center gap-2">
-          <FiCalendar size={15} className="text-orange-700" /> Delivery Date
+          <FiCalendar size={15} className="text-orange-700" /> Delivery date
         </h3>
         <p className="text-xs text-gray-400 px-4 -mt-2 mb-3">
           {hasTrial ? 'Pick the day for your trial delivery.' : 'Tap one or more dates. Each date is a separate delivery.'} Order before 12 am
@@ -802,7 +802,7 @@ export default function Checkout() {
       <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-4">
         <div className="flex items-center gap-2 mb-2">
           <span className="text-lg">🌱</span>
-          <h3 className="text-sm font-bold text-orange-700">Your Kindness Contribution</h3>
+          <h3 className="text-sm font-bold text-orange-700">Your kindness contribution</h3>
         </div>
         <div className="flex items-baseline gap-1 mb-0.5">
           <span className="text-2xl font-black text-gray-900">₹{kindness}</span>

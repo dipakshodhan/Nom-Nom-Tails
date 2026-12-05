@@ -45,7 +45,8 @@ $fresh = is_file($cacheFile) && (time() - filemtime($cacheFile)) < CACHE_SECONDS
 $json = $fresh ? @file_get_contents($cacheFile) : null;
 if (!$json) {
     $json = nnt_fetch(API_ORIGIN . '/api/seo/page?path=' . rawurlencode($path));
-    if ($json) @file_put_contents($cacheFile, $json, LOCK_EX);
+    // Only real pages are cached: made-up addresses (404) would otherwise fill the disk with files.
+    if ($json && strpos($json, '"status":404') === false) @file_put_contents($cacheFile, $json, LOCK_EX);
     elseif (is_file($cacheFile)) $json = @file_get_contents($cacheFile); // API down: last good copy
 }
 

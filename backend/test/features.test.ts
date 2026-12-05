@@ -277,4 +277,34 @@ describe('UX features', () => {
     const notes = (await request(app).get('/api/notifications').set(auth(customer))).body.data
     assert.ok(notes.some((n: any) => n.type === 'SUBSCRIPTION_UPDATED'))
   })
+
+  test('meal plan price: part months count as months, and a dearer plan after paying is part paid', async () => {
+    const tomorrow = addDays(todayIST(), 1)
+    const book = (days: number) =>
+      request(app)
+        .post('/api/customer/subscriptions')
+        .set(auth(customer))
+        .send({ mealPlanId: planB, deliveryDay: weekdayOf(addDays(tomorrow, 1)), startDate: tomorrow, endDate: addDays(tomorrow, days) })
+    // Calendar months keep their own count; 45 days is charged as two months, not one.
+    assert.equal((await book(28)).body.data.price, 150000)
+    assert.equal((await book(31)).body.data.price, 150000)
+    assert.equal((await book(45)).body.data.price, 300000)
+    assert.equal((await book(92)).body.data.price, 450000)
+    assert.equal((await book(400)).status, 400) // more than 12 months
+
+    const sub = (await book(30)).body.data
+    await pool.query("UPDATE subscriptions SET status = 'ACTIVE', paid_amount = price, payment_status = 'SETTLED' WHERE id = $1", [sub.id])
+    const res = await request(app).patch(`/api/customer/subscriptions/${sub.id}`).set(auth(customer)).send({ action: 'change', mealPlanId: planA })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.data.settlement.totalAmount, 300000)
+    assert.equal(res.body.data.settlement.status, 'PARTIAL')
+  })
+
+  test('coupon checks are slowed down after 20 tries', async () => {
+    let last = 0
+    for (let i = 0; i < 21; i++) {
+      last = (await request(app).post('/api/customer/coupons/check').set(auth(customer)).send({ code: `NOPE${i}`, subtotal: 10000 })).status
+    }
+    assert.equal(last, 429)
+  })
 })
