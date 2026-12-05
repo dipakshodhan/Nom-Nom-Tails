@@ -43,7 +43,7 @@ export async function payments() {
         <div class="item-actions">
           ${newPlan(x) ? `<button class="small primary" data-plan-invoice="${x.id}">🧾 Send invoice</button>
           <button class="small ghost" data-plan-start="${x.id}">${icon('check')} Paid · start plan</button>` : ''}
-          <button class="small ${newPlan(x) ? 'ghost' : 'primary'}" data-pay="${x.kind}:${x.id}">${icon('rupee')} ${newPlan(x) ? 'Part payment' : 'Record payment'}</button>
+          <button class="small ${newPlan(x) ? 'ghost' : 'primary'}" data-pay="${x.kind}:${x.id}">${icon('rupee')} Record payment</button>
           ${waLink(x.customer.phone, msg) ? `<a class="btn small ghost" href="${waLink(x.customer.phone, msg)}" target="_blank" rel="noopener">${icon('message')} WhatsApp reminder</a>` : ''}
           <button class="small ghost" data-remind="${x.kind}:${x.id}">${icon('bell')} App reminder</button>
           ${telLink(x.customer.phone) ? `<a class="btn small ghost" href="${telLink(x.customer.phone)}">${icon('phone')} Call</a>` : ''}
@@ -60,7 +60,7 @@ export async function payments() {
   view().querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => {
     const [kind, id] = b.dataset.pay.split(':')
     const x = p.pending.find((y) => y.id === id)
-    recordPayment(kind, id, x.totalAmount, x.paidAmount, null)
+    recordPayment(kind, id, x.totalAmount, x.paidAmount, null, { newPlan: newPlan(x) })
   }))
   const plan = (id) => {
     const x = p.pending.find((y) => y.id === id)
