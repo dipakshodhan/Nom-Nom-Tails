@@ -47,7 +47,7 @@ export default function Signup() {
       // Ask about their dog first, so we can suggest a meal plan and portion. They can skip it.
       navigate('/pets/new', { replace: true, state: { onboarding: true, from } })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign up failed')
+      setError(err instanceof Error ? err.message : "Couldn't sign you up. Please try again.")
     } finally {
       setLoading(false)
     }
@@ -66,7 +66,7 @@ export default function Signup() {
         <form onSubmit={onSubmit} className="flex flex-col gap-4 max-w-sm mx-auto">
           {error && <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">{error}</div>}
           <div>
-            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Full Name</label>
+            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Full name</label>
             <div className="relative">
               <FiUser className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
               <input
@@ -147,7 +147,7 @@ export default function Signup() {
             disabled={loading}
             className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-colors mt-2 shadow-lg shadow-cocoa/15"
           >
-            {loading ? <span className="loading loading-spinner loading-sm" /> : 'Create Account'}
+            {loading ? <span className="loading loading-spinner loading-sm" /> : 'Create account'}
           </button>
           <GoogleSignInButton mode="signup" from={from} referralCode={inviteCode.trim() || undefined} onError={setError} />
           <p className="text-center text-sm text-gray-500">

@@ -25,7 +25,7 @@ export default function Login() {
       await login(email, password)
       navigate(from, { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+      setError(err instanceof Error ? err.message : "Couldn't log in. Please try again.")
     } finally {
       setLoading(false)
     }
@@ -83,7 +83,7 @@ export default function Login() {
             disabled={loading}
             className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-3.5 rounded-xl transition-colors mt-2 shadow-lg shadow-cocoa/15"
           >
-            {loading ? <span className="loading loading-spinner loading-sm" /> : 'Login'}
+            {loading ? <span className="loading loading-spinner loading-sm" /> : 'Log in'}
           </button>
           <GoogleSignInButton mode="signin" from={from} onError={setError} />
           <p className="text-center text-sm text-gray-500">

@@ -50,7 +50,7 @@ export const seoSettingsSchema = z.object({
     .transform((v) => (v && !v.startsWith('@') ? `@${v}` : v)),
   pages: z
     .object({
-      home: page('Fresh home-cooked dog food in North Bengaluru', ''),
+      home: page('Fresh home-cooked dog food, North Bengaluru', ''),
       premium: page('Fresh dog food plans: weekly and monthly', 'Daily fresh dog food portioned to your furbaby\'s weight. Weekly or monthly plans across North Bengaluru. Pause or skip any time.'),
       kindness: page('Feed community dogs and streeties in Bengaluru', '5% of every Nom Nom Tails order helps feed community dogs. Add a fresh meal for a streetie to any order.'),
       sponsor: page('Sponsor meals for streeties in Bengaluru', 'Feed a streetie for ₹15. Your meals go to 100+ volunteer feeders across North Bengaluru. Pick how many, pay, done.'),

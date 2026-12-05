@@ -221,7 +221,7 @@ function GuestImpact() {
     <div className="rounded-3xl bg-white ring-1 ring-orange-100 shadow-sm p-5">
       <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-orange-700">Your impact</p>
       <p className="font-display text-xl font-extrabold text-cocoa mt-1">Earn kindness badges</p>
-      <p className="text-xs text-gray-500 mt-0.5">Sign in to see the meals your orders have served.</p>
+      <p className="text-xs text-gray-500 mt-0.5">Log in to see the meals your orders have served.</p>
       <BadgeShelf earnedUpTo={0} />
       <Link to="/login" className="mt-4 flex items-center justify-center gap-1.5 rounded-2xl bg-cocoa text-white font-bold text-sm py-3">
         Sign in to see mine <FiArrowRight size={15} />

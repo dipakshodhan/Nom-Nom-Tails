@@ -37,9 +37,13 @@ export default function Pets() {
 
   const remove = async (id: string) => {
     if (!token) return
-    await petsApi.remove(token, id).catch(() => {})
-    setPets((list) => list?.filter((p) => p.id !== id) ?? null)
     setConfirmDelete(null)
+    try {
+      await petsApi.remove(token, id)
+      setPets((list) => list?.filter((p) => p.id !== id) ?? null)
+    } catch {
+      setError("Couldn't remove that furbaby. Please try again.")
+    }
   }
 
   return (

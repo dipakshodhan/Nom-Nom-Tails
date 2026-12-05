@@ -18,6 +18,9 @@ import { accounts } from './views/accounts.js'
 import { invoiceSettings } from './views/invoices.js'
 import { gateway } from './views/gateway.js'
 import { seo } from './views/seo.js'
+
+// Preview photos that fail to load are hidden. Done here because the page's security rules block inline onerror handlers.
+document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-hide-broken')) e.target.style.visibility = 'hidden' }, true)
 import { startBell, stopBell, whenOrderOpened } from './views/notifications.js'
 import { showOrder } from './views/orders.js'
 

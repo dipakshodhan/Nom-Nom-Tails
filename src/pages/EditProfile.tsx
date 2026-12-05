@@ -124,7 +124,7 @@ export default function EditProfile() {
           </div>
         )}
         <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Basic Info</p>
+          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Basic info</p>
           <div className="px-4 pb-4 flex flex-col gap-4">
             <Field label="Full Name" error={fieldErrors.name}>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Your name" />

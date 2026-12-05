@@ -49,7 +49,7 @@ function OrderCard({ order, onReorder, busy, onPaid }: { order: Order; onReorder
     <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 border border-gray-50">
       <div className="flex justify-between items-start mb-2">
         <div>
-          <p className="text-xs text-gray-400">Order No</p>
+          <p className="text-xs text-gray-400">Order no.</p>
           <p className="font-bold text-gray-800 text-sm">{orderNumber(order.id)}</p>
         </div>
         <p className="text-xs text-gray-400">{formatDate(order.createdAt)}</p>

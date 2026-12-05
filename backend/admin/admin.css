@@ -162,6 +162,8 @@ dialog::backdrop { background: rgba(59, 42, 34, .45); }
 @media (min-width: 760px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 .toolbar input, .toolbar select { width: auto; flex: 1 1 160px; }
+.toolbar-date { flex: 1 1 140px; font-size: 12px; }
+.toolbar-date input { width: 100%; }
 .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 12px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {

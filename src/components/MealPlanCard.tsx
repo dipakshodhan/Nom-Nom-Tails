@@ -65,7 +65,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
             className="w-full flex items-center justify-center gap-1.5 text-sm text-orange-700 font-semibold py-2 rounded-xl border border-orange-100 bg-orange-50 hover:bg-orange-100 transition-colors mb-3"
           >
             <FiChevronDown size={15} className={`transition-transform duration-300 ${showMeals ? 'rotate-180' : ''}`} />
-            {showMeals ? 'Hide Meals' : 'See Meals'}
+            {showMeals ? 'Hide meals' : 'See meals'}
           </button>
         )}
         {showMeals && (

@@ -45,7 +45,7 @@ export default function Profile() {
       <div className="min-h-[calc(100svh-7rem)] bg-gray-50 flex flex-col items-center justify-center px-6 text-center">
         <EmptyArt />
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to Nom Nom Tails</h2>
-        <p className="text-gray-400 text-sm mb-8">Login or create an account to manage your orders and profile</p>
+        <p className="text-gray-400 text-sm mb-8">Log in or sign up to see your orders and profile.</p>
         <button
           onClick={() => navigate('/login')}
           className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors mb-3 shadow-lg shadow-cocoa/15"
@@ -165,7 +165,7 @@ export default function Profile() {
                 onClick={doLogout}
                 className="flex-1 bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors"
               >
-                Yes, Logout
+                Yes, log out
               </button>
             </div>
           </div>
@@ -174,7 +174,7 @@ export default function Profile() {
             onClick={() => setConfirmLogout(true)}
             className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border border-red-200 text-red-500 font-semibold text-sm bg-white hover:bg-red-50 transition-colors"
           >
-            <FiLogOut size={16} /> Logout
+            <FiLogOut size={16} /> Log out
           </button>
         )}
       </div>

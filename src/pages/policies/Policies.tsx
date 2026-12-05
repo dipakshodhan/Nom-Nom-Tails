@@ -188,7 +188,7 @@ export function RefundPolicy() {
         <List
           items={[
             <>
-              Skip a day or pause your plan in <Link to="/subscriptions" className={link}>My Meal Plans</Link> before 12 am the night before.
+              Skip a day or pause your plan in <Link to="/subscriptions" className={link}>My meal plans</Link> before 12 am the night before.
               Skipped and paused days are added to the end of your plan, so you don’t lose them.
             </>,
             'To stop a plan early, message us. We refund the days not yet delivered at the plan’s daily rate.',

@@ -305,7 +305,9 @@ async function checkCapacity(lines: { p: any; quantity: number }[], deliveryDate
 // ---- Coupons ----
 
 /** Checks a coupon code at checkout and says how much it takes off this subtotal. */
-customerRouter.post('/coupons/check', async (req, res) => {
+/** Checking codes one by one is cheap, so it is slowed down: 20 tries per customer in 10 minutes. */
+const couponTries = rateLimit({ windowMs: 10 * 60 * 1000, max: 20, key: (req) => `c:${req.user!.id}`, message: 'Too many coupon tries. Please wait a few minutes.' })
+customerRouter.post('/coupons/check', couponTries, async (req, res) => {
   const body = parse(z.object({ code: z.string().trim().min(1, 'Enter a coupon code').max(40), subtotal: z.number().int().min(0) }), req.body)
   const d = await couponDiscount(body.code, req.user!.id, body.subtotal)
   ok(res, { code: d.couponCode, discount: d.amount, label: d.label })
@@ -386,6 +388,8 @@ customerRouter.post('/subscriptions', async (req, res) => {
   )
   if (body.endDate < body.startDate) throw badRequest('The end date is before the start date.')
   if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
+  if (body.startDate > addDays(todayIST(), 60)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
+  if (body.endDate > addDays(body.startDate, 366)) throw badRequest('A plan can run for up to 12 months.', [{ path: 'endDate', message: 'Pick an earlier end date' }])
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')
   let deliveryDay = body.deliveryDay ?? null
@@ -526,7 +530,11 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
             oldPlan && oldPlan.price > 0
               ? roundRupee((s.price * plan.price) / oldPlan.price)
               : plan.price * monthsBetween(s.start_date, s.end_date)
-          note = `Switched to ${plan.name} from your next delivery.`
+          // A dearer plan after paying leaves money owed: the owner sees it as part paid and collects the rest.
+          const paid = Number(s.paid_amount ?? 0)
+          set.payment_status = paid >= (set.price as number) ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
+          const owed = (set.price as number) - paid
+          note = `Switched to ${plan.name} from your next delivery.${owed > 0 && s.payment_status === 'SETTLED' ? ` ${rupeesText(owed)} more to pay for the new plan.` : ''}`
         }
         if (body.deliveryDay && body.deliveryDay !== s.delivery_day) {
           if (s.status === 'PAUSED') throw badRequest('Resume this subscription before changing the delivery day.')
