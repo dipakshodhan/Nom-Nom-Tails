@@ -39,19 +39,44 @@ export function waitingCard(s) {
       <button class="small ghost" data-plan-invoice="${s.id}">🧾 Invoice</button>`
       : `<button class="small primary" data-plan-invoice="${s.id}">🧾 ${s.invoice ? 'Invoice' : 'Send invoice'}</button>
       <button class="small ghost" data-plan-start="${s.id}">${icon('check')} Paid · start plan</button>
-      <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} Part payment</button>`}
+      <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} Record payment</button>`}
       <button class="small ghost" data-plan-cancel="${s.id}">${icon('x')} Cancel</button>
       ${contactButtons(c.phone, paid ? `Hi ${c.name.split(' ')[0]}, this is Nom Nom Tails about your ${s.mealPlanName}.` : msg)}</div></div>`
 }
 
-/** Wires the buttons rendered by waitingCard. */
+/** A meal plan that has started (or was cancelled): dates, payment and status in one place. */
+export function planCard(s) {
+  const c = s.customer
+  const due = Math.max(0, s.price - s.settlement.paidAmount)
+  const choices = s.status === 'CANCELLED' ? ['CANCELLED', 'ACTIVE'] : ['ACTIVE', 'PAUSED', 'CANCELLED']
+  return `<div class="item ${s.status === 'CANCELLED' ? 'done' : ''}"><div class="item-top"><div><h3><a href="#/customer/${c.id}">${esc(c.name)}</a></h3>
+    <span class="item-sub">📅 Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
+    <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${statusPill(s.status)}</div></div>
+    <span class="item-sub">${due ? `💸 ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : `✅ Paid${s.settlement.method ? ` by ${esc(s.settlement.method)}` : ''}`}${s.status === 'PAUSED' && s.pausedFrom ? ` · paused from ${fmtDay(s.pausedFrom)}${s.pausedUntil ? ` until ${fmtDay(s.pausedUntil)}` : ''}` : ''}${(s.skippedDates || []).length ? ` · skips ${s.skippedDates.map(fmtDay).join(', ')}` : ''}</span>
+    <div class="item-actions"><select data-plan-status="${s.id}" aria-label="Plan status">${choices.map((x) => `<option value="${x}" ${x === s.status ? 'selected' : ''}>${statusLabel(x)}</option>`).join('')}</select>
+      <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
+      ${s.status !== 'CANCELLED' ? `<button class="small ghost" data-plan-invoice="${s.id}">🧾 Invoice</button>` : ''}
+      ${contactButtons(c.phone, `Hi ${c.name.split(' ')[0]}, this is Nom Nom Tails about your ${s.mealPlanName}.`)}</div></div>`
+}
+
+/** Wires the buttons rendered by waitingCard and planCard. */
 export function bindPlanCards(list, root = view()) {
   const find = (id) => list.find((x) => x.id === id)
   root.querySelectorAll('[data-plan-invoice]').forEach((b) => (b.onclick = () => openPlanInvoice(find(b.dataset.planInvoice))))
   root.querySelectorAll('[data-plan-pay]').forEach((b) => (b.onclick = () => {
     const s = find(b.dataset.planPay)
-    recordPayment('subscription', s.id, s.price, s.settlement.paidAmount, s.settlement.method)
+    recordPayment('subscription', s.id, s.price, s.settlement.paidAmount, s.settlement.method, { newPlan: s.status === 'PENDING' })
   }))
+  root.querySelectorAll('select[data-plan-status]').forEach((sel) =>
+    sel.addEventListener('change', () => {
+      const s = find(sel.dataset.planStatus)
+      if (sel.value === 'CANCELLED' && !confirm(`Cancel ${s.customer.name}'s ${s.mealPlanName}? The customer is told.`)) {
+        sel.value = s.status
+        return
+      }
+      save(() => api(`/admin/subscriptions/${s.id}`, { method: 'PATCH', body: { status: sel.value } }), `Plan ${statusLabel(sel.value).toLowerCase()}, customer notified`)
+    }),
+  )
   root.querySelectorAll('[data-plan-start]').forEach((b) => (b.onclick = () => {
     const s = find(b.dataset.planStart)
     const paid = s.settlement.paidAmount >= s.price
