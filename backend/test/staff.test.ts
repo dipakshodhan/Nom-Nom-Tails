@@ -107,6 +107,8 @@ describe('server enforces sections', () => {
 
   test('kitchen login opens only the kitchen sheet', async () => {
     assert.equal((await get(`/kitchen?date=${day2}`, tokens.cook)).status, 200)
+    assert.equal((await get(`/kitchen.pdf?date=${day2}`, tokens.cook)).status, 200)
+    assert.equal((await get('/deliveries.pdf', tokens.cook)).status, 403)
     for (const path of ['/orders', '/deliveries', '/payments', '/sales', '/users', '/stats', '/staff', '/coupons', '/export/orders.csv', '/subscriptions']) {
       const res = await get(path, tokens.cook)
       assert.equal(res.status, 403, path)
@@ -131,6 +133,8 @@ describe('server enforces sections', () => {
     assert.equal((await get(`/deliveries?date=${day2}`, tokens.rider)).status, 200)
     assert.equal((await get('/orders', tokens.rider)).status, 403)
     assert.equal((await get('/kitchen', tokens.rider)).status, 403)
+    assert.equal((await get('/kitchen.pdf', tokens.rider)).status, 403)
+    assert.equal((await get(`/deliveries.pdf?date=${day2}`, tokens.rider)).status, 200)
     const patch = (body: object) => request(app).patch(`/api/admin/orders/${orderId}`).set(auth(tokens.rider)).send(body)
     assert.equal((await patch({ status: 'CANCELLED' })).status, 403)
     assert.equal((await patch({ adminNote: 'x' })).status, 403)

@@ -422,10 +422,10 @@ export function amountInWords(paise: number) {
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 // assets/ sits at the package root; this file runs from src/ (dev) or dist/src/ (build).
-const assetsDir = [path.resolve(here, '../assets'), path.resolve(here, '../../assets')].find((d) => existsSync(d)) ?? 'assets'
+export const assetsDir = [path.resolve(here, '../assets'), path.resolve(here, '../../assets')].find((d) => existsSync(d)) ?? 'assets'
 
 /** The logo as PNG/JPG bytes: the uploaded one if it is a PNG or JPG on this server, else the brand icon. */
-function logoBytes(logoUrl: string): Buffer | null {
+export function logoBytes(logoUrl: string): Buffer | null {
   const stored = logoUrl.startsWith(config.publicUrl) ? logoUrl.slice(config.publicUrl.length) : logoUrl
   const candidates: string[] = []
   if (stored.startsWith('/storage/') && /\.(png|jpe?g)$/i.test(stored)) {

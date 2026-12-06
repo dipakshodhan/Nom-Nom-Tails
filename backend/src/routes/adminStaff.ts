@@ -24,8 +24,8 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   // Orders staff make and send invoices (the invoice settings stay owner-only).
   { method: 'GET', path: /^\/orders\/[^/]+\/invoice\/?$/, areas: ['orders'] },
   { method: 'POST', path: /^\/orders\/[^/]+\/invoice(\/sent)?\/?$/, areas: ['orders'] },
-  { method: 'GET', path: /^\/kitchen\/?$/, areas: ['kitchen'] },
-  { method: 'GET', path: /^\/deliveries\/?$/, areas: ['delivery'] },
+  { method: 'GET', path: /^\/kitchen(\.pdf)?\/?$/, areas: ['kitchen'] },
+  { method: 'GET', path: /^\/deliveries(\.pdf)?\/?$/, areas: ['delivery'] },
   { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery'] },
 ]
 

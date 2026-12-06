@@ -9,6 +9,7 @@ import { orders, pet, subscription } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { ingredientGrams, readSizing, type Sizing } from '../sizing.js'
 import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
+import { renderDeliveryPdf, renderKitchenPdf } from '../sheetsPdf.js'
 
 /**
  * Day-to-day running of the business: kitchen sheet, delivery run, payment tracker, subscription
@@ -29,7 +30,24 @@ const customerOf = (r: any) => ({ id: r.user_id, name: r.user_name, email: r.use
 // ---- 1. Kitchen sheet: what to cook for one delivery date ----
 
 adminOpsRouter.get('/kitchen', async (req, res) => {
-  const date = dateOr(req.query.date, addDays(todayIST(), 1))
+  ok(res, await kitchenSheet(dateOr(req.query.date, addDays(todayIST(), 1))))
+})
+
+/** The kitchen sheet as an A4 PDF, to share on WhatsApp or save. */
+adminOpsRouter.get('/kitchen.pdf', async (req, res) => {
+  const k = await kitchenSheet(dateOr(req.query.date, addDays(todayIST(), 1)))
+  sendPdf(res, await renderKitchenPdf(k), `kitchen-sheet-${k.date}.pdf`)
+})
+
+function sendPdf(res: Response, pdf: Buffer, name: string) {
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', `inline; filename="${name}"`)
+  res.setHeader('Cache-Control', 'no-store')
+  res.send(pdf)
+}
+
+/** Everything to cook and pack for one delivery date. */
+export async function kitchenSheet(date: string) {
   await resumeDuePauses()
   const [dishes, orderRows, subs] = await Promise.all([
     query(
@@ -66,7 +84,7 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
         [customerIds],
       )
     : []
-  ok(res, {
+  return {
     date,
     weekday: weekdayOf(date),
     dishes: dishes.map((d) => ({ name: d.name, quantity: d.quantity, orders: d.orders, dailyCapacity: d.daily_capacity })),
@@ -98,9 +116,9 @@ adminOpsRouter.get('/kitchen', async (req, res) => {
         note: '',
       })),
     ],
-    allergies: allergyRows.map((p) => ({ owner: p.owner, pet: p.name, allergies: p.allergies })),
-  })
-})
+    allergies: allergyRows.map((p) => ({ owner: p.owner, pet: p.name, allergies: p.allergies as string[] })),
+  }
+}
 
 /**
  * For dishes priced by dog weight: how many meals of each size and style to cook (trial orders plus
@@ -227,7 +245,17 @@ export async function addonPrep(date: string, subs: any[]) {
 // ---- 2. Delivery run: today's stops grouped by zone ----
 
 adminOpsRouter.get('/deliveries', async (req, res) => {
-  const date = dateOr(req.query.date, todayIST())
+  ok(res, await deliveryRun(dateOr(req.query.date, todayIST())))
+})
+
+/** The delivery run as an A4 PDF, to share with the rider on WhatsApp or save. */
+adminOpsRouter.get('/deliveries.pdf', async (req, res) => {
+  const d = await deliveryRun(dateOr(req.query.date, todayIST()))
+  sendPdf(res, await renderDeliveryPdf(d), `delivery-run-${d.date}.pdf`)
+})
+
+/** One day's stops grouped by zone, with what each customer still owes. */
+export async function deliveryRun(date: string) {
   await resumeDuePauses()
   const [orderRows, subs, zones, marks] = await Promise.all([
     orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
@@ -280,8 +308,8 @@ adminOpsRouter.get('/deliveries', async (req, res) => {
     else groups.push({ zone: s.zone, stops: [s] })
   }
   const done = stops.filter((s) => s.status === 'DELIVERED').length
-  ok(res, { date, groups, totals: { stops: stops.length, delivered: done, toCollect: stops.reduce((n, s) => n + s.amountDue, 0) } })
-})
+  return { date, groups, totals: { stops: stops.length, delivered: done, toCollect: stops.reduce((n, s) => n + s.amountDue, 0) } }
+}
 
 /** Marks a subscription's delivery on a date as on the way, delivered or missed (null clears the mark). */
 adminOpsRouter.put('/subscription-deliveries/:id/:date', async (req, res) => {
