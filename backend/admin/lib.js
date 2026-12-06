@@ -124,6 +124,62 @@ export async function download(path, fallbackName) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** Whether this browser can hand a PDF file to the phone's share sheet (WhatsApp and so on). */
+export const canSharePdf = () => {
+  try {
+    return !!navigator.canShare && !!window.File && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] })
+  } catch {
+    return false
+  }
+}
+
+/** The "Share PDF" button for a page header (kitchen sheet, delivery run). */
+export const sharePdfButton = (id) =>
+  `<button class="ghost" id="${id}">${icon(canSharePdf() ? 'share' : 'download')} <span>${canSharePdf() ? 'Share PDF' : 'Download PDF'}</span></button>`
+
+/**
+ * Wires a Share PDF button to an admin PDF endpoint. The PDF is fetched as soon as the page shows,
+ * because phones only open the share sheet straight from a tap: waiting for the download inside the
+ * tap made them refuse it (same as invoices). Where files can't be shared, the PDF is downloaded.
+ */
+export function bindSharePdf(id, path, fileName, title) {
+  const btn = document.getElementById(id)
+  if (!btn) return
+  const sharing = canSharePdf()
+  let ready = null
+  const load = () => (ready ??= fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+    .then(async (res) => {
+      if (res.status === 401) { onSignedOut(); throw new Error('Please sign in again.') }
+      if (!res.ok) throw new Error(`Couldn't make the PDF (${res.status}). Try again.`)
+      return new File([await res.blob()], fileName, { type: 'application/pdf' })
+    })
+    .catch((err) => { ready = null; throw err }))
+  load().catch(() => {})
+  btn.onclick = async () => {
+    const label = btn.querySelector('span')
+    try {
+      label.textContent = 'Preparing PDF…'
+      const file = await load()
+      if (sharing) {
+        await navigator.share({ files: [file], title })
+      } else {
+        const url = URL.createObjectURL(file)
+        const a = Object.assign(document.createElement('a'), { href: url, download: fileName })
+        document.body.append(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        toast(err?.name === 'NotAllowedError' ? 'Your phone blocked sharing. Tap Share PDF again.' : err.message || 'Could not share the PDF')
+      }
+    } finally {
+      label.textContent = sharing ? 'Share PDF' : 'Download PDF'
+    }
+  }
+}
+
 // ---- Feedback ----
 
 export function toast(msg) {

@@ -1,6 +1,6 @@
 // Delivery run: the day's stops grouped by zone, with call, map and one-tap status buttons.
 import {
-  addressText, api, customerName, bindDatePicker, contactButtons, datePicker, empty, esc, icon, mapsLink, pageHead, plural, refresh, rupees, save, statusPill, todayIST, view,
+  addressText, api, customerName, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, icon, mapsLink, fmtDay, pageHead, plural, refresh, rupees, save, sharePdfButton, statusPill, todayIST, view,
 } from '../lib.js'
 import { recordPayment } from './orders.js'
 
@@ -48,7 +48,7 @@ export async function deliveries() {
   const d = await api(`/admin/deliveries?date=${date}`)
   const stops = d.groups.flatMap((g) => g.stops)
   const pct = d.totals.stops ? Math.round((d.totals.delivered / d.totals.stops) * 100) : 0
-  view().innerHTML = `${pageHead('Delivery run', 'Stops grouped by zone. Tap On the way and Delivered as you go: the customer gets a notification.', `<button class="ghost" id="print">${icon('printer')} Print</button>`)}
+  view().innerHTML = `${pageHead('Delivery run', 'Stops grouped by zone. Tap On the way and Delivered as you go: the customer gets a notification.', sharePdfButton('share-pdf'))}
     ${datePicker('ddate', d.date)}
     <div class="stats">
       <div class="stat hot"><span class="stat-label">Delivered</span><b>${d.totals.delivered}/${d.totals.stops}</b>
@@ -63,7 +63,7 @@ export async function deliveries() {
         <div class="list">${[...left, ...g.stops.filter((s) => s.status === 'DELIVERED')].map(stopCard).join('')}</div>`
     }).join('') : empty('No deliveries on this day.', '🚚')}`
   bindDatePicker('ddate', d.date, (x) => { date = x; refresh() })
-  document.getElementById('print').onclick = () => window.print()
+  bindSharePdf('share-pdf', `/admin/deliveries.pdf?date=${d.date}`, `delivery-run-${d.date}.pdf`, `Delivery run · ${fmtDay(d.date)}`)
   view().querySelectorAll('[data-mark]').forEach((b) => (b.onclick = () => {
     const [kind, id, status] = b.dataset.mark.split(':')
     // Undo puts an order back to "on the way" and clears a meal plan delivery's mark.

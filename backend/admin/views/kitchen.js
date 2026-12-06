@@ -1,5 +1,5 @@
-// Kitchen sheet: total portions per dish for one delivery date, printable each night.
-import { addDays, api, bindDatePicker, datePicker, empty, esc, fmtDay, icon, pageHead, plural, todayIST, view } from '../lib.js'
+// Kitchen sheet: total portions per dish for one delivery date, shared as a PDF each night.
+import { addDays, api, bindDatePicker, bindSharePdf, datePicker, empty, esc, fmtDay, icon, pageHead, plural, sharePdfButton, todayIST, view } from '../lib.js'
 
 let date = ''
 
@@ -9,7 +9,7 @@ const kg = (g) => (g >= 1000 ? `${(g / 1000).toLocaleString('en-IN', { maximumFr
 export async function kitchen() {
   date ||= addDays(todayIST(), 1)
   const k = await api(`/admin/kitchen?date=${date}`)
-  view().innerHTML = `${pageHead('Kitchen sheet', 'Everything to cook for one delivery day.', `<button class="ghost" id="print">${icon('printer')} Print</button>`)}
+  view().innerHTML = `${pageHead('Kitchen sheet', 'Everything to cook for one delivery day.', sharePdfButton('share-pdf'))}
     <h1 class="print-only">Kitchen sheet · ${esc(fmtDay(k.date))}</h1>
     ${datePicker('kdate', k.date)}
     <div class="stats">
@@ -76,5 +76,5 @@ export async function kitchen() {
         <td data-label="Pincode">${esc(p.pincode)}</td><td data-label="Items">${p.items.map(esc).join('<br>')}</td><td data-label="Note">${esc(p.note)}</td></tr>`).join('')}
       </tbody></table></div>` : empty('Nothing to pack.', '🛍️')}`
   bindDatePicker('kdate', k.date, (d) => { date = d; kitchen() })
-  document.getElementById('print').onclick = () => window.print()
+  bindSharePdf('share-pdf', `/admin/kitchen.pdf?date=${k.date}`, `kitchen-sheet-${k.date}.pdf`, `Kitchen sheet · ${fmtDay(k.date)}`)
 }

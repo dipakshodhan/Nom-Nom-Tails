@@ -236,6 +236,26 @@ describe('running the business', () => {
     assert.equal(again.totals.delivered, 1)
   })
 
+  test('kitchen sheet and delivery run download as PDFs to share', async () => {
+    const binary = (res: any, cb: (err: Error | null, body: Buffer) => void) => {
+      const parts: Buffer[] = []
+      res.on('data', (c: Buffer) => parts.push(c))
+      res.on('end', () => cb(null, Buffer.concat(parts)))
+    }
+    for (const [path, name] of [['kitchen', 'kitchen-sheet'], ['deliveries', 'delivery-run']]) {
+      const res = await request(app).get(`/api/admin/${path}.pdf?date=${day2}`).set(auth(admin)).buffer(true).parse(binary)
+      assert.equal(res.status, 200, path)
+      assert.equal(res.headers['content-type'], 'application/pdf')
+      assert.match(res.headers['content-disposition'], new RegExp(`${name}-${day2}\\.pdf`))
+      assert.equal(res.body.subarray(0, 5).toString(), '%PDF-')
+      assert.ok(res.body.length > 2000)
+    }
+    // An empty day still makes a PDF.
+    const empty = await request(app).get(`/api/admin/deliveries.pdf?date=${addDays(todayIST(), 200)}`).set(auth(admin)).buffer(true).parse(binary)
+    assert.equal(empty.status, 200)
+    assert.equal((await request(app).get(`/api/admin/kitchen.pdf?date=${day2}`).set(auth(asha))).status, 403)
+  })
+
   test('payment tracker shows collected by method, pending amounts and sends reminders', async () => {
     await request(app).patch(`/api/admin/subscriptions/${subId}`).set(auth(admin)).send({ paidAmount: 100000, paymentMethod: 'CASH' })
     const p = (await request(app).get('/api/admin/payments').set(auth(admin))).body.data
