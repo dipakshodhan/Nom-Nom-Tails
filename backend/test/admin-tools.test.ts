@@ -249,11 +249,23 @@ describe('running the business', () => {
       assert.match(res.headers['content-disposition'], new RegExp(`${name}-${day2}\\.pdf`))
       assert.equal(res.body.subarray(0, 5).toString(), '%PDF-')
       assert.ok(res.body.length > 2000)
+      // Each delivery stop carries a tap-to-navigate Google Maps link.
+      if (path === 'deliveries') assert.match(res.body.toString('latin1'), /\/URI \(https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=[^)]*560092/)
     }
     // An empty day still makes a PDF.
     const empty = await request(app).get(`/api/admin/deliveries.pdf?date=${addDays(todayIST(), 200)}`).set(auth(admin)).buffer(true).parse(binary)
     assert.equal(empty.status, 200)
     assert.equal((await request(app).get(`/api/admin/kitchen.pdf?date=${day2}`).set(auth(asha))).status, 403)
+  })
+
+  test('Google Maps links prefer the GPS pin and route through stops in order', async () => {
+    const { navUrl, routeUrl } = await import('../src/maps.js')
+    assert.equal(navUrl({ lat: 12.97, lng: 77.59, line1: 'x' }), 'https://www.google.com/maps/dir/?api=1&destination=12.97%2C77.59&travelmode=driving')
+    assert.match(navUrl({ line1: '1 Main Rd', city: 'Bengaluru', pin: '560092' }), /destination=1\+Main\+Rd%2C\+Bengaluru%2C\+560092/)
+    assert.equal(navUrl(null), '')
+    const r = new URL(routeUrl([{ lat: 1, lng: 2 }, null, { lat: 3, lng: 4 }, { lat: 5, lng: 6 }]))
+    assert.equal(r.searchParams.get('destination'), '5,6')
+    assert.equal(r.searchParams.get('waypoints'), '1,2|3,4')
   })
 
   test('payment tracker shows collected by method, pending amounts and sends reminders', async () => {

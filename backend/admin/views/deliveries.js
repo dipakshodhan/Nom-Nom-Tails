@@ -38,7 +38,7 @@ function stopCard(s) {
     <span class="item-sub">${icon('pin')} ${s.address ? esc(addressText(s.address)) : 'No saved address: call the customer'}${s.note ? `<br>📝 ${esc(s.note)}` : ''}</span>
     <div class="item-actions">${next}
       ${s.amountDue ? `<button class="small ghost" data-collect="${s.kind}:${s.id}">${icon('rupee')} Collected</button>` : ''}
-      ${mapsLink(s.address) ? `<a class="btn small ghost" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${icon('nav')} Map</a>` : ''}
+      ${mapsLink(s.address) ? `<a class="btn small ghost" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
       ${contactButtons(phone, `Hi ${first}, your Nom Nom Tails delivery is on the way! 🐾`)}
     </div></div>`
 }

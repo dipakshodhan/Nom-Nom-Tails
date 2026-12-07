@@ -1,6 +1,7 @@
 import path from 'node:path'
 import PDFDocument from 'pdfkit'
 import { assetsDir, invoiceSettings, logoBytes } from './invoices.js'
+import { navUrl, routeUrl } from './maps.js'
 import type { deliveryRun, kitchenSheet } from './routes/adminOps.js'
 
 /**
@@ -42,14 +43,14 @@ interface Sheet {
   width: number
   /** Starts a new page if fewer than h points are left. */
   room: (h: number) => void
-  heading: (text: string, note?: string) => void
+  heading: (text: string, note?: string, link?: { text: string; url: string }) => void
   para: (text: string, opts?: { color?: string; size?: number }) => void
   table: (cols: Col[], rows: Cell[][]) => void
   finish: () => Promise<Buffer>
 }
 interface Col { label: string; width: number; align?: 'left' | 'right' | 'center' }
 /** A cell is text, a tick box to fill in by hand, or text with a bold first line and a muted second line. */
-type Cell = string | { box: true } | { main: string; sub?: string; bold?: boolean }
+type Cell = string | { box: true } | { main: string; sub?: string; bold?: boolean; link?: { text: string; url: string } }
 
 async function startSheet(title: string, date: string, summary: string): Promise<Sheet> {
   const s = await invoiceSettings()
@@ -95,13 +96,15 @@ async function startSheet(title: string, date: string, summary: string): Promise
     accent,
     width,
     room,
-    heading(text, note) {
+    heading(text, note, link) {
       room(60)
       doc.y += 6
       const y = doc.y
       doc.font('bold').fontSize(13).fillColor(ink).text(text, LEFT, y, { width: width * 0.65 })
+      const end = doc.y
       if (note) doc.font('regular').fontSize(9).fillColor(muted).text(note, LEFT + width * 0.65, y + 3, { width: width * 0.35, align: 'right' })
-      doc.y = Math.max(doc.y, y + 16) + 4
+      if (link) doc.font('bold').fontSize(9).fillColor(accent).text(link.text, LEFT + width * 0.65, doc.y + 2, { width: width * 0.35, align: 'right', link: link.url, underline: true })
+      doc.y = Math.max(doc.y, end, y + 16) + 4
     },
     para(text, opts = {}) {
       doc.font('regular').fontSize(opts.size ?? 8.5).fillColor(opts.color ?? muted)
@@ -126,6 +129,7 @@ async function startSheet(title: string, date: string, summary: string): Promise
         if ('box' in cell) return 10
         let h = doc.font(cell.bold === false ? 'regular' : 'bold').fontSize(9).heightOfString(cell.main || ' ', { width: w })
         if (cell.sub) h += 1 + doc.font('regular').fontSize(8).heightOfString(cell.sub, { width: w })
+        if (cell.link) h += 3 + doc.font('bold').fontSize(8.5).heightOfString(cell.link.text, { width: w })
         return h
       }
       room(18 + 24)
@@ -147,6 +151,7 @@ async function startSheet(title: string, date: string, summary: string): Promise
           } else {
             doc.font(cell.bold === false ? 'regular' : 'bold').fontSize(9).fillColor(ink).text(cell.main, xs[i] + pad, y + pad, opts)
             if (cell.sub) doc.font('regular').fontSize(8).fillColor(muted).text(cell.sub, xs[i] + pad, doc.y + 1, opts)
+            if (cell.link) doc.font('bold').fontSize(8.5).fillColor(accent).text(cell.link.text, xs[i] + pad, doc.y + 3, { ...opts, link: cell.link.url, underline: true })
           }
         })
         doc.moveTo(LEFT, y + h).lineTo(LEFT + width, y + h).lineWidth(0.5).strokeColor(rule).stroke()
@@ -297,7 +302,13 @@ export async function renderDeliveryPdf(d: Deliveries): Promise<Buffer> {
   let n = 0
   for (const g of d.groups) {
     const due = g.stops.reduce((t, x) => t + x.amountDue, 0)
-    s.heading(g.zone, `${plural(g.stops.length, 'stop')}${due ? ` · ${rupees(due)} to collect` : ''}`)
+    // The route covers stops still to deliver, in the order listed.
+    const route = routeUrl(g.stops.filter((x) => x.status !== 'DELIVERED').map((x) => x.address))
+    s.heading(
+      g.zone,
+      `${plural(g.stops.length, 'stop')}${due ? ` · ${rupees(due)} to collect` : ''}`,
+      route && g.stops.length > 1 ? { text: 'Route for all stops in Google Maps', url: route } : undefined,
+    )
     s.table(
       [
         { label: '#', width: 0.5, align: 'center' },
@@ -315,7 +326,12 @@ export async function renderDeliveryPdf(d: Deliveries): Promise<Buffer> {
         return [
           String(n),
           { main: x.customer.name, sub: [phone, STATUS[x.status] ?? x.status, x.kind === 'subscription' ? 'Meal plan' : ''].filter(Boolean).join(' · ') },
-          { main: where, sub: [x.area, x.note ? `Note: ${x.note}` : ''].filter(Boolean).join(' · ') || undefined, bold: false },
+          {
+            main: where,
+            sub: [x.area, x.note ? `Note: ${x.note}` : ''].filter(Boolean).join(' · ') || undefined,
+            bold: false,
+            link: navUrl(x.address) ? { text: 'Navigate in Google Maps', url: navUrl(x.address) } : undefined,
+          },
           x.items.map((i) => `${i.quantity} × ${i.name}`).join('\n'),
           x.amountDue ? { main: rupees(x.amountDue) } : 'Paid',
         ]
