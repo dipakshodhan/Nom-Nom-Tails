@@ -80,9 +80,9 @@ export const telLink = (phone) => (phoneDigits(phone) ? `tel:+${phoneDigits(phon
 export const waLink = (phone, text) => (phoneDigits(phone) ? `https://wa.me/${phoneDigits(phone)}?text=${encodeURIComponent(text)}` : '')
 export function mapsLink(a) {
   if (!a) return ''
-  if (a.lat != null && a.lng != null) return `https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}`
-  const q = [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ')
-  return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : ''
+  // A "dir" link opens turn-by-turn navigation in Google Maps (GPS pin if shared, else the typed address).
+  const place = a.lat != null && a.lng != null ? `${a.lat},${a.lng}` : [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ')
+  return place ? `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: place, travelmode: 'driving' })}` : ''
 }
 export const addressText = (a) => (a ? [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ') : '')
 
