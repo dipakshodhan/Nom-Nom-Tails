@@ -303,7 +303,7 @@ export async function renderDeliveryPdf(d: Deliveries): Promise<Buffer> {
   for (const g of d.groups) {
     const due = g.stops.reduce((t, x) => t + x.amountDue, 0)
     // The route covers stops still to deliver, in the order listed.
-    const route = routeUrl(g.stops.filter((x) => x.status !== 'DELIVERED').map((x) => x.address))
+    const route = routeUrl(g.stops.filter((x) => x.status !== 'DELIVERED'))
     s.heading(
       g.zone,
       `${plural(g.stops.length, 'stop')}${due ? ` · ${rupees(due)} to collect` : ''}`,
@@ -330,7 +330,7 @@ export async function renderDeliveryPdf(d: Deliveries): Promise<Buffer> {
             main: where,
             sub: [x.area, x.note ? `Note: ${x.note}` : ''].filter(Boolean).join(' · ') || undefined,
             bold: false,
-            link: navUrl(x.address) ? { text: 'Navigate in Google Maps', url: navUrl(x.address) } : undefined,
+            link: navUrl(x.address, x.area) ? { text: 'Navigate in Google Maps', url: navUrl(x.address, x.area) } : undefined,
           },
           x.items.map((i) => `${i.quantity} × ${i.name}`).join('\n'),
           x.amountDue ? { main: rupees(x.amountDue) } : 'Paid',

@@ -78,10 +78,27 @@ export function phoneDigits(phone) {
 }
 export const telLink = (phone) => (phoneDigits(phone) ? `tel:+${phoneDigits(phone)}` : '')
 export const waLink = (phone, text) => (phoneDigits(phone) ? `https://wa.me/${phoneDigits(phone)}?text=${encodeURIComponent(text)}` : '')
-export function mapsLink(a) {
+// Google Maps: the GPS pin when the customer shared one; else only the road parts of the typed
+// address (house names and numbers stop Maps finding it) plus area, city and PIN. Same rules as
+// backend/src/maps.ts, which builds the links in the shared Delivery run PDF.
+const ROAD = /\b(cross|main|road|rd|street|st|lane|ln|layout|nagar|block|stage|phase|sector|colony|extension|extn|circle|avenue|marg|halli|palya|pura|puram|garden|park|town)\b/i
+const LANDMARK = /^(opp|opposite|near|nr|behind|beside|next to|above|below|in front of)\b/i
+const HOUSE = /^(no|door no|flat|flat no|house no|h ?no|#)\.?\s*[\w/-]+\s*/i
+export function mapsPlace(a, area = '') {
   if (!a) return ''
-  // A "dir" link opens turn-by-turn navigation in Google Maps (GPS pin if shared, else the typed address).
-  const place = a.lat != null && a.lng != null ? `${a.lat},${a.lng}` : [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ')
+  const lat = a.lat == null || a.lat === '' ? NaN : Number(a.lat)
+  const lng = a.lng == null || a.lng === '' ? NaN : Number(a.lng)
+  if (Number.isFinite(lat) && Number.isFinite(lng)) return `${lat},${lng}`
+  const roads = [a.line1, a.line2].filter(Boolean).join(',').split(/[,\n]+/)
+    .map((p) => p.trim().replace(HOUSE, '').trim())
+    .filter((p) => p && ROAD.test(p) && !LANDMARK.test(p))
+    .slice(0, 3)
+  const city = (a.city || '').trim()
+  return [...roads, area && area.toLowerCase() !== city.toLowerCase() ? area : '', [city, a.pin].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+}
+/** Turn-by-turn directions to an address in Google Maps. */
+export function mapsLink(a, area = '') {
+  const place = mapsPlace(a, area)
   return place ? `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: place, travelmode: 'driving' })}` : ''
 }
 export const addressText = (a) => (a ? [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', ') : '')

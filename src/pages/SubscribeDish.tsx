@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiCheck, FiMapPin, FiRefreshCw } from 'react-icons/fi'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
+import PinLocation, { hasPin } from '../components/PinLocation'
 import { useAddresses } from '../hooks/useAddresses'
 import { ApiError, SubscriptionsApi } from '../lib/api'
 import { grams, mealOptions, mealsText, rupees, termPrice } from '../lib/sizing'
@@ -39,7 +40,7 @@ export default function SubscribeDish() {
   const navigate = useNavigate()
   const state = useLocation().state as State | null
   const { token } = useAuth()
-  const { addresses } = useAddresses()
+  const { addresses, editAddress } = useAddresses()
   const tomorrow = addDays(todayIST(), 1)
   const [term, setTerm] = useState<PlanTerm>(state?.term ?? 'MONTH')
   const [startDate, setStartDate] = useState(tomorrow)
@@ -225,6 +226,11 @@ export default function SubscribeDish() {
             <Link to="/profile/address" className="text-xs font-semibold text-orange-700">
               {address ? 'Change address' : 'Add address'}
             </Link>
+            {address && !hasPin(address) && (
+              <div className="mt-3">
+                <PinLocation address={address} compact onPin={(id, lat, lng) => editAddress(id, { lat, lng })} />
+              </div>
+            )}
           </div>
         </div>
 

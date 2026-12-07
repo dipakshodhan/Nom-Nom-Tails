@@ -1,6 +1,6 @@
 // Delivery run: the day's stops grouped by zone, with call, map and one-tap status buttons.
 import {
-  addressText, api, customerName, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, icon, mapsLink, fmtDay, pageHead, plural, refresh, rupees, save, sharePdfButton, statusPill, todayIST, view,
+  addressText, api, customerName, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, icon, mapsLink, mapsPlace, fmtDay, pageHead, plural, refresh, rupees, save, sharePdfButton, statusPill, todayIST, view,
 } from '../lib.js'
 import { recordPayment } from './orders.js'
 
@@ -8,10 +8,7 @@ let date = ''
 
 /** Google Maps route through a zone's remaining stops (Maps allows up to 9 waypoints). */
 function routeLink(stops) {
-  const places = stops
-    .filter((s) => s.address)
-    .map((s) => (s.address.lat != null && s.address.lng != null ? `${s.address.lat},${s.address.lng}` : addressText(s.address)))
-    .slice(0, 10)
+  const places = stops.map((s) => mapsPlace(s.address, s.area)).filter(Boolean).slice(0, 10)
   if (!places.length) return ''
   const destination = places.pop()
   const p = new URLSearchParams({ api: '1', destination, travelmode: 'driving' })
@@ -35,10 +32,10 @@ function stopCard(s) {
       <span class="item-sub">${esc(s.pincode)}${s.area ? ` · ${esc(s.area)}` : ''}${s.kind === 'subscription' ? ' · <b>Meal plan</b>' : ''}</span></div>
       <div style="text-align:right">${statusPill(s.status)}${s.amountDue ? `<div class="amount" style="margin-top:4px">${rupees(s.amountDue)}</div><span class="muted">to collect</span>` : '<div class="muted" style="margin-top:4px">Paid</div>'}</div></div>
     <ul class="item-lines">${s.items.map((i) => `<li><span>${i.quantity} × ${esc(i.name)}</span></li>`).join('')}</ul>
-    <span class="item-sub">${icon('pin')} ${s.address ? esc(addressText(s.address)) : 'No saved address: call the customer'}${s.note ? `<br>📝 ${esc(s.note)}` : ''}</span>
+    <span class="item-sub">${icon('pin')} ${s.address ? esc(addressText(s.address)) : 'No saved address: call the customer'}${s.address && (s.address.lat == null || s.address.lng == null) ? '<br><span class="muted">No GPS pin: Navigate goes to the street, call if unsure</span>' : ''}${s.note ? `<br>📝 ${esc(s.note)}` : ''}</span>
     <div class="item-actions">${next}
       ${s.amountDue ? `<button class="small ghost" data-collect="${s.kind}:${s.id}">${icon('rupee')} Collected</button>` : ''}
-      ${mapsLink(s.address) ? `<a class="btn small ghost" href="${mapsLink(s.address)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
+      ${mapsLink(s.address, s.area) ? `<a class="btn small ghost" href="${mapsLink(s.address, s.area)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
       ${contactButtons(phone, `Hi ${first}, your Nom Nom Tails delivery is on the way! 🐾`)}
     </div></div>`
 }
