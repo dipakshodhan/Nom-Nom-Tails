@@ -146,20 +146,30 @@ export function bindSharePdf(id, path, fileName, title) {
   const btn = document.getElementById(id)
   if (!btn) return
   const sharing = canSharePdf()
-  let ready = null
-  const load = () => (ready ??= fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
-    .then(async (res) => {
-      if (res.status === 401) { onSignedOut(); throw new Error('Please sign in again.') }
-      if (!res.ok) throw new Error(`Couldn't make the PDF (${res.status}). Try again.`)
-      return new File([await res.blob()], fileName, { type: 'application/pdf' })
-    })
-    .catch((err) => { ready = null; throw err }))
-  load().catch(() => {})
+  const label = btn.querySelector('span')
+  const idle = sharing ? 'Share PDF' : 'Download PDF'
+  let file = null
+  // The button stays off until the PDF is here, so a tap always opens the share sheet straight away.
+  const load = () => {
+    btn.disabled = true
+    label.textContent = 'Preparing PDF…'
+    fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+      .then(async (res) => {
+        if (res.status === 401) { onSignedOut(); throw new Error('Please sign in again.') }
+        if (!res.ok) throw new Error(`Couldn't make the PDF (${res.status}). Tap Try again.`)
+        file = new File([await res.blob()], fileName, { type: 'application/pdf' })
+        label.textContent = idle
+      })
+      .catch((err) => {
+        label.textContent = 'Try again'
+        toast(err.message || "Couldn't make the PDF")
+      })
+      .finally(() => { btn.disabled = false })
+  }
+  load()
   btn.onclick = async () => {
-    const label = btn.querySelector('span')
+    if (!file) return load()
     try {
-      label.textContent = 'Preparing PDF…'
-      const file = await load()
       if (sharing) {
         await navigator.share({ files: [file], title })
       } else {
@@ -174,8 +184,6 @@ export function bindSharePdf(id, path, fileName, title) {
       if (err?.name !== 'AbortError') {
         toast(err?.name === 'NotAllowedError' ? 'Your phone blocked sharing. Tap Share PDF again.' : err.message || 'Could not share the PDF')
       }
-    } finally {
-      label.textContent = sharing ? 'Share PDF' : 'Download PDF'
     }
   }
 }
