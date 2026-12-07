@@ -258,14 +258,19 @@ describe('running the business', () => {
     assert.equal((await request(app).get(`/api/admin/kitchen.pdf?date=${day2}`).set(auth(asha))).status, 403)
   })
 
-  test('Google Maps links prefer the GPS pin and route through stops in order', async () => {
-    const { navUrl, routeUrl } = await import('../src/maps.js')
+  test('Google Maps links prefer the GPS pin, else road parts + area + PIN, and route through stops in order', async () => {
+    const { navUrl, placeOf, routeUrl } = await import('../src/maps.js')
     assert.equal(navUrl({ lat: 12.97, lng: 77.59, line1: 'x' }), 'https://www.google.com/maps/dir/?api=1&destination=12.97%2C77.59&travelmode=driving')
-    assert.match(navUrl({ line1: '1 Main Rd', city: 'Bengaluru', pin: '560092' }), /destination=1\+Main\+Rd%2C\+Bengaluru%2C\+560092/)
+    assert.equal(placeOf({ lat: '12.97', lng: '77.59' }), '12.97,77.59')
+    // Dipak's real case: house name and landmark made Google Maps give up.
+    const typed = { line1: 'No 51/3 Harani Sitaram nilaya ,13th cross ,6th main', line2: 'Opposite sudha Sadan apartment', city: 'Bangalore', pin: '560003' }
+    assert.equal(placeOf(typed, 'Malleswaram'), '13th cross, 6th main, Malleswaram, Bangalore 560003')
+    assert.equal(placeOf({ line1: 'Flat 4B, Green Heights', city: 'Bengaluru', pin: '560092' }, 'Bengaluru'), 'Bengaluru 560092')
+    assert.equal(placeOf({ line1: '#12, 1st Main Road, HSR Layout', city: 'Bengaluru', pin: '560102' }), '1st Main Road, HSR Layout, Bengaluru 560102')
     assert.equal(navUrl(null), '')
-    const r = new URL(routeUrl([{ lat: 1, lng: 2 }, null, { lat: 3, lng: 4 }, { lat: 5, lng: 6 }]))
+    const r = new URL(routeUrl([{ address: { lat: 1, lng: 2 } }, { address: null }, { address: typed, area: 'Malleswaram' }, { address: { lat: 5, lng: 6 } }]))
     assert.equal(r.searchParams.get('destination'), '5,6')
-    assert.equal(r.searchParams.get('waypoints'), '1,2|3,4')
+    assert.equal(r.searchParams.get('waypoints'), '1,2|13th cross, 6th main, Malleswaram, Bangalore 560003')
   })
 
   test('payment tracker shows collected by method, pending amounts and sends reminders', async () => {

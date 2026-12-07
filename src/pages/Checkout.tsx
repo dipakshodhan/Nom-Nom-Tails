@@ -16,6 +16,7 @@ import {
   FiX,
 } from 'react-icons/fi'
 import PayOnlineButton from '../components/PayOnlineButton'
+import PinLocation, { hasPin } from '../components/PinLocation'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
 import PincodeStatus from '../components/PincodeStatus'
 import { buildWeeks, CalendarLegend, currentMonth, MonthNav, RadioDot, toDateString } from '../components/CalendarParts'
@@ -61,7 +62,7 @@ export default function Checkout() {
   /** A trial day of a sized dish is one delivery only. */
   const hasTrial = items.some((i) => i.portion)
   const { token } = useAuth()
-  const { addresses, addAddress } = useAddresses()
+  const { addresses, addAddress, editAddress } = useAddresses()
 
   const [step, setStep] = useState<'details' | 'success'>('details')
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null)
@@ -179,6 +180,7 @@ export default function Checkout() {
   }, [token])
 
   const activeAddressId = selectedAddressId ?? addresses[0]?.id ?? null
+  const activeAddress = addresses.find((a) => a.id === activeAddressId) ?? null
   // The pincode we're about to deliver to: the one being typed in a new address, or the chosen saved address's.
   const deliveryPin = addingAddress ? form.pin : (addresses.find((a) => a.id === activeAddressId)?.pin ?? '')
   const pinState = usePincodeCheck(deliveryPin)
@@ -506,6 +508,11 @@ export default function Checkout() {
           {!addingAddress && activeAddressId && pinState.status !== 'idle' && (
             <div className="px-4 py-3 bg-white" aria-live="polite">
               <PincodeStatus state={pinState} />
+            </div>
+          )}
+          {!addingAddress && activeAddress && token && !hasPin(activeAddress) && (
+            <div className="px-4 pb-3 bg-white">
+              <PinLocation address={activeAddress} onPin={(id, lat, lng) => editAddress(id, { lat, lng })} />
             </div>
           )}
           {addresses.length > 2 && (

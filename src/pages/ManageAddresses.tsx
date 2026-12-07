@@ -2,6 +2,7 @@ import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { FiBriefcase, FiCheck, FiEdit2, FiHome, FiLoader, FiMapPin, FiNavigation, FiPlus, FiTrash2 } from 'react-icons/fi'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
 import PageHeader from '../components/PageHeader'
+import PinLocation, { hasPin } from '../components/PinLocation'
 import Spinner from '../components/Spinner'
 import { cleanPincode } from '../lib/serviceability'
 import { useAddresses } from '../hooks/useAddresses'
@@ -126,6 +127,11 @@ export default function ManageAddresses() {
                   <p className="text-sm font-bold text-gray-800">{a.fullName}</p>
                   <p className="text-xs text-gray-500 mt-0.5">{a.phone}</p>
                   <p className="text-xs text-gray-500 mt-1 leading-relaxed">{formatAddress(a)}</p>
+                  {hasPin(a) ? (
+                    <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-green-700"><FiCheck size={12} /> Exact location pinned</p>
+                  ) : (
+                    <div className="mt-3"><PinLocation address={a} compact onPin={(id, lat, lng) => editAddress(id, { lat, lng })} /></div>
+                  )}
                 </div>
               )
             })}
