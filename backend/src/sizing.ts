@@ -75,6 +75,8 @@ export const sizingSchema = z
       )
       .max(40)
       .default([]),
+    /** Water added while cooking the gravy: millilitres per kg of raw gravy mix (rice not counted). */
+    waterMlPerKg: z.number().min(0).max(2000).default(0),
   })
   .strict()
   .transform((s, ctx) => {
@@ -210,11 +212,38 @@ export function fromPrice(sizing: Sizing) {
   return Number.isFinite(min) ? min : 0
 }
 
-/** Raw grams of each ingredient for this many meals of a portion. */
-export function ingredientGrams(sizing: Sizing, portion: Pick<Portion, 'style' | 'baseGrams'>, meals: number) {
-  return sizing.recipe
+/** The two parts of a sized meal, cooked apart: the gravy (with its water) and the rice. */
+export type RecipePart = 'GRAVY' | 'RICE'
+export const PART_LABELS: Record<RecipePart, string> = { GRAVY: 'Gravy', RICE: 'Rice' }
+
+/** Rice lines are the ones only used in gravy + rice meals; everything else goes into the gravy. */
+export const recipePart = (r: { onlyStyle?: Style }): RecipePart => (r.onlyStyle === 'GRAVY_RICE' ? 'RICE' : 'GRAVY')
+
+export interface IngredientAmount {
+  ingredient: string
+  /** Grams, or millilitres for water. */
+  grams: number
+  part: RecipePart
+  unit: 'g' | 'ml'
+  water?: true
+}
+
+/**
+ * Raw grams of each ingredient for this many meals of a portion, gravy lines first, then the water
+ * for the gravy (waterMlPerKg of the raw gravy mix), then rice.
+ */
+export function ingredientGrams(sizing: Sizing, portion: Pick<Portion, 'style' | 'baseGrams'>, meals: number): IngredientAmount[] {
+  const lines = sizing.recipe
     .filter((r) => r.percent > 0 && (!r.onlyStyle || r.onlyStyle === portion.style))
-    .map((r) => ({ ingredient: r.ingredient, grams: (portion.baseGrams * r.percent * meals) / 100 }))
+    .map((r) => ({ ingredient: r.ingredient, grams: (portion.baseGrams * r.percent * meals) / 100, part: recipePart(r), unit: 'g' as const }))
+  const gravy = lines.filter((l) => l.part === 'GRAVY')
+  const rice = lines.filter((l) => l.part === 'RICE')
+  const rawGravy = gravy.reduce((n, l) => n + l.grams, 0)
+  const water: IngredientAmount[] =
+    sizing.waterMlPerKg > 0 && rawGravy > 0
+      ? [{ ingredient: 'Water', grams: (rawGravy * sizing.waterMlPerKg) / 1000, part: 'GRAVY', unit: 'ml', water: true }]
+      : []
+  return [...gravy, ...water, ...rice]
 }
 
 /** Reads a stored sizing column; null for normal dishes (or anything unreadable). */
@@ -227,7 +256,7 @@ export function readSizing(value: unknown): Sizing | null {
 /** What the public menu shows: everything except the recipe percentages. */
 export function publicSizing(s: Sizing | null) {
   if (!s) return null
-  const { recipe: _recipe, offeredStyles: _offered, offeredTerms: _terms, ...rest } = s
+  const { recipe: _recipe, waterMlPerKg: _water, offeredStyles: _offered, offeredTerms: _terms, ...rest } = s
   const offered = offeredStyles(s)
   // Styles that aren't offered now are left out altogether, prices included.
   const sizes = s.sizes

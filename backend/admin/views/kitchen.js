@@ -5,6 +5,11 @@ let date = ''
 
 /** 1234 g → 1.23 kg; under a kilo stays in grams. */
 const kg = (g) => (g >= 1000 ? `${(g / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${g} g`)
+/** Water is measured in millilitres (1234 ml → 1.23 L), everything else by weight. */
+const amt = (v, unit) => (unit === 'ml' ? (v >= 1000 ? `${(v / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L` : `${v} ml`) : kg(v))
+/** Recipe lines split into the gravy recipe and the rice recipe (older servers send one flat list). */
+const partsOf = (parts, lines) => parts?.length ? parts : lines.length ? [{ part: 'GRAVY', label: 'Recipe', lines }] : []
+const partSum = (lines, key) => lines.filter((l) => l.unit !== 'ml').reduce((n, l) => n + l[key], 0)
 
 export async function kitchen() {
   date ||= addDays(todayIST(), 1)
@@ -42,9 +47,11 @@ export async function kitchen() {
         <p class="muted" style="margin:10px 0 0">Trial days and daily subscriptions together. Each delivery is all of that day's meals.</p>
       </div>
       <div class="card"><h2>Raw ingredients to weigh</h2>
-        ${k.ingredients.length ? `<div class="table-wrap"><table class="sized-table"><tbody>${k.ingredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num"><b>${kg(i.grams)}</b></td></tr>`).join('')}</tbody></table></div>`
+        ${k.ingredients.length ? partsOf(k.ingredientParts, k.ingredients).map((g) => `<div class="table-wrap"><table class="sized-table">
+          <thead><tr><th>${esc(g.label)}</th><th class="num" style="text-transform:none">${kg(Math.round(partSum(g.lines, 'grams')))} raw</th></tr></thead>
+          <tbody>${g.lines.map((i) => `<tr><td>${esc(i.name)}</td><td class="num"><b>${amt(i.grams, i.unit)}</b></td></tr>`).join('')}</tbody></table></div>`).join('')
           : '<p class="muted">Add the recipe under Dishes → Sizes &amp; prices to see quantities here.</p>'}
-        <p class="muted" style="margin:10px 0 0">From the recipe percentages. Rice only counts for gravy + rice meals.</p>
+        <p class="muted" style="margin:10px 0 0">From the recipe percentages. Gravy and rice are cooked apart; water goes into the gravy. Rice only counts for gravy + rice meals.</p>
       </div>
     </div>` : ''}
     ${k.batches?.length ? `<div class="section-title"><h2>Recipe for each order</h2><span class="muted">${plural(k.batches.length, 'bag')} to cook</span></div>
@@ -52,9 +59,9 @@ export async function kitchen() {
       <div class="batch-head"><div><h3>${esc(b.customer)} ${b.kind === 'subscription' ? '<span class="pill">Plan</span>' : b.trial ? '<span class="pill orange">Trial</span>' : ''}</h3>
         <span class="muted">${b.dogs.length ? `${esc(b.dogs.join(', '))} · ` : ''}${esc(b.dish)}</span></div>
         <div class="batch-size"><b>${esc(b.size)}</b><span>${esc(b.style)} · ${b.meals} × ${b.mealGrams} g</span></div></div>
-      ${b.hasRecipe ? `<table class="sized-table"><thead><tr><th>Ingredient (raw)</th><th class="num">Per meal</th><th class="num">Total</th></tr></thead><tbody>
-        ${b.ingredients.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.perMeal} g</td><td class="num"><b>${kg(i.total)}</b></td></tr>`).join('')}
-      </tbody></table>` : '<p class="muted">No recipe set for this dish. Add it under Dishes → Sizes &amp; prices.</p>'}
+      ${b.hasRecipe ? partsOf(b.parts, b.ingredients).map((g) => `<table class="sized-table"><thead><tr><th>${esc(g.label)} (raw)</th><th class="num">Per meal</th><th class="num">Total</th></tr></thead><tbody>
+        ${g.lines.map((i) => `<tr><td>${esc(i.name)}</td><td class="num">${i.perMeal} ${i.unit === 'ml' ? 'ml' : 'g'}</td><td class="num"><b>${amt(i.total, i.unit)}</b></td></tr>`).join('')}
+      </tbody></table>`).join('') : '<p class="muted">No recipe set for this dish. Add it under Dishes → Sizes &amp; prices.</p>'}
       ${b.addons?.length ? `<div class="batch-addons"><b>Add-ons:</b> ${b.addons.map((a) => `${esc(a.name)}${a.total ? ` (${a.perMeal} g × ${b.meals} = <b>${kg(a.total)}</b> ${esc(a.ingredient)})` : ''}`).join('; ')}</div>` : ''}
     </div>`).join('')}</div>` : ''}
     ${k.addons?.length ? `<div class="section-title"><h2>Add-ons</h2><span class="muted">Extras customers picked</span></div>

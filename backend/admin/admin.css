@@ -346,9 +346,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .size-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
 .recipe-row { display: grid; grid-template-columns: 1fr 90px auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .recipe-row .pct { display: flex; align-items: center; gap: 4px; }
+.water-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-weight: 600; }
+.water-row input { width: 90px; }
 .recipe-row .check span { white-space: nowrap; font-size: 13px; }
 .danger-text { margin-right: auto; }
 .sized-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sized-table + .sized-table, .table-wrap + .table-wrap { margin-top: 12px; }
+.sized-table th.num { text-align: right; }
 @media (max-width: 640px) {
   #dialog.wide { width: 100%; }
   .recipe-row { grid-template-columns: 1fr 80px auto; }
