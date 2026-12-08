@@ -77,7 +77,7 @@ export const sizingSchema = z
       .default([]),
     /** Water added while cooking the gravy: millilitres per kg of raw gravy mix (rice not counted). */
     waterMlPerKg: z.number().min(0).max(2000).default(0),
-    /** Kg of cooked rice from 1 kg of raw rice (about 3.1 for broken rice). 0 = rice shown cooked only. */
+    /** Kg of cooked rice from 1 kg of raw rice (about 3.2 for broken rice in a pressure cooker). 0 = rice shown cooked only. */
     riceCookedYield: z.number().min(0).max(10).default(0),
     /** Water to cook the rice in: millilitres per kg of raw rice (2300 = rice to water 1:2.3). 0 = what the yield soaks up. */
     riceWaterMlPerKg: z.number().min(0).max(10000).default(0),
