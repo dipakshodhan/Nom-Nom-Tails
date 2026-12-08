@@ -59,6 +59,7 @@ describe('EasyBase Frozen: delivered once a week', () => {
     assert.equal(p.imageUrl, p.images[0].url)
     assert.match(p.imageUrl, /\/dishes\/easybase-frozen\/01-/)
     assert.match(p.description, /How to serve: thaw a pouch/)
+    assert.deepEqual(p.nutrition, { kcalPer100g: 75, proteinPct: 11.6, fatPct: 3.1, fibrePct: 0.5, moisturePct: 80.6 })
     await request(app).patch(`/api/admin/products/${frozen}`).set(auth(admin)).send({ isActive: true })
     const pub = (await request(app).get(`/api/products/${frozen}`)).body.data
     assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 2], ['MONTH', 28, 5]])
