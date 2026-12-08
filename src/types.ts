@@ -60,7 +60,10 @@ export interface Sizing {
   mealsPerDay: number
   /** Meals a day customers can choose from (older API builds don't send it: only mealsPerDay). */
   mealOptions?: number[]
-  deliveryFeePerDay: number // paise
+  /** Charge per delivery (paise): every day, or once a week when weeklyDelivery is on. */
+  deliveryFeePerDay: number
+  /** Frozen dishes: plans deliver a week of meals once a week; the monthly plan is 28 days. */
+  weeklyDelivery?: boolean
   trial: boolean
   weeklyDiscountPct: number
   monthlyDiscountPct: number
@@ -118,6 +121,8 @@ export interface Portion extends PortionChoice {
   /** One day's food, without delivery (paise). */
   dayPrice: number
   deliveryFeePerDay: number
+  /** Days of meals in each plan delivery (7 for weekly-delivered dishes). */
+  daysPerDelivery?: number
   label: string
   trial?: boolean
   /** Add-ons with it; dayPrice already includes them. */

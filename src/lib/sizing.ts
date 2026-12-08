@@ -27,15 +27,23 @@ export function dayPrice(sizing: Sizing, size: DishSize, style: PortionStyle, ex
   return o ? (o.mealPrice + extraPerMeal) * meals : null
 }
 
-/** Weekly, monthly or quarterly price: discount on the food only (rounded to the rupee), delivery every day. */
+/** Delivery charge spread over a day: the whole charge for daily delivery, a seventh of it for weekly delivery. */
+export const deliveryPerDay = (sizing: Pick<Sizing, 'deliveryFeePerDay' | 'weeklyDelivery'>) =>
+  sizing.weeklyDelivery ? sizing.deliveryFeePerDay / 7 : sizing.deliveryFeePerDay
+
+/** "Every day" or "Once a week": how plan meals arrive. */
+export const deliveryText = (sizing: Pick<Sizing, 'weeklyDelivery'>) => (sizing.weeklyDelivery ? 'Once a week' : 'Every day')
+
+/** Weekly, monthly or quarterly price: discount on the food only (rounded to the rupee), delivery per delivery (daily or weekly). */
 export function termPrice(sizing: Sizing, size: DishSize, style: PortionStyle, term: PlanTerm, extraPerMeal = 0, meals = sizing.mealsPerDay) {
   const t = sizing.terms.find((x) => x.id === term)
   const day = dayPrice(sizing, size, style, extraPerMeal, meals)
   if (!t || day == null) return null
   const food = day * t.days
   const discount = roundRupee((food * t.discountPct) / 100)
-  const delivery = sizing.deliveryFeePerDay * t.days
-  return { days: t.days, food, discount, discountPct: t.discountPct, delivery, total: roundRupee(food - discount + delivery) }
+  const deliveries = Math.ceil(t.days / (sizing.weeklyDelivery ? 7 : 1))
+  const delivery = sizing.deliveryFeePerDay * deliveries
+  return { days: t.days, deliveries, food, discount, discountPct: t.discountPct, delivery, total: roundRupee(food - discount + delivery) }
 }
 
 export const grams = (g: number) => `${Math.round(g)} g`

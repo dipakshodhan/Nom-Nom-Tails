@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
-import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayDates } from '../dates.js'
+import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayDates, weekdayOf } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { roundRupee } from '../money.js'
@@ -11,7 +11,7 @@ import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discou
 import { assertDeliverable } from '../pincodes.js'
 import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
-import { offeredTerms, portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion, type Term } from '../sizing.js'
+import { daysPerDelivery, offeredTerms, portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion, type Term } from '../sizing.js'
 import { addonChoice, addonsPrice, jsonList, readAddons, resolveAddons, withAddonsName } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
 
@@ -393,6 +393,8 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   const addons = resolveAddons(readAddons(p.addons), body.addons, p.name, body.portion.sizeId)
   const portion = withAddons(resolvePortion(sizing, body.portion, p.name), addons)
   const price = termPrice(sizing, portion, body.term)
+  // Frozen dishes come once a week, on the start date's weekday, with a week of meals in each bag.
+  const deliveryDay = sizing.weeklyDelivery ? weekdayOf(body.startDate) : 'DAILY'
   // Daily deliveries go to the customer's latest saved address, which has to be in our delivery area.
   const addr = await one('SELECT pin FROM addresses WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 1', [userId])
   if (!addr) throw new HttpError(400, 'Add your delivery address first, so we know where to bring the meals.', [{ path: 'address', message: 'Add an address' }], 'NO_ADDRESS')
@@ -409,8 +411,8 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
     if (same) return { s: same, repeat: true }
     const s = await one(
       `INSERT INTO subscriptions (user_id, product_id, plan_name, term, portion, delivery_day, start_date, end_date, is_auto_renew, price, status)
-       VALUES ($1, $2, $3, $4, $5, 'DAILY', $6, $7, $8, $9, 'PENDING') RETURNING *`,
-      [userId, p.id, planName, body.term, { ...portion, ...price }, body.startDate, endDate, body.isAutoRenew, price.total],
+       VALUES ($1, $2, $3, $4, $5, $10, $6, $7, $8, $9, 'PENDING') RETURNING *`,
+      [userId, p.id, planName, body.term, { ...portion, ...price, daysPerDelivery: daysPerDelivery(sizing) }, body.startDate, endDate, body.isAutoRenew, price.total, deliveryDay],
       db,
     )
     const when = new Date(`${body.startDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })

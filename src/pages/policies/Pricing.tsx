@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { API_BASE, MealPlansApi, ProductsApi } from '../../lib/api'
 import { taxNote, useBusiness } from '../../lib/business'
 import { toRupees } from '../../lib/money'
+import { deliveryPerDay } from '../../lib/sizing'
 import type { MealPlan, Product } from '../../types'
 import PolicyLayout, { List, Section } from './PolicyLayout'
 
@@ -44,7 +45,7 @@ export default function Pricing() {
               <Link key={p.id} to={`/dish/${p.slug || p.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-orange-50">
                 <span className="font-medium text-gray-800">{p.name}</span>
                 <span className="font-bold text-cocoa whitespace-nowrap">
-                  {p.sizing ? <>from ₹{toRupees(p.price + p.sizing.deliveryFeePerDay)}/day</> : <>₹{toRupees(p.price)}</>}
+                  {p.sizing ? <>from ₹{toRupees(p.price + deliveryPerDay(p.sizing))}/day</> : <>₹{toRupees(p.price)}</>}
                 </span>
               </Link>
             ))}

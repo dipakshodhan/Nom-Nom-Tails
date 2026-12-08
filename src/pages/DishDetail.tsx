@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { PetsApi, ProductsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
+import { deliveryPerDay } from '../lib/sizing'
 import { ALLERGEN_LABELS } from '../lib/petPlan'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import SizedDishPicker from '../components/SizedDishPicker'
@@ -148,7 +149,7 @@ export default function DishDetail() {
             {item.sizing ? (
               <span className="text-right flex-shrink-0 rounded-2xl bg-cocoa text-white px-3 py-1.5 shadow-md shadow-cocoa/20">
                 <span className="block text-[10px] uppercase tracking-[0.14em] font-extrabold text-orange-300">from</span>
-                <span className="text-xl font-black">₹{toRupees(item.price + item.sizing.deliveryFeePerDay)}</span>
+                <span className="text-xl font-black">₹{toRupees(item.price + deliveryPerDay(item.sizing))}</span>
                 <span className="text-xs text-white/70">/day</span>
               </span>
             ) : (
@@ -160,7 +161,7 @@ export default function DishDetail() {
           <ul className="grid grid-cols-3 divide-x divide-orange-100 bg-orange-50/60 rounded-2xl ring-1 ring-orange-100 py-2.5 mb-5">
             {[
               { icon: <GiPawPrint size={18} />, text: 'Made for furbabies' },
-              { icon: <GiCookingPot size={18} />, text: 'Cooked fresh daily' },
+              { icon: <GiCookingPot size={18} />, text: item.sizing?.weeklyDelivery ? 'Delivered weekly' : 'Cooked fresh daily' },
               item.isCommunityMeal
                 ? { icon: <GiSittingDog size={18} />, text: 'Feeds a streetie' }
                 : { icon: <GiPawHeart size={18} />, text: '5% feeds streeties' },
