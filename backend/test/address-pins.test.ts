@@ -75,6 +75,11 @@ describe('address GPS pins', () => {
     const rows = (await pool.query('SELECT id, address FROM orders WHERE id = ANY($1)', [[pending, delivered]])).rows
     assert.equal(rows.find((r) => r.id === pending).address.lat, 12.95)
     assert.equal(rows.find((r) => r.id === delivered).address.lat, null)
+    // Moving to another flat in the same building (line2 only), then pinning, leaves the old flat's order alone.
+    await request(app).patch(`/api/me/addresses/${a.id}`).set(auth(other)).send({ line2: 'Flat 4B' })
+    await request(app).patch(`/api/me/addresses/${a.id}`).set(auth(other)).send({ lat: 12.9, lng: 77.5 })
+    const old = (await pool.query('SELECT address FROM orders WHERE id = $1', [pending])).rows[0]
+    assert.equal(old.address.lat, 12.95)
   })
 
   test('another customer cannot edit the address', async () => {
