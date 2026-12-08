@@ -248,6 +248,9 @@ function editSizing(p) {
       <div id="recipe">${(s.recipe.length ? s.recipe : [{}]).map(recipeRow).join('')}</div>
       <label class="water-row">Water for the gravy <input name="waterMlPerKg" type="number" step="1" min="0" max="2000" value="${s.waterMlPerKg ?? 0}" inputmode="numeric"> ml per kg of raw gravy mix</label>
       <p class="muted">The kitchen sheet adds this much water to each bag's gravy (rice not counted). 0 = no water line.</p>
+      <label class="water-row">Rice: cooked from 1 kg raw <input name="riceCookedYield" type="number" step="0.01" min="0" max="10" value="${s.riceCookedYield ?? 0}" inputmode="decimal"> kg</label>
+      <label class="water-row">Water for the rice <input name="riceWaterMlPerKg" type="number" step="10" min="0" max="10000" value="${s.riceWaterMlPerKg ?? 0}" inputmode="numeric"> ml per kg of raw rice</label>
+      <p class="muted">The recipe has rice as cooked weight. With these set, the kitchen sheet shows raw rice (cooked ÷ yield) and the water to cook it in (1:2.3 = 2300 ml per kg). Yield 0 = cooked rice only.</p>
     </div>
     <p class="error" id="dialog-error"></p>
     <div class="dialog-actions">${p.sizing ? '<button type="button" class="danger danger-text" id="unsize">Stop pricing by weight</button>' : ''}<button value="cancel" class="ghost" formnovalidate>Cancel</button><button value="ok">Save</button></div>`
@@ -265,6 +268,8 @@ function editSizing(p) {
       offeredTerms: TERMS.map(([id]) => id).filter((id) => form.querySelector(`[name="term-${id}"]`).checked),
       offeredStyles: STYLES.map(([k]) => k).filter((k) => form.querySelector(`[name="offer-${k}"]`).checked),
       waterMlPerKg: Number(v('waterMlPerKg') || 0),
+      riceCookedYield: Number(v('riceCookedYield') || 0),
+      riceWaterMlPerKg: Number(v('riceWaterMlPerKg') || 0),
     }
     const sizes = $$('.size-card', form).map((card) => {
       const f = (n) => card.querySelector(`[name="${n}"]`).value

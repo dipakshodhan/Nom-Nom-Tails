@@ -77,6 +77,10 @@ export const sizingSchema = z
       .default([]),
     /** Water added while cooking the gravy: millilitres per kg of raw gravy mix (rice not counted). */
     waterMlPerKg: z.number().min(0).max(2000).default(0),
+    /** Kg of cooked rice from 1 kg of raw rice (about 3.2 for broken rice in a pressure cooker). 0 = rice shown cooked only. */
+    riceCookedYield: z.number().min(0).max(10).default(0),
+    /** Water to cook the rice in: millilitres per kg of raw rice (2300 = rice to water 1:2.3). 0 = what the yield soaks up. */
+    riceWaterMlPerKg: z.number().min(0).max(10000).default(0),
   })
   .strict()
   .transform((s, ctx) => {
@@ -226,6 +230,18 @@ export interface IngredientAmount {
   part: RecipePart
   unit: 'g' | 'ml'
   water?: true
+  /** Water worked out for the cook: not bought, so left out of the stock count. */
+  derived?: true
+  /** The cooked weight the raw rice and water make, shown as "Makes …". */
+  makes?: true
+  /** Recipe name stock items are matched by (raw rice counts against the rice recipe line). */
+  stockName?: string
+}
+
+/** "Cooked broken rice" → "Broken rice (raw)". */
+const rawName = (name: string) => {
+  const base = name.replace(/^cooked\s+/i, '')
+  return `${base.charAt(0).toUpperCase()}${base.slice(1)} (raw)`
 }
 
 /**
@@ -241,9 +257,23 @@ export function ingredientGrams(sizing: Sizing, portion: Pick<Portion, 'style' |
   const rawGravy = gravy.reduce((n, l) => n + l.grams, 0)
   const water: IngredientAmount[] =
     sizing.waterMlPerKg > 0 && rawGravy > 0
-      ? [{ ingredient: 'Water', grams: (rawGravy * sizing.waterMlPerKg) / 1000, part: 'GRAVY', unit: 'ml', water: true }]
+      ? [{ ingredient: 'Water', grams: (rawGravy * sizing.waterMlPerKg) / 1000, part: 'GRAVY', unit: 'ml', water: true, derived: true }]
       : []
-  return [...gravy, ...water, ...rice]
+  // Rice is in the recipe as cooked weight. With a yield, the cook gets raw rice + the water it soaks up.
+  const y = sizing.riceCookedYield
+  const riceLines: IngredientAmount[] =
+    y > 1
+      ? rice.flatMap((r): IngredientAmount[] => [
+          { ingredient: rawName(r.ingredient), grams: r.grams / y, part: 'RICE', unit: 'g', stockName: r.ingredient },
+          {
+            ingredient: 'Water',
+            grams: sizing.riceWaterMlPerKg > 0 ? ((r.grams / y) * sizing.riceWaterMlPerKg) / 1000 : r.grams - r.grams / y,
+            part: 'RICE', unit: 'ml', water: true, derived: true,
+          },
+          { ...r, makes: true },
+        ])
+      : rice
+  return [...gravy, ...water, ...riceLines]
 }
 
 /** Reads a stored sizing column; null for normal dishes (or anything unreadable). */
@@ -256,7 +286,7 @@ export function readSizing(value: unknown): Sizing | null {
 /** What the public menu shows: everything except the recipe percentages. */
 export function publicSizing(s: Sizing | null) {
   if (!s) return null
-  const { recipe: _recipe, waterMlPerKg: _water, offeredStyles: _offered, offeredTerms: _terms, ...rest } = s
+  const { recipe: _recipe, waterMlPerKg: _water, riceCookedYield: _yield, riceWaterMlPerKg: _riceWater, offeredStyles: _offered, offeredTerms: _terms, ...rest } = s
   const offered = offeredStyles(s)
   // Styles that aren't offered now are left out altogether, prices included.
   const sizes = s.sizes

@@ -111,10 +111,10 @@ describe('Stock', () => {
     assert.equal(placed.status, 201, JSON.stringify(placed.body))
     const c = (await get(`/stock/cooking?date=${tomorrow}`)).body.data
     const line = (id: string) => c.planned.find((l: any) => l.itemId === id)?.qty
-    // Classics base 460 g × 2 meals: liver 2% = 18.4 g, chicken 24% = 220.8 g (+ 2 bowls × 0.15 kg), rice 35% = 322 g.
+    // Classics base 460 g × 2 meals: liver 2% = 18.4 g, chicken 24% = 220.8 g (+ 2 bowls × 0.15 kg), rice 35% = 322 g cooked = 101 g raw rice (÷ 3.2 yield) taken from stock.
     assert.equal(line(liver), 0.018)
     assert.equal(line(chicken), 0.521)
-    assert.equal(line(rice), 322)
+    assert.equal(line(rice), 101)
     assert.equal(line(box), 2)
     assert.ok(c.unmatched.some((u: any) => u.ingredient === 'Chopped pumpkin'))
     assert.equal(c.recorded, null)

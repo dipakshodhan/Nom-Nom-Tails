@@ -160,7 +160,7 @@ export async function sizedCooking(date: string, subs: any[]) {
   const products = await query('SELECT id, name, sizing FROM products WHERE id = ANY($1)', [[...new Set(servings.map((x) => x.productId).filter(Boolean))]])
   const byId = new Map(products.map((p) => [p.id, p]))
   const portions = new Map<string, { dish: string; size: string; style: string; addons: string; mealGrams: number; meals: number; totalGrams: number }>()
-  const ingredients = new Map<string, { name: string; grams: number; part: RecipePart; unit: 'g' | 'ml'; water?: true }>()
+  const ingredients = new Map<string, { name: string; grams: number; part: RecipePart; unit: 'g' | 'ml'; water?: true; derived?: true; makes?: true; stockName?: string }>()
   for (const sv of servings) {
     const p = sv.productId ? byId.get(sv.productId) : undefined
     const meals = (sv.portion.mealsPerDay ?? 1) * sv.days
@@ -182,7 +182,7 @@ export async function sizedCooking(date: string, subs: any[]) {
     const own = sizing ? ingredientGrams(sizing, sv.portion, meals) : []
     for (const ing of own) {
       const key = `${ing.part}|${ing.ingredient}`
-      const row = ingredients.get(key) ?? { name: ing.ingredient, grams: 0, part: ing.part, unit: ing.unit, ...(ing.water ? { water: true as const } : {}) }
+      const row = ingredients.get(key) ?? { name: ing.ingredient, grams: 0, part: ing.part, unit: ing.unit, ...(ing.water ? { water: true as const } : {}), ...(ing.derived ? { derived: true as const } : {}), ...(ing.makes ? { makes: true as const } : {}), ...(ing.stockName ? { stockName: ing.stockName } : {}) }
       row.grams += ing.grams
       ingredients.set(key, row)
     }
@@ -202,9 +202,9 @@ export async function sizedCooking(date: string, subs: any[]) {
       style: sv.portion.styleLabel,
       meals,
       mealGrams: Math.round(sv.portion.mealGrams),
-      ingredients: own.map((i) => ({ name: i.ingredient, part: i.part, unit: i.unit, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) })),
+      ingredients: own.map((i) => ({ name: i.ingredient, part: i.part, unit: i.unit, ...(i.makes ? { makes: true } : {}), perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) })),
       /** The same lines as two recipes cooked apart: gravy (with its water), then rice. */
-      parts: recipeParts(own.map((i) => ({ name: i.ingredient, part: i.part, unit: i.unit, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) }))),
+      parts: recipeParts(own.map((i) => ({ name: i.ingredient, part: i.part, unit: i.unit, ...(i.makes ? { makes: true } : {}), perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) }))),
       hasRecipe: own.length > 0,
       /** Add-ons for this bag, with the grams to add on top of the recipe. */
       addons: extras.map((a) => ({ name: a.name, ingredient: a.ingredient, perMeal: a.grams ?? null, total: a.grams ? Math.round(a.grams * meals) : null })),

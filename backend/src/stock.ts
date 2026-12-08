@@ -66,8 +66,11 @@ export async function planUsage(date: string) {
   // Add-ons customers picked (extra chicken...) add their grams the same way.
   const [cooking, extras] = await Promise.all([sizedCooking(date, subs), addonPrep(date, subs)])
   const weighed = [
-    // Tap water for the gravy is on the kitchen sheet but isn't bought or stocked.
-    ...cooking.ingredients.filter((i) => !i.water).map((i) => ({ ...i, source: `${i.name} (recipe)` })),
+    // Water isn't stocked. Rice counts what is bought: the raw rice (matched by the recipe's rice name),
+    // not the cooked weight it makes.
+    ...cooking.ingredients
+      .filter((i) => !i.derived && !i.makes)
+      .map((i) => ({ ...i, name: i.stockName ?? i.name, source: `${i.stockName ?? i.name} (recipe)` })),
     ...extras.ingredients.map((i) => ({ ...i, source: `${i.name} (add-ons)` })),
   ]
   for (const ing of weighed) {
