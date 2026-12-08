@@ -234,10 +234,10 @@ export async function renderKitchenPdf(k: Kitchen): Promise<Buffer> {
     s.heading('Raw ingredients to weigh')
     if (k.ingredients.length) {
       for (const g of k.ingredientParts) {
-        const raw = Math.round(g.lines.filter((l) => l.unit !== 'ml').reduce((n, l) => n + l.grams, 0))
-        s.table([{ label: `${g.label} · ${kg(raw)} raw`, width: 6 }, { label: 'Amount', width: 3, align: 'right' }], g.lines.map((i) => [i.name, { main: amt(i.grams, i.unit) }]))
+        const raw = Math.round(g.lines.filter((l) => l.unit !== 'ml' && !l.makes).reduce((n, l) => n + l.grams, 0))
+        s.table([{ label: `${g.label} · ${kg(raw)} raw`, width: 6 }, { label: 'Amount', width: 3, align: 'right' }], g.lines.map((i) => [i.makes ? `Makes: ${i.name.toLowerCase()}` : i.name, i.makes ? amt(i.grams, i.unit) : { main: amt(i.grams, i.unit) }]))
       }
-      s.para('Gravy and rice are cooked apart; water goes into the gravy. Rice only counts for gravy + rice meals.')
+      s.para('Gravy and rice are cooked apart, each with its own water. Rice only counts for gravy + rice meals.')
     } else s.para('Add the recipe under Dishes → Sizes & prices to see quantities here.')
   }
 
@@ -255,7 +255,7 @@ export async function renderKitchenPdf(k: Kitchen): Promise<Buffer> {
         for (const g of b.parts) {
           s.table(
             [{ label: `${g.label} (raw)`, width: 5 }, { label: 'Per meal', width: 2, align: 'right' }, { label: 'Total', width: 2, align: 'right' }],
-            g.lines.map((i: { name: string; perMeal: number; total: number; unit: string }) => [i.name, `${i.perMeal} ${i.unit === 'ml' ? 'ml' : 'g'}`, { main: amt(i.total, i.unit) }]),
+            g.lines.map((i: { name: string; perMeal: number; total: number; unit: string; makes?: boolean }) => [i.makes ? `Makes: ${i.name.toLowerCase()}` : i.name, `${i.perMeal} ${i.unit === 'ml' ? 'ml' : 'g'}`, { main: amt(i.total, i.unit) }]),
           )
         }
       } else s.para('No recipe set for this dish. Add it under Dishes → Sizes & prices.')

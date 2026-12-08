@@ -49,6 +49,8 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(eb.sizing.deliveryFeePerDay, 2000, '₹20 delivery a day')
     assert.deepEqual(eb.sizing.mealOptions, [1, 2], 'one or two meals a day')
     assert.equal(eb.sizing.recipe.length, 8)
+    assert.equal(eb.sizing.riceCookedYield, 3.1)
+    assert.equal(eb.sizing.riceWaterMlPerKg, 2300, 'rice to water 1:2.3')
     assert.equal(eb.sizing.waterMlPerKg, 250, 'water for the gravy: 250 ml per kg of raw mix, from the recipe sheet')
     assert.ok(eb.sizing.recipe.some((r: any) => r.ingredient === 'Organic turmeric' && r.percent === 0.2))
     assert.equal(eb.images.length, 5, 'five photos from the listing sheet')
@@ -269,7 +271,13 @@ describe('EasyBase: dish priced by dog weight', () => {
     // Gravy and rice are separate recipes: gravy (with water) first, then rice.
     assert.deepEqual(card.parts.map((g: any) => g.label), ['Gravy', 'Rice'])
     assert.ok(card.parts[0].lines.some((l: any) => l.name === 'Water'))
-    assert.deepEqual(card.parts[1].lines.map((l: any) => l.name), ['Cooked broken rice'])
+    // Rice: raw rice (cooked ÷ 3.1 yield) + water at rice to water 1:2.3, making the cooked weight.
+    assert.deepEqual(card.parts[1].lines.map((l: any) => l.name), ['Broken rice (raw)', 'Water', 'Cooked broken rice'])
+    const [rawRice, riceWater, cooked] = card.parts[1].lines
+    assert.equal(rawRice.total, Math.round((0.35 * 460 * 2) / 3.1))
+    assert.equal(riceWater.unit, 'ml')
+    assert.equal(riceWater.total, Math.round(((0.35 * 460 * 2) / 3.1) * 2.3))
+    assert.equal(cooked.makes, true)
     assert.deepEqual(minis.parts.map((g: any) => g.label), ['Gravy'])
     assert.equal(k.ingredients.find((i: any) => i.name === 'Water').grams, Math.round(0.652 * (460 * 2 + 275 * 2) * 0.25))
     assert.deepEqual(k.ingredientParts.map((g: any) => g.label), ['Gravy', 'Rice'])
