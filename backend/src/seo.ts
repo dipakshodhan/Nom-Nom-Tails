@@ -211,7 +211,11 @@ export function fullTitle(title: string, s: SeoSettings) {
 
 const rupees = (paise: number) => (paise / 100).toFixed(2)
 /** The price customers see: a dish priced by dog weight shows its cheapest day with delivery included. */
-const shownPrice = (r: any) => r.price + (r.sizing?.sizes?.length ? Number(r.sizing.deliveryFeePerDay) || 0 : 0)
+/** From-price per day incl. delivery (a weekly delivery's charge spread over its 7 days), whole rupees. */
+const shownPrice = (r: any) =>
+  r.sizing?.sizes?.length
+    ? Math.round((r.price + (Number(r.sizing.deliveryFeePerDay) || 0) / (r.sizing.weeklyDelivery ? 7 : 1)) / 100) * 100
+    : r.price
 /** Drops empty values so the structured data stays tidy. */
 function clean<T>(v: T): T {
   if (Array.isArray(v)) return v.map(clean).filter((x) => x != null && x !== '' && !(Array.isArray(x) && !x.length)) as T

@@ -13,7 +13,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePlanCatalog } from '../hooks/usePlanCatalog'
 import { lastReorderable } from '../hooks/useReorder'
 import { OrdersApi, PetsApi, ProductsApi, SubscriptionsApi } from '../lib/api'
-import { dayPrice, mealOptions, rupees, sizeForWeight } from '../lib/sizing'
+import { dayPrice, deliveryPerDay, mealOptions, rupees, sizeForWeight } from '../lib/sizing'
 import type { Order, Pet, Product, Subscription } from '../types'
 
 const productsApi = new ProductsApi()
@@ -33,7 +33,7 @@ function perDay(p: Product, weightKg?: number) {
   if (!s) return null
   const sizes = weightKg ? [sizeForWeight(s, weightKg)].filter((x) => x != null) : s.sizes
   const days = sizes.flatMap((size) => s.styles.map((st) => dayPrice(s, size, st.id, 0, Math.min(...mealOptions(s))))).filter((v): v is number => v != null)
-  return days.length ? Math.min(...days) + s.deliveryFeePerDay : null
+  return days.length ? Math.min(...days) + deliveryPerDay(s) : null
 }
 
 function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {

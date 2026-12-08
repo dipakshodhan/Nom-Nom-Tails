@@ -6,7 +6,7 @@ import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { SubscriptionsApi } from '../lib/api'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
-import { dayPrice, grams, mealOptions, mealsText, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
+import { dayPrice, deliveryPerDay, grams, mealOptions, mealsText, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
 import { addonsPrice, addonsText, chosenAddons, defaultPicks, missingGroup } from '../lib/addons'
 import AddonPicker from './AddonPicker'
 import { GiPawPrint } from 'react-icons/gi'
@@ -149,7 +149,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
         <GiPawPrint className="text-orange-500 shrink-0 animate-wiggle" size={18} aria-hidden />
         <span>
           <span className="font-bold text-cocoa">{stepPlan} quick steps:</span>{' '}
-          {[meals.length > 1 && 'meals a day', "your furbaby's size", sizing.styles.length > 1 && 'meal', 'trial or plan'].filter(Boolean).join(', then ')}.
+          {[meals.length > 1 && 'meals a day', "your furbaby's size", sizing.styles.length > 1 && 'meal', sizing.trial ? 'trial or plan' : 'plan'].filter(Boolean).join(', then ')}.
         </span>
       </div>
 
@@ -244,7 +244,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 {o && (
                   <span className="text-right shrink-0">
                     <span key={mealsPerDay} className="block text-sm font-bold text-gray-900 animate-fade-in">
-                      ₹{rupees(o.mealPrice * mealsPerDay + sizing.deliveryFeePerDay)}/day
+                      ₹{rupees(o.mealPrice * mealsPerDay + deliveryPerDay(sizing))}/day
                     </span>
                     <span className="block text-[11px] text-gray-500">
                       {mealsPerDay} × {grams(o.grams)}
@@ -281,7 +281,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
       {groups.length > 0 && <AddonPicker groups={groups} picked={picked} onChange={setPicked} sizeId={size?.id} perMeal />}
 
       <section className="mb-5">
-        <StepTitle n={stepPlan} title="Trial day or plan" />
+        <StepTitle n={stepPlan} title={sizing.trial ? 'Trial day or plan' : 'Plan'} />
         {!size ? (
           <p className="text-sm text-gray-500 bg-orange-50 rounded-2xl px-3 py-3">Pick your furbaby's size first to see prices.</p>
         ) : (
@@ -303,13 +303,15 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                 onClick={() => setChoice(term.id)}
                 title={term.label}
                 badge={term.id !== 'WEEK' && term.discountPct ? `Save ${term.discountPct}%` : undefined}
-                note={`Every day for ${term.days} days${term.discountPct ? ` · ${term.discountPct}% off the food` : ''}`}
+                note={`${sizing.weeklyDelivery ? `${price.deliveries} weekly ${price.deliveries === 1 ? 'delivery' : 'deliveries'}, ${term.days * mealsPerDay} meals` : `Every day for ${term.days} days`}${term.discountPct ? ` · ${term.discountPct}% off the food` : ''}`}
                 price={`₹${rupees(price.total)}`}
                 sub={`about ₹${rupees(price.total / price.days)}/day`}
               />
             ))}
             <p className="text-[11px] text-gray-400">
-              Delivered fresh every morning. Pay on delivery by cash or UPI. Pause or skip days any time.
+              {sizing.weeklyDelivery
+                ? 'Frozen meals delivered once a week. Pause or skip a week any time.'
+                : 'Delivered fresh every morning. Pay on delivery by cash or UPI. Pause or skip days any time.'}
             </p>
           </div>
         )}

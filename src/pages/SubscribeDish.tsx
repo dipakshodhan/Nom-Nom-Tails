@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import PinLocation, { hasPin } from '../components/PinLocation'
 import { useAddresses } from '../hooks/useAddresses'
 import { ApiError, SubscriptionsApi } from '../lib/api'
-import { grams, mealOptions, mealsText, rupees, termPrice } from '../lib/sizing'
+import { deliveryText, grams, mealOptions, mealsText, rupees, termPrice } from '../lib/sizing'
 import { addonsPrice, chosenAddons } from '../lib/addons'
 import type { PlanTerm, PortionStyle, Product } from '../types'
 import PageHero from '../components/PageHero'
@@ -21,6 +21,7 @@ function addDays(date: string, n: number) {
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
+const weekdayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', timeZone: 'UTC' })
 const fmt = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
@@ -106,7 +107,7 @@ export default function SubscribeDish() {
           {addons.length > 0 && `, with ${addons.map((a) => a.name.toLowerCase()).join(', ')}`}
         </p>
         <p className="text-xs text-gray-400 mt-1 mb-8">
-          Every day from {fmt(startDate)} to {fmt(done.endDate)} · ₹{rupees(done.price)}
+          {deliveryText(sizing)} from {fmt(startDate)} to {fmt(done.endDate)} · ₹{rupees(done.price)}
         </p>
         <p className="text-sm text-gray-600 -mt-5 mb-8 max-w-xs">We WhatsApp you the invoice with a UPI QR code. Your plan is confirmed and starts as soon as it’s paid.</p>
         <button onClick={() => navigate('/subscriptions')} className="w-full max-w-xs bg-cocoa text-white font-bold py-3.5 rounded-2xl">
@@ -134,7 +135,7 @@ export default function SubscribeDish() {
             </p>
             {option && (
               <p className="text-xs text-gray-500 mt-0.5">
-                {meals === 1 ? '1 meal' : `${meals} meals`} of {grams(option.grams)} every day
+                {meals === 1 ? '1 meal' : `${meals} meals`} of {grams(option.grams)} a day{sizing.weeklyDelivery ? ', delivered weekly' : ''}
               </p>
             )}
             {addons.length > 0 && (
@@ -187,7 +188,9 @@ export default function SubscribeDish() {
           </div>
           {price && (
             <p className="text-xs text-gray-500 mt-2">
-              Every day until {fmt(addDays(startDate, price.days - 1))}. Skipped or paused days are added at the end.
+              {sizing.weeklyDelivery
+                ? `Every ${weekdayName(startDate)} until ${fmt(addDays(startDate, price.days - 7))}, a week of meals each time. Skipped weeks are added at the end.`
+                : `Every day until ${fmt(addDays(startDate, price.days - 1))}. Skipped or paused days are added at the end.`}
             </p>
           )}
         </div>

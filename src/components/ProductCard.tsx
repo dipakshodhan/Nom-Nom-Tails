@@ -5,6 +5,7 @@ import FadeImage from './FadeImage'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { toRupees } from '../lib/money'
+import { deliveryPerDay } from '../lib/sizing'
 import { tap } from '../lib/haptics'
 import { pawBurst } from '../lib/pawFx'
 import type React from 'react'
@@ -49,7 +50,7 @@ export default function ProductCard({ product, featured = false }: { product: Pr
   const priceBlock = product.sizing ? (
     <span className="leading-none">
       <span className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-0.5">From</span>
-      <span className="font-display text-lg md:text-xl font-extrabold text-cocoa">₹{toRupees(product.price + product.sizing.deliveryFeePerDay)}</span>
+      <span className="font-display text-lg md:text-xl font-extrabold text-cocoa">₹{toRupees(product.price + deliveryPerDay(product.sizing))}</span>
       <span className="text-[11px] text-gray-500">/day</span>
     </span>
   ) : (

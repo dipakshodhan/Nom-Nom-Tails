@@ -36,7 +36,13 @@ export const sizingSchema = z
     mealsPerDay: z.number().int().min(1).max(4).default(2),
     /** Meals a day customers can choose from (1 or 2...). Only the usual number when not set. */
     mealOptions: z.array(z.number().int().min(1).max(4)).min(1).max(4).optional(),
+    /** Delivery charge for each delivery: every day, or once a week when weeklyDelivery is on. */
     deliveryFeePerDay: paise.default(0),
+    /**
+     * Frozen dishes: plans are delivered once a week (7 days of meals in one bag, on the start date's
+     * weekday), the delivery charge is per weekly delivery, and the monthly plan is 4 weeks (28 days).
+     */
+    weeklyDelivery: z.boolean().default(false),
     /** Customers may order one trial day before they subscribe. */
     trial: z.boolean().default(true),
     weeklyDiscountPct: pct.default(0),
@@ -128,6 +134,8 @@ export interface Portion {
   /** One day's food (all meals), without delivery. */
   dayPrice: number
   deliveryFeePerDay: number
+  /** Days of meals in each delivery of a plan: 7 for weekly-delivered (frozen) dishes, otherwise 1. */
+  daysPerDelivery?: number
   label: string
   trial?: boolean
   /** Add-ons chosen with it (prices per meal); dayPrice already includes them. */
@@ -147,6 +155,11 @@ export const mealOptions = (s: Sizing): number[] => s.mealOptions ?? [s.mealsPer
 /** The owner's discount on the food for a plan. */
 export const termDiscountPct = (s: Sizing, term: Term) =>
   term === 'QUARTER' ? s.quarterlyDiscountPct : term === 'MONTH' ? s.monthlyDiscountPct : s.weeklyDiscountPct
+
+/** Days a plan runs: weekly-delivered dishes have a 4-week (28-day) month. */
+export const termDays = (s: Sizing, term: Term) => (s.weeklyDelivery && term === 'MONTH' ? 28 : TERMS[term].days)
+/** Days of meals in each plan delivery. */
+export const daysPerDelivery = (s: Sizing) => (s.weeklyDelivery ? 7 : 1)
 
 /** The full portion for a size and style of this dish, or a 400 if it doesn't exist (any more). */
 export function resolvePortion(sizing: Sizing, choice: PortionChoice | null | undefined, dishName = 'this dish'): Portion {
@@ -193,14 +206,18 @@ export function withAddons(portion: Portion, addons: ResolvedAddon[]): Portion {
   }
 }
 
-/** Price of a weekly, monthly or quarterly subscription: discount on the food only (rounded to the rupee), delivery charged per day. */
+/**
+ * Price of a weekly, monthly or quarterly subscription: discount on the food only (rounded to the rupee),
+ * delivery charged per delivery (every day, or once a week for weekly-delivered dishes).
+ */
 export function termPrice(sizing: Sizing, portion: Portion, term: Term) {
-  const days = TERMS[term].days
+  const days = termDays(sizing, term)
   const discountPct = termDiscountPct(sizing, term)
   const food = portion.dayPrice * days
   const discount = roundRupee((food * discountPct) / 100)
-  const delivery = portion.deliveryFeePerDay * days
-  return { days, food, discountPct, discount, delivery, total: roundRupee(food - discount + delivery) }
+  const deliveries = Math.ceil(days / daysPerDelivery(sizing))
+  const delivery = portion.deliveryFeePerDay * deliveries
+  return { days, deliveries, food, discountPct, discount, delivery, total: roundRupee(food - discount + delivery) }
 }
 
 /** The cheapest day's food (fewest meals a day on offer), shown on the menu as "from ₹…/day". */
@@ -298,6 +315,6 @@ export function publicSizing(s: Sizing | null) {
     sizes,
     styles: STYLES.filter((st) => sizes.some((z) => (z.options as any)[st])).map((st) => ({ id: st, label: STYLE_LABELS[st] })),
     // Only the plans the owner offers now.
-    terms: offeredTerms(s).map((t) => ({ id: t, label: TERMS[t].label, days: TERMS[t].days, discountPct: termDiscountPct(s, t) })),
+    terms: offeredTerms(s).map((t) => ({ id: t, label: TERMS[t].label, days: termDays(s, t), discountPct: termDiscountPct(s, t) })),
   }
 }

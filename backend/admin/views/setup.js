@@ -189,6 +189,8 @@ function editAddons(p) {
 const STYLES = [['GRAVY_RICE', 'Gravy + rice'], ['GRAVY', 'Gravy only']]
 /** Subscription plans for dishes priced by weight: id, name, days, discount setting. */
 const TERMS = [['WEEK', 'Weekly', 7, 'weeklyDiscountPct'], ['MONTH', 'Monthly', 30, 'monthlyDiscountPct'], ['QUARTER', 'Quarterly', 84, 'quarterlyDiscountPct']]
+/** Days a plan runs: a dish delivered once a week has a 4-week (28-day) month. */
+const termDays = (s, id, days) => (s.weeklyDelivery && id === 'MONTH' ? 28 : days)
 const SHORT = { GRAVY_RICE: 'With rice', GRAVY: 'Gravy only' }
 const num = (v) => (v === '' || v == null ? null : Number(v))
 
@@ -223,17 +225,19 @@ function editSizing(p) {
     </div>`
   form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: sizes &amp; prices</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
     <div class="dialog-body">
-      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe to the plans you switch on below, delivered every day. Leave a style's grams and price empty if a size isn't offered that way.</p>
+      <p class="muted">Customers pick their dog's size (and gravy only or gravy + rice, where you offer both). They can order one trial day, then subscribe to the plans you switch on below, delivered every day (or once a week, see below). Leave a style's grams and price empty if a size isn't offered that way.</p>
       <div class="size-grid">
         <label>Usual meals a day<input name="mealsPerDay" type="number" min="1" max="4" value="${s.mealsPerDay}" required title="Picked first for customers"></label>
-        <label>Delivery per day (₹)<input name="deliveryFeePerDay" type="number" step="1" min="0" value="${priceInput(s.deliveryFeePerDay)}" required inputmode="decimal" title="Customers never see this on its own: every price they see includes it"></label>
+        <label>Delivery charge (₹)<input name="deliveryFeePerDay" type="number" step="1" min="0" value="${priceInput(s.deliveryFeePerDay)}" required inputmode="decimal" title="Per delivery: every day, or each weekly delivery when delivered once a week"></label>
       </div>
+      <label class="check"><input type="checkbox" name="weeklyDelivery" ${s.weeklyDelivery ? 'checked' : ''}> <span>Delivered once a week (frozen)</span></label>
+      <p class="muted">Ticked: plans bring a week of meals in one delivery, on the start day's weekday; the delivery charge is per weekly delivery and the monthly plan is 4 weeks (28 days).</p>
       <div class="offer-styles"><b>Meals a day customers can choose:</b>
         ${[1, 2, 3, 4].map((n) => `<label class="check"><input type="checkbox" name="meals-${n}" ${(s.mealOptions || [s.mealsPerDay]).includes(n) ? 'checked' : ''}> <span>${n} meal${n === 1 ? '' : 's'}</span></label>`).join('')}
         <span class="muted">The usual number is always offered. Customers see prices with delivery included.</span></div>
       <div class="plan-terms"><b>Plans customers can subscribe to</b>
         ${TERMS.map(([id, label, days, key]) => `<div class="plan-term">
-          <label class="check"><input type="checkbox" name="term-${id}" ${(s.offeredTerms || ['WEEK', 'MONTH']).includes(id) ? 'checked' : ''}> <span>${label} <span class="muted">(${days} days)</span></span></label>
+          <label class="check"><input type="checkbox" name="term-${id}" ${(s.offeredTerms || ['WEEK', 'MONTH']).includes(id) ? 'checked' : ''}> <span>${label} <span class="muted">(${termDays(s, id, days)} days)</span></span></label>
           <label class="pct">Discount on food <input name="${key}" type="number" step="0.1" min="0" max="90" value="${s[key] ?? 0}" inputmode="decimal"> %</label>
         </div>`).join('')}
         <span class="muted">Untick a plan to stop selling it. The discount is kept, and plans already bought are not changed. Delivery is never discounted.</span></div>
@@ -261,6 +265,7 @@ function editSizing(p) {
       mealsPerDay: Number(v('mealsPerDay')),
       mealOptions: [1, 2, 3, 4].filter((n) => form.querySelector(`[name="meals-${n}"]`).checked || n === Number(v('mealsPerDay'))),
       deliveryFeePerDay: toPricePaise(v('deliveryFeePerDay')),
+      weeklyDelivery: form.querySelector('[name="weeklyDelivery"]').checked,
       trial: form.querySelector('[name="trial"]').checked,
       weeklyDiscountPct: Number(v('weeklyDiscountPct') || 0),
       monthlyDiscountPct: Number(v('monthlyDiscountPct') || 0),
@@ -297,8 +302,12 @@ function editSizing(p) {
       card.querySelector('[data-preview]').textContent = STYLES.filter(([k]) => z.options[k] && sz.offeredStyles.includes(k)).flatMap(([k, label]) => sz.mealOptions.map((meals) => {
         const day = z.options[k].mealPrice * meals
         const plans = TERMS.filter(([id]) => sz.offeredTerms.includes(id))
-          .map(([, tl, days, key]) => `${rupees(day * days - Math.round((day * days * sz[key]) / 10000) * 100 + sz.deliveryFeePerDay * days)} ${tl.toLowerCase()}`)
-        return `${label}, ${meals} meal${meals === 1 ? '' : 's'}: ${rupees(day + sz.deliveryFeePerDay)}/day incl. delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
+          .map(([id, tl, d, key]) => {
+            const days = termDays(sz, id, d)
+            const deliveries = sz.weeklyDelivery ? Math.ceil(days / 7) : days
+            return `${rupees(day * days - Math.round((day * days * sz[key]) / 10000) * 100 + sz.deliveryFeePerDay * deliveries)} ${tl.toLowerCase()}`
+          })
+        return `${label}, ${meals} meal${meals === 1 ? '' : 's'}: ${rupees(day + Math.round(sz.deliveryFeePerDay / (sz.weeklyDelivery ? 700 : 100)) * 100)}/day incl. delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
       })).join(' · ') || 'Add grams and a price for at least one style'
     })
     const sum = (rows) => Math.round(rows.reduce((n, r) => n + r.percent, 0) * 100) / 100

@@ -23,7 +23,9 @@ const istDay = (col: string) => `(${col} AT TIME ZONE 'Asia/Kolkata')::date`
 
 /** What a subscription delivery holds; for a sized dish also the grams, so it's packed right. */
 const planLine = (s: any) =>
-  s.portion ? `${s.meal_plan_name} · ${s.portion.mealsPerDay} × ${Math.round(s.portion.mealGrams)} g` : s.meal_plan_name
+  s.portion
+    ? `${s.meal_plan_name} · ${(s.portion.daysPerDelivery ?? 1) > 1 ? `${s.portion.daysPerDelivery} days × ` : ''}${s.portion.mealsPerDay} × ${Math.round(s.portion.mealGrams)} g`
+    : s.meal_plan_name
 
 const customerOf = (r: any) => ({ id: r.user_id, name: r.user_name, email: r.user_email, phone: r.user_phone })
 
@@ -148,7 +150,7 @@ export async function sizedCooking(date: string, subs: any[]) {
     })),
     ...subs.filter((s) => s.product_id && s.portion).map((s) => ({
       kind: 'subscription' as const, id: s.id as string, userId: s.user_id as string, customer: s.user_name as string,
-      productId: s.product_id as string, portion: s.portion, days: 1, trial: false,
+      productId: s.product_id as string, portion: s.portion, days: s.portion.daysPerDelivery ?? 1, trial: false,
     })),
   ]
   if (servings.length === 0) return { portions: [], ingredients: [], ingredientParts: [], batches: [] }
@@ -239,7 +241,7 @@ export async function addonPrep(date: string, subs: any[]) {
     ),
     ...subs
       .filter((s) => s.product_id && s.portion?.addons?.length)
-      .map((s) => ({ dish: String(s.plan_name ?? s.meal_plan_name).split(' · ')[0], addons: s.portion.addons, units: s.portion.mealsPerDay ?? 1, perMeal: true })),
+      .map((s) => ({ dish: String(s.plan_name ?? s.meal_plan_name).split(' · ')[0], addons: s.portion.addons, units: (s.portion.mealsPerDay ?? 1) * (s.portion.daysPerDelivery ?? 1), perMeal: true })),
   ]
   const byAddon = new Map<string, { name: string; dish: string; count: number; perMeal: boolean; ingredient: string | null; grams: number }>()
   const ingredients = new Map<string, number>()
