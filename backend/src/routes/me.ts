@@ -243,27 +243,42 @@ meRouter.post('/addresses', async (req, res) => {
 })
 
 meRouter.patch('/addresses/:id', async (req, res) => {
-  const current = await one('SELECT * FROM addresses WHERE id = $1 AND user_id = $2', [req.params.id, req.user!.id])
-  if (!current) throw notFound('Address not found')
-  const merged = parse(addressSchema, { ...address(current), ...req.body })
-  const row = await one(
-    `UPDATE addresses SET type=$3, full_name=$4, phone=$5, line1=$6, line2=$7, city=$8, state=$9, pin=$10, lat=$11, lng=$12, updated_at=now()
-      WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [
-      req.params.id,
-      req.user!.id,
-      merged.type,
-      merged.fullName,
-      merged.phone,
-      merged.line1,
-      merged.line2 || null,
-      merged.city,
-      merged.state,
-      merged.pin,
-      merged.lat ?? null,
-      merged.lng ?? null,
-    ],
-  )
+  const userId = req.user!.id
+  const row = await tx(async (db) => {
+    const current = await one('SELECT * FROM addresses WHERE id = $1 AND user_id = $2 FOR UPDATE', [req.params.id, userId], db)
+    if (!current) throw notFound('Address not found')
+    const before = address(current)
+    const merged = parse(addressSchema, { ...before, ...req.body })
+    const placeKey = (a: { line1: string; line2?: string | null; city: string; pin: string }) =>
+      [a.line1, a.line2 ?? '', a.city, a.pin].map((x) => x.trim().toLowerCase()).join('|')
+    const moved = placeKey(merged) !== placeKey(before)
+    const samePin = (merged.lat ?? null) === (before.lat ?? null) && (merged.lng ?? null) === (before.lng ?? null)
+    // A new street or PIN with the old GPS pin would send the rider to the old place: drop the pin.
+    const lat = moved && samePin ? null : (merged.lat ?? null)
+    const lng = moved && samePin ? null : (merged.lng ?? null)
+    // Plans deliver to the most recently updated address. Only pinning a location (or editing
+    // nothing else) must not quietly make this address the plan's delivery address.
+    const pinOnly = !moved && ['type', 'fullName', 'phone', 'state'].every((k) => (merged as any)[k] === (before as any)[k])
+    const updated = await one(
+      `UPDATE addresses SET type=$3, full_name=$4, phone=$5, line1=$6, line2=$7, city=$8, state=$9, pin=$10, lat=$11, lng=$12,
+              updated_at = CASE WHEN $13 THEN updated_at ELSE now() END
+        WHERE id = $1 AND user_id = $2 RETURNING *`,
+      [req.params.id, userId, merged.type, merged.fullName, merged.phone, merged.line1, merged.line2 || null, merged.city, merged.state, merged.pin, lat, lng, pinOnly],
+      db,
+    )
+    // A pin added for the same place also reaches orders already placed to it and not yet delivered,
+    // so the rider's Navigate button goes to the door for those too.
+    if (!moved && lat != null && lng != null && !samePin) {
+      await query(
+        `UPDATE orders SET address = address || jsonb_build_object('lat', $3::float8, 'lng', $4::float8), updated_at = now()
+          WHERE address_id = $1 AND user_id = $2 AND status NOT IN ('DELIVERED', 'CANCELLED')
+            AND address->>'line1' = $5 AND address->>'pin' = $6`,
+        [req.params.id, userId, lat, lng, current.line1, current.pin],
+        db,
+      )
+    }
+    return updated
+  })
   ok(res, address(row))
 })
 
