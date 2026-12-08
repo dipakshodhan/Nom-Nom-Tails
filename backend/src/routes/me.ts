@@ -272,8 +272,8 @@ meRouter.patch('/addresses/:id', async (req, res) => {
       await query(
         `UPDATE orders SET address = address || jsonb_build_object('lat', $3::float8, 'lng', $4::float8), updated_at = now()
           WHERE address_id = $1 AND user_id = $2 AND status NOT IN ('DELIVERED', 'CANCELLED')
-            AND address->>'line1' = $5 AND address->>'pin' = $6`,
-        [req.params.id, userId, lat, lng, current.line1, current.pin],
+            AND address->>'line1' = $5 AND COALESCE(address->>'line2', '') = $6 AND address->>'city' = $7 AND address->>'pin' = $8`,
+        [req.params.id, userId, lat, lng, current.line1, current.line2 ?? '', current.city, current.pin],
         db,
       )
     }
