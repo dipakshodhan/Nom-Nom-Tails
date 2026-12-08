@@ -218,7 +218,7 @@ function editSizing(p) {
   const recipeRow = (r = {}) => `<div class="recipe-row">
       <input name="ingredient" value="${esc(r.ingredient)}" placeholder="Ingredient">
       <label class="pct"><input name="percent" type="number" step="0.01" min="0" value="${esc(r.percent)}" inputmode="decimal"> %</label>
-      <label class="check"><input type="checkbox" name="riceOnly" ${r.onlyStyle === 'GRAVY_RICE' ? 'checked' : ''}> <span>Only with rice</span></label>
+      <label class="check"><input type="checkbox" name="riceOnly" ${r.onlyStyle === 'GRAVY_RICE' ? 'checked' : ''}> <span>Rice (only with rice)</span></label>
       <button type="button" class="icon-btn" data-remove aria-label="Remove ingredient">${icon('x')}</button>
     </div>`
   form.innerHTML = `<div class="dialog-head"><h3>${esc(p.name)}: sizes &amp; prices</h3><button value="cancel" class="icon-btn" formnovalidate aria-label="Close">${icon('x')}</button></div>
@@ -244,8 +244,10 @@ function editSizing(p) {
       <div class="section-title"><h2>Sizes</h2><button type="button" class="small ghost" id="add-size">${icon('plus')} Add size</button></div>
       <div id="sizes">${s.sizes.map(sizeCard).join('')}</div>
       <div class="section-title"><h2>Recipe</h2><button type="button" class="small ghost" id="add-ing">${icon('plus')} Add ingredient</button></div>
-      <p class="muted">Raw weight as a % of each size's base meal. The kitchen sheet multiplies these by the meals ordered. <b id="recipe-total"></b></p>
+      <p class="muted">Raw weight as a % of each size's base meal. The kitchen sheet multiplies these by the meals ordered and shows the gravy recipe and the rice recipe apart. Tick "Rice" for the rice lines. <b id="recipe-total"></b></p>
       <div id="recipe">${(s.recipe.length ? s.recipe : [{}]).map(recipeRow).join('')}</div>
+      <label class="water-row">Water for the gravy <input name="waterMlPerKg" type="number" step="1" min="0" max="2000" value="${s.waterMlPerKg ?? 0}" inputmode="numeric"> ml per kg of raw gravy mix</label>
+      <p class="muted">The kitchen sheet adds this much water to each bag's gravy (rice not counted). 0 = no water line.</p>
     </div>
     <p class="error" id="dialog-error"></p>
     <div class="dialog-actions">${p.sizing ? '<button type="button" class="danger danger-text" id="unsize">Stop pricing by weight</button>' : ''}<button value="cancel" class="ghost" formnovalidate>Cancel</button><button value="ok">Save</button></div>`
@@ -262,6 +264,7 @@ function editSizing(p) {
       quarterlyDiscountPct: Number(v('quarterlyDiscountPct') || 0),
       offeredTerms: TERMS.map(([id]) => id).filter((id) => form.querySelector(`[name="term-${id}"]`).checked),
       offeredStyles: STYLES.map(([k]) => k).filter((k) => form.querySelector(`[name="offer-${k}"]`).checked),
+      waterMlPerKg: Number(v('waterMlPerKg') || 0),
     }
     const sizes = $$('.size-card', form).map((card) => {
       const f = (n) => card.querySelector(`[name="${n}"]`).value
@@ -293,8 +296,10 @@ function editSizing(p) {
         return `${label}, ${meals} meal${meals === 1 ? '' : 's'}: ${rupees(day + sz.deliveryFeePerDay)}/day incl. delivery${plans.length ? ` · ${plans.join(' · ')}` : ''}`
       })).join(' · ') || 'Add grams and a price for at least one style'
     })
-    const pct = (style) => sz.recipe.filter((r) => !r.onlyStyle || r.onlyStyle === style).reduce((n, r) => n + r.percent, 0)
-    $('#recipe-total', form).textContent = `Adds up to ${pct('GRAVY_RICE')}% with rice, ${pct('GRAVY')}% gravy only.`
+    const sum = (rows) => Math.round(rows.reduce((n, r) => n + r.percent, 0) * 100) / 100
+    const gravy = sum(sz.recipe.filter((r) => r.onlyStyle !== 'GRAVY_RICE'))
+    const rice = sum(sz.recipe.filter((r) => r.onlyStyle === 'GRAVY_RICE'))
+    $('#recipe-total', form).textContent = `Gravy ${gravy}% raw${sz.waterMlPerKg ? ` + ${Math.round(gravy * sz.waterMlPerKg) / 1000}% water` : ''}, rice ${rice}%.`
   }
   form.addEventListener('input', preview)
   form.addEventListener('click', (e) => {

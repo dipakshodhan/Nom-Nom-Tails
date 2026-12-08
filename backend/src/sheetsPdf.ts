@@ -23,6 +23,9 @@ const BOTTOM_GAP = 46
 const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
 /** 1234 g → 1.23 kg; under a kilo stays in grams. */
 const kg = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${g} g`)
+/** Water is measured in millilitres (1234 ml → 1.23 L), everything else by weight. */
+const amt = (v: number, unit?: string) =>
+  unit === 'ml' ? (v >= 1000 ? `${(v / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L` : `${v} ml`) : kg(v)
 const longDay = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`
@@ -229,8 +232,13 @@ export async function renderKitchenPdf(k: Kitchen): Promise<Buffer> {
       ]),
     )
     s.heading('Raw ingredients to weigh')
-    if (k.ingredients.length) s.table([{ label: 'Ingredient', width: 6 }, { label: 'Weight', width: 3, align: 'right' }], k.ingredients.map((i) => [i.name, { main: kg(i.grams) }]))
-    else s.para('Add the recipe under Dishes → Sizes & prices to see quantities here.')
+    if (k.ingredients.length) {
+      for (const g of k.ingredientParts) {
+        const raw = Math.round(g.lines.filter((l) => l.unit !== 'ml').reduce((n, l) => n + l.grams, 0))
+        s.table([{ label: `${g.label} · ${kg(raw)} raw`, width: 6 }, { label: 'Amount', width: 3, align: 'right' }], g.lines.map((i) => [i.name, { main: amt(i.grams, i.unit) }]))
+      }
+      s.para('Gravy and rice are cooked apart; water goes into the gravy. Rice only counts for gravy + rice meals.')
+    } else s.para('Add the recipe under Dishes → Sizes & prices to see quantities here.')
   }
 
   if (k.batches.length) {
@@ -244,10 +252,12 @@ export async function renderKitchenPdf(k: Kitchen): Promise<Buffer> {
       doc.font('regular').fontSize(8.5).fillColor(muted).text(sub, LEFT, doc.y + 1, { width: s.width })
       doc.y += 4
       if (b.hasRecipe) {
-        s.table(
-          [{ label: 'Ingredient (raw)', width: 5 }, { label: 'Per meal', width: 2, align: 'right' }, { label: 'Total', width: 2, align: 'right' }],
-          b.ingredients.map((i: { name: string; perMeal: number; total: number }) => [i.name, `${i.perMeal} g`, { main: kg(i.total) }]),
-        )
+        for (const g of b.parts) {
+          s.table(
+            [{ label: `${g.label} (raw)`, width: 5 }, { label: 'Per meal', width: 2, align: 'right' }, { label: 'Total', width: 2, align: 'right' }],
+            g.lines.map((i: { name: string; perMeal: number; total: number; unit: string }) => [i.name, `${i.perMeal} ${i.unit === 'ml' ? 'ml' : 'g'}`, { main: amt(i.total, i.unit) }]),
+          )
+        }
       } else s.para('No recipe set for this dish. Add it under Dishes → Sizes & prices.')
       if (b.addons.length) {
         s.para(`Add-ons: ${b.addons.map((a: { name: string; ingredient: string; perMeal: number | null; total: number | null }) => `${a.name}${a.total ? ` (${a.perMeal} g × ${b.meals} = ${kg(a.total)} ${a.ingredient})` : ''}`).join('; ')}`, { color: ink, size: 9 })

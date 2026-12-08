@@ -7,7 +7,7 @@ import { notify } from '../notify.js'
 import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedule.js'
 import { orders, pet, subscription } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
-import { ingredientGrams, readSizing, type Sizing } from '../sizing.js'
+import { ingredientGrams, PART_LABELS, readSizing, type RecipePart, type Sizing } from '../sizing.js'
 import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
 import { renderDeliveryPdf, renderKitchenPdf } from '../sheetsPdf.js'
 
@@ -92,6 +92,8 @@ export async function kitchenSheet(date: string) {
     /** Dishes priced by dog weight: meals per size and raw ingredients to weigh out. */
     sized: cooking.portions,
     ingredients: cooking.ingredients,
+    /** The same raw ingredients split into the gravy recipe (with its water) and the rice recipe. */
+    ingredientParts: cooking.ingredientParts,
     /** Per order / subscription delivery: the dog's size and grams of each ingredient to weigh. */
     batches: cooking.batches,
     /** Add-ons customers picked (extra chicken...): how many and the grams of each ingredient to add. */
@@ -120,6 +122,13 @@ export async function kitchenSheet(date: string) {
   }
 }
 
+/** Groups recipe lines into the gravy recipe and the rice recipe (empty parts left out). */
+function recipeParts<T extends { part: RecipePart }>(lines: T[]) {
+  return (['GRAVY', 'RICE'] as RecipePart[])
+    .map((part) => ({ part, label: PART_LABELS[part], lines: lines.filter((l) => l.part === part) }))
+    .filter((g) => g.lines.length > 0)
+}
+
 /**
  * For dishes priced by dog weight: how many meals of each size and style to cook (trial orders plus
  * daily subscriptions), and the raw ingredients that takes, from each dish's recipe percentages.
@@ -142,7 +151,7 @@ export async function sizedCooking(date: string, subs: any[]) {
       productId: s.product_id as string, portion: s.portion, days: 1, trial: false,
     })),
   ]
-  if (servings.length === 0) return { portions: [], ingredients: [], batches: [] }
+  if (servings.length === 0) return { portions: [], ingredients: [], ingredientParts: [], batches: [] }
   // The customer's dogs that fit each size, so staff can label the bag ("Bruno, 18 kg").
   const pets = await query('SELECT user_id, name, weight_kg FROM pets WHERE user_id = ANY($1) ORDER BY created_at', [
     [...new Set(servings.map((x) => x.userId))],
@@ -151,7 +160,7 @@ export async function sizedCooking(date: string, subs: any[]) {
   const products = await query('SELECT id, name, sizing FROM products WHERE id = ANY($1)', [[...new Set(servings.map((x) => x.productId).filter(Boolean))]])
   const byId = new Map(products.map((p) => [p.id, p]))
   const portions = new Map<string, { dish: string; size: string; style: string; addons: string; mealGrams: number; meals: number; totalGrams: number }>()
-  const ingredients = new Map<string, number>()
+  const ingredients = new Map<string, { name: string; grams: number; part: RecipePart; unit: 'g' | 'ml'; water?: true }>()
   for (const sv of servings) {
     const p = sv.productId ? byId.get(sv.productId) : undefined
     const meals = (sv.portion.mealsPerDay ?? 1) * sv.days
@@ -171,7 +180,12 @@ export async function sizedCooking(date: string, subs: any[]) {
     portions.set(key, row)
     const sizing: Sizing | null = p ? readSizing(p.sizing) : null
     const own = sizing ? ingredientGrams(sizing, sv.portion, meals) : []
-    for (const ing of own) ingredients.set(ing.ingredient, (ingredients.get(ing.ingredient) ?? 0) + ing.grams)
+    for (const ing of own) {
+      const key = `${ing.part}|${ing.ingredient}`
+      const row = ingredients.get(key) ?? { name: ing.ingredient, grams: 0, part: ing.part, unit: ing.unit, ...(ing.water ? { water: true as const } : {}) }
+      row.grams += ing.grams
+      ingredients.set(key, row)
+    }
     // One recipe card per order or subscription delivery: what to weigh out for this bag.
     const lower = sizing ? Math.max(0, ...sizing.sizes.filter((z) => z.maxWeightKg < sv.portion.maxWeightKg).map((z) => z.maxWeightKg)) : 0
     const dogs = pets
@@ -188,7 +202,9 @@ export async function sizedCooking(date: string, subs: any[]) {
       style: sv.portion.styleLabel,
       meals,
       mealGrams: Math.round(sv.portion.mealGrams),
-      ingredients: own.map((i) => ({ name: i.ingredient, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) })),
+      ingredients: own.map((i) => ({ name: i.ingredient, part: i.part, unit: i.unit, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) })),
+      /** The same lines as two recipes cooked apart: gravy (with its water), then rice. */
+      parts: recipeParts(own.map((i) => ({ name: i.ingredient, part: i.part, unit: i.unit, perMeal: Math.round((i.grams / meals) * 10) / 10, total: Math.round(i.grams) }))),
       hasRecipe: own.length > 0,
       /** Add-ons for this bag, with the grams to add on top of the recipe. */
       addons: extras.map((a) => ({ name: a.name, ingredient: a.ingredient, perMeal: a.grams ?? null, total: a.grams ? Math.round(a.grams * meals) : null })),
@@ -198,7 +214,8 @@ export async function sizedCooking(date: string, subs: any[]) {
     portions: [...portions.values()]
       .map((r) => ({ ...r, totalGrams: Math.round(r.totalGrams) }))
       .sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams),
-    ingredients: [...ingredients.entries()].map(([name, grams]) => ({ name, grams: Math.round(grams) })),
+    ingredients: [...ingredients.values()].map((i) => ({ ...i, grams: Math.round(i.grams) })),
+    ingredientParts: recipeParts([...ingredients.values()].map((i) => ({ ...i, grams: Math.round(i.grams) }))),
     batches: batches.sort((a, b) => a.dish.localeCompare(b.dish) || a.mealGrams - b.mealGrams || a.customer.localeCompare(b.customer)),
   }
 }

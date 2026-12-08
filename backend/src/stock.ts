@@ -66,7 +66,8 @@ export async function planUsage(date: string) {
   // Add-ons customers picked (extra chicken...) add their grams the same way.
   const [cooking, extras] = await Promise.all([sizedCooking(date, subs), addonPrep(date, subs)])
   const weighed = [
-    ...cooking.ingredients.map((i) => ({ ...i, source: `${i.name} (recipe)` })),
+    // Tap water for the gravy is on the kitchen sheet but isn't bought or stocked.
+    ...cooking.ingredients.filter((i) => !i.water).map((i) => ({ ...i, source: `${i.name} (recipe)` })),
     ...extras.ingredients.map((i) => ({ ...i, source: `${i.name} (add-ons)` })),
   ]
   for (const ing of weighed) {
