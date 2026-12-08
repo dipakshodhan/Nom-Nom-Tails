@@ -230,10 +230,12 @@ export interface IngredientAmount {
   part: RecipePart
   unit: 'g' | 'ml'
   water?: true
-  /** Worked out for the cook (water, raw rice); not a recipe line, so left out of the stock count. */
+  /** Water worked out for the cook: not bought, so left out of the stock count. */
   derived?: true
   /** The cooked weight the raw rice and water make, shown as "Makes …". */
   makes?: true
+  /** Recipe name stock items are matched by (raw rice counts against the rice recipe line). */
+  stockName?: string
 }
 
 /** "Cooked broken rice" → "Broken rice (raw)". */
@@ -262,7 +264,7 @@ export function ingredientGrams(sizing: Sizing, portion: Pick<Portion, 'style' |
   const riceLines: IngredientAmount[] =
     y > 1
       ? rice.flatMap((r): IngredientAmount[] => [
-          { ingredient: rawName(r.ingredient), grams: r.grams / y, part: 'RICE', unit: 'g', derived: true },
+          { ingredient: rawName(r.ingredient), grams: r.grams / y, part: 'RICE', unit: 'g', stockName: r.ingredient },
           {
             ingredient: 'Water',
             grams: sizing.riceWaterMlPerKg > 0 ? ((r.grams / y) * sizing.riceWaterMlPerKg) / 1000 : r.grams - r.grams / y,
