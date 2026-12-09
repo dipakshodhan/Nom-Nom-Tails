@@ -43,11 +43,12 @@ after(() => pool.end())
 describe('EasyBase Frozen: delivered once a week', () => {
   test('is preloaded hidden from the sheet: gravy only, 7 sizes, 2 meals a day, no trial', async () => {
     const list = (await request(app).get('/api/admin/products').set(auth(admin))).body.data
-    const p = list.find((x: any) => x.name === 'EasyBase Frozen Dog Food (Gravy Only)')
+    const p = list.find((x: any) => x.name === 'EasyBase Frozen Home Made Dog Food (Gravy Only)')
     assert.ok(p)
     frozen = p.id
     assert.equal(p.isActive, false)
     assert.equal(p.slug, 'easybase-frozen')
+    assert.equal(p.seo.metaTitle, 'EasyBase Frozen Home Made Dog Food, Bengaluru')
     assert.equal(p.sizing.weeklyDelivery, true)
     assert.equal(p.sizing.trial, false)
     assert.deepEqual(p.sizing.mealOptions, [2])
@@ -89,7 +90,7 @@ describe('EasyBase Frozen: delivered once a week', () => {
     // Kitchen: on the delivery day, a week of meals (7 × 2 = 14) in one bag; nothing the next day.
     const k = (await request(app).get(`/api/admin/kitchen?date=${start}`).set(auth(admin))).body.data
     assert.equal(k.totals.subscriptionDeliveries, 1)
-    const row = k.sized.find((r: any) => r.dish === 'EasyBase Frozen Dog Food (Gravy Only)')
+    const row = k.sized.find((r: any) => r.dish === 'EasyBase Frozen Home Made Dog Food (Gravy Only)')
     assert.equal(row.meals, 14)
     assert.equal(row.mealGrams, 206)
     const chicken = k.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
