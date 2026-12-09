@@ -3,6 +3,7 @@ import { FiChevronRight, FiShoppingBag } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { toRupees } from '../lib/money'
+import Puppy from './Puppy'
 
 /** Phone-only bar above the tab bar with the cart's running total and a checkout button. */
 export default function StickyCartBar() {
@@ -18,7 +19,8 @@ export default function StickyCartBar() {
       className="vt-cart-bar md:hidden fixed left-3 right-3 z-40 animate-fade-up"
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 4.25rem)' }}
     >
-      <div className="flex items-center gap-2 bg-cocoa text-white rounded-2xl pl-2 pr-1.5 py-1.5 shadow-xl shadow-cocoa/25">
+      <Puppy peek size={44} className="absolute right-8 -top-[28px] pointer-events-none" />
+      <div className="relative flex items-center gap-2 bg-cocoa text-white rounded-2xl pl-2 pr-1.5 py-1.5 shadow-xl shadow-cocoa/25">
         <button onClick={() => navigate('/cart')} className="flex items-center gap-2.5 flex-1 min-w-0 text-left py-1 pl-1" aria-label="View cart">
           <span className="relative w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
             <FiShoppingBag size={17} />

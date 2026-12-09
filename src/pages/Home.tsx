@@ -188,13 +188,16 @@ export default function Home() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16">
-            <p className="text-4xl mb-3">🐶</p>
+            <Puppy size={88} className="mx-auto mb-3" />
             <p className="text-gray-500">{search ? `No dishes match "${search}"` : 'New dishes are on the way.'}</p>
           </div>
         ) : (
           <>
             <div className="flex items-baseline justify-between mb-3">
-              <h2 className="font-display text-xl md:text-2xl font-extrabold text-cocoa">Our menu</h2>
+              <h2 className="font-display text-xl md:text-2xl font-extrabold text-cocoa flex items-end gap-1.5">
+                Our menu
+                <Puppy size={44} className="md:w-[52px] h-auto -mb-1" />
+              </h2>
               <p className="text-xs md:text-sm text-gray-400">
                 {filtered.length} {filtered.length === 1 ? 'dish' : 'dishes'}
               </p>

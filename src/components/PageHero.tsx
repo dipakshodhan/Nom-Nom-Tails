@@ -44,7 +44,17 @@ export default function PageHero({
     if (window.history.state?.idx > 0) navigate(-1)
     else navigate(typeof back === 'string' ? back : '/')
   }
-  const picture = art === undefined ? <Puppy peek size={96} className="pup-peek-in w-[84px] md:w-[104px] h-auto" /> : art
+  // On the orange card the orange pup gets a soft cocoa shadow so its head and tail stand out.
+  const picture =
+    art === undefined ? (
+      <Puppy
+        peek
+        size={96}
+        className={`pup-peek-in w-[84px] md:w-[104px] h-auto ${dark ? '' : 'drop-shadow-[0_2px_3px_rgba(59,42,34,0.45)]'}`}
+      />
+    ) : (
+      art
+    )
 
   return (
     <header

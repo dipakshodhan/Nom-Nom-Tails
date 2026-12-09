@@ -1,5 +1,6 @@
 import type { IconType } from 'react-icons'
 import { FiZap } from 'react-icons/fi'
+import Puppy from './Puppy'
 import { GiBiceps, GiHeartPlus, GiJoint, GiPawPrint, GiPill, GiStomach } from 'react-icons/gi'
 
 /** Icon for a benefit, picked from words in its title; the paw is the fallback. */
@@ -31,7 +32,8 @@ export default function BenefitsList({ text }: { text: string }) {
   const structured = rows.length > 0 && rows.every(Boolean)
 
   return (
-    <section className="bg-orange-50 border border-orange-100 rounded-2xl p-4 mb-5">
+    <section className="relative bg-orange-50 border border-orange-100 rounded-2xl p-4 mb-5 mt-8">
+      <Puppy peek size={58} className="pup-peek-in absolute right-4 -top-[38px] pointer-events-none" />
       <h2 className="brand-label text-[11px] text-orange-800 mb-3 flex items-center gap-1.5">
         <GiPawPrint aria-hidden /> Why it's good for your furbaby
       </h2>
