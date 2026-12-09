@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ThankYouPup from '../components/ThankYouPup'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiArrowRight, FiLoader, FiLock, FiShoppingBag, FiTruck } from 'react-icons/fi'
 import { GiPawHeart } from 'react-icons/gi'
@@ -45,7 +46,7 @@ export default function Kindness() {
   const { impact, loading } = useImpact(token)
 
   return (
-    <div className="max-w-lg md:max-w-2xl mx-auto px-4 pb-28">
+    <div className="max-w-lg md:max-w-2xl mx-auto px-4">
       <div className="pt-6 pb-4 flex items-center gap-3">
         <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full hover:bg-orange-100 transition-colors" aria-label="Back">
           <FiArrowLeft size={20} className="text-cocoa" />
@@ -55,6 +56,7 @@ export default function Kindness() {
       </div>
 
       <CommunityHero />
+      <ThankYouPup className="mt-4" />
 
       <section className="mt-4" aria-label="Your impact">
         {loading ? (
