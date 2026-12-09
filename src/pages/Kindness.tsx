@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiArrowRight, FiLoader, FiLock, FiShoppingBag, FiTruck } from 'react-icons/fi'
 import { GiPawHeart } from 'react-icons/gi'
 import ShareButton from '../components/ShareButton'
-import Puppy from '../components/Puppy'
+import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
 import { COMMUNITY_MEAL_RUPEES, STATS } from '../components/CommunityStory'
 import { CountUp, useCommunityMeal } from '../components/MealsTicker'
 import { useAuth } from '../context/AuthContext'
@@ -291,7 +291,7 @@ function HowItWorks() {
 function FeederStats() {
   return (
     <section className="mt-4 rounded-3xl bg-orange-50 ring-1 ring-orange-100 p-4 flex items-center gap-3" aria-label="Our streetie kitchen">
-      <Puppy size={64} className="shrink-0" title="A happy streetie" />
+      <img src={STREETIE_MEAL_PHOTO_TIGHT} alt={STREETIE_MEAL_ALT} loading="lazy" className="shrink-0 w-20 h-20 md:w-24 md:h-24 rounded-2xl object-cover" />
       <ul className="grid grid-cols-3 gap-2 flex-1">
         {STATS.map((s) => (
           <li key={s.value}>

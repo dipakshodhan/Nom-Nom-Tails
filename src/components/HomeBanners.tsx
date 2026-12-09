@@ -1,6 +1,7 @@
 import type React from 'react'
 import { FiArrowRight } from 'react-icons/fi'
 import { FaWhatsapp } from 'react-icons/fa'
+import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
 
 /**
  * The two home cards, side by side on every screen: feed the streeties (WhatsApp order) and
@@ -21,11 +22,11 @@ function Disc({ icon, tone }: { icon: 'bowl' | 'paw'; tone: 'dark' | 'light' }) 
           tone === 'dark' ? 'bg-orange-500' : 'bg-white shadow-[0_10px_24px_-12px_rgb(244_130_41/0.6)]'
         }`}
       >
-        <img
-          src={`${base}brand/${icon === 'bowl' ? 'icon-bowl-orange.svg' : 'icon-paw-orange.svg'}`}
-          alt=""
-          className={icon === 'bowl' ? 'w-[62%] h-[62%] brightness-0 invert' : 'w-[88%] h-[88%]'}
-        />
+        {icon === 'bowl' ? (
+          <img src={STREETIE_MEAL_PHOTO_TIGHT} alt={STREETIE_MEAL_ALT} loading="lazy" className="w-full h-full rounded-full object-cover ring-[3px] ring-orange-500" />
+        ) : (
+          <img src={`${base}brand/icon-paw-orange.svg`} alt="" className="w-[88%] h-[88%]" />
+        )}
       </div>
     </div>
   )
