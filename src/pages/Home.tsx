@@ -125,7 +125,7 @@ export default function Home() {
             What would your furry friend like today?
           </p>
           {/* Our puppy peeks up over the cards below. */}
-          <div className="shrink-0 -mb-4 md:-mb-6 mr-9 md:mr-14 relative z-10 overflow-hidden pt-1">
+          <div className="shrink-0 -mb-4 md:-mb-6 mr-9 md:mr-14 relative z-10 overflow-hidden pt-1 pr-2">
             <Puppy peek size={64} className="pup-peek-in md:w-[84px] md:h-auto" />
           </div>
           </div>

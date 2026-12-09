@@ -23,6 +23,8 @@ export default function Puppy({
       width={size}
       height={peek ? (size * 80) / 120 : (size * 124) / 120}
       className={`pup ${excited ? 'pup-excited' : ''} ${className}`}
+      // The wagging tail swings a little past the drawing's edge; let it show instead of clipping it.
+      overflow="visible"
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
