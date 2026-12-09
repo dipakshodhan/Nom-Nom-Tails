@@ -358,6 +358,9 @@ html[data-nav='tab']::view-transition-new(root) {
   transform-origin: 82px 96px;
   animation: pup-wag 0.42s ease-in-out infinite alternate;
 }
+.pup .pup-tail-peek {
+  transform-origin: 93px 95px;
+}
 .pup-excited .pup-tail {
   animation-duration: 0.16s;
 }

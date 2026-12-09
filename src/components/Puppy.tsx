@@ -45,6 +45,8 @@ export default function Puppy({
       )}
       {peek && (
         <>
+          {/* Tail sticking up behind the head, so the peeking pup wags too */}
+          <path className="pup-tail pup-tail-peek" d="M93 95 C 102 90, 110 80, 108 64" fill="none" stroke="#f69a50" strokeWidth="8" strokeLinecap="round" />
           <ellipse cx="42" cy="90" rx="10" ry="6" fill="#f69a50" />
           <ellipse cx="78" cy="90" rx="10" ry="6" fill="#f69a50" />
         </>

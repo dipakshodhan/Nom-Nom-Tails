@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { FiCheckCircle, FiAlertCircle } from 'react-icons/fi'
+import Puppy from '../components/Puppy'
 import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 import { AuthApi } from '../lib/api'
@@ -37,14 +37,14 @@ export default function VerifyEmail() {
       {state === 'checking' && <span className="loading loading-spinner loading-md text-orange-500" />}
       {state === 'done' && (
         <>
-          <FiCheckCircle className="text-green-600 mb-3" size={40} />
+          <Puppy size={96} excited className="mb-3" title="Happy puppy" />
           <h1 className="text-2xl font-bold text-gray-900">Email confirmed</h1>
           <p className="text-gray-500 text-sm mt-1">Thank you! Order updates and password help will come to this email.</p>
         </>
       )}
       {state === 'failed' && (
         <>
-          <FiAlertCircle className="text-orange-600 mb-3" size={40} />
+          <Puppy size={96} className="mb-3" />
           <h1 className="text-2xl font-bold text-gray-900">That link didn't work</h1>
           <p className="text-gray-500 text-sm mt-1 max-w-sm">{message} {user ? 'You can send a new one from your profile.' : 'Log in to send a new one from your profile.'}</p>
         </>
