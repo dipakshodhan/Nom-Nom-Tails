@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { GiPawHeart } from 'react-icons/gi'
+import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO } from '../lib/streetieMeal'
 
 /** Price of one community dog meal shown in the story. Checkout reads the live price from the API. */
 export const COMMUNITY_MEAL_RUPEES = 15
@@ -17,13 +18,21 @@ export const STATS = [
 export default function CommunityStory({ className = '' }: { className?: string }) {
   return (
     <section aria-labelledby="our-story" className={`rounded-3xl bg-white border border-orange-100 shadow-sm overflow-hidden p-5 md:p-7 ${className}`}>
-      <p className="font-label text-[11px] md:text-xs font-semibold tracking-[0.2em] uppercase text-orange-700 mb-1">Our story</p>
-      <h2 id="our-story" className="font-display text-2xl md:text-3xl font-extrabold text-cocoa leading-tight">
-        Founded on kindness
-      </h2>
-      <p className="text-sm md:text-base text-gray-600 mt-1.5 leading-relaxed max-w-2xl">
-        We cook fresh meals for North Bengaluru's furbabies and streeties. Every order helps feed them.
-      </p>
+      <div className="flex items-center gap-4 md:gap-6">
+        <div className="flex-1 min-w-0">
+          <p className="font-label text-[11px] md:text-xs font-semibold tracking-[0.2em] uppercase text-orange-700 mb-1">Our story</p>
+          <h2 id="our-story" className="font-display text-2xl md:text-3xl font-extrabold text-cocoa leading-tight">
+            Founded on kindness
+          </h2>
+          <p className="text-sm md:text-base text-gray-600 mt-1.5 leading-relaxed max-w-2xl">
+            We cook fresh meals for North Bengaluru's furbabies and streeties. Every order helps feed them.
+          </p>
+        </div>
+        <figure className="shrink-0 w-28 sm:w-36 md:w-44">
+          <img src={STREETIE_MEAL_PHOTO} alt={STREETIE_MEAL_ALT} loading="lazy" className="w-full aspect-square rounded-2xl object-cover" />
+          <figcaption className="text-[10px] md:text-xs font-bold text-orange-700 text-center mt-1">A streetie meal</figcaption>
+        </figure>
+      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 mt-4">
         {STATS.map((s) => (

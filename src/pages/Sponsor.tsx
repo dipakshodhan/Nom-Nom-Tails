@@ -4,6 +4,7 @@ import { FaWhatsapp } from 'react-icons/fa'
 import { FiArrowLeft, FiFileText } from 'react-icons/fi'
 import PayOnlineButton from '../components/PayOnlineButton'
 import Puppy from '../components/Puppy'
+import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
 import ShareButton from '../components/ShareButton'
 import { COMMUNITY_MEAL_RUPEES } from '../components/CommunityStory'
 import { useAuth } from '../context/AuthContext'
@@ -269,8 +270,15 @@ function Hero({ price }: { price: number }) {
             <MealsTicker variant="dark" className="mt-3 !py-2" />
           </div>
           <div className="relative shrink-0 -mb-2">
-            <span className="absolute inset-x-2 bottom-1 h-4 rounded-full bg-black/25 blur-sm" aria-hidden />
-            <Puppy size={118} title="A happy streetie" className="relative" />
+            <span className="absolute inset-x-2 -bottom-1 h-4 rounded-full bg-black/30 blur-sm" aria-hidden />
+            <img
+              src={STREETIE_MEAL_PHOTO_TIGHT}
+              alt={STREETIE_MEAL_ALT}
+              className="relative w-[128px] h-[128px] rounded-full object-cover ring-4 ring-orange-500 shadow-xl shadow-black/30"
+            />
+            <span className="absolute -top-1 -left-2 rotate-[-10deg] rounded-full bg-orange-500 text-cocoa text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 shadow">
+              Real meal
+            </span>
           </div>
         </div>
       </div>
@@ -366,6 +374,12 @@ function FeederStory() {
       <span className="absolute -right-6 -bottom-8 text-[7rem] leading-none opacity-20 rotate-12 select-none" aria-hidden>
         🐾
       </span>
+      <img
+        src={STREETIE_MEAL_PHOTO_TIGHT}
+        alt={STREETIE_MEAL_ALT}
+        loading="lazy"
+        className="float-right ml-3 mb-1 w-24 h-24 rounded-2xl object-cover ring-4 ring-white/60 rotate-3 shadow-lg"
+      />
       <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-cocoa/70">Who feeds them</p>
       <h2 id="feeders" className="font-display text-xl font-extrabold leading-tight mt-0.5">100+ volunteer feeders</h2>
       <p className="text-sm text-cocoa/85 mt-1.5 max-w-[30ch]">
