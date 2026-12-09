@@ -46,10 +46,18 @@ $json = $fresh ? @file_get_contents($cacheFile) : null;
 if (!$json) {
     $json = nnt_fetch(API_ORIGIN . '/api/seo/page?path=' . rawurlencode($path));
     if ($json) {
-        // Only real pages are cached: made-up addresses (404) would otherwise fill the disk with files.
-        // A page that is gone now (dish switched off) drops its old copy instead of showing it.
-        if (strpos($json, '"status":404') === false) @file_put_contents($cacheFile, $json, LOCK_EX);
-        elseif (is_file($cacheFile)) @unlink($cacheFile);
+        // Only a page's own address is cached (its canonical link, e.g. /dish/easybase). Anything else
+        // (/profile/<made up>, /DISH/EasyBase, unknown pages) is answered live and never written to
+        // disk, so nobody can fill the server with cache files by inventing addresses.
+        $fetched = json_decode($json, true);
+        $canonical = is_array($fetched) && isset($fetched['data']['canonical']) && is_string($fetched['data']['canonical'])
+            ? parse_url($fetched['data']['canonical'], PHP_URL_PATH) : null;
+        if ($canonical === '') $canonical = '/';
+        if ($canonical !== null && $canonical === $path && strpos($json, '"status":404') === false) {
+            @file_put_contents($cacheFile, $json, LOCK_EX);
+        } elseif (is_file($cacheFile)) {
+            @unlink($cacheFile); // a page that is gone now (dish switched off) drops its old copy
+        }
     } elseif (is_file($cacheFile)) {
         $json = @file_get_contents($cacheFile); // API down: last good copy
     }

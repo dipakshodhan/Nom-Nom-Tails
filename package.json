@@ -28,5 +28,9 @@
     "typescript": "~5.8.3",
     "vite": "^7.0.0",
     "vite-plugin-pwa": "^1.0.0"
+  },
+  "overrides": {
+    "glob": "^15.0.3",
+    "minimatch": "^11.0.12"
   }
 }

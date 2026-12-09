@@ -18,8 +18,11 @@ function hmac(secret: string, data: string | Buffer) {
 
 /** Constant-time compare of two hex signatures. */
 export function sameSignature(expected: string, given: unknown) {
-  if (typeof given !== 'string' || given.length !== expected.length) return false
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(given))
+  if (typeof given !== 'string') return false
+  const a = Buffer.from(expected)
+  const b = Buffer.from(given)
+  // Compared as bytes: a same-length string with non-ASCII characters must not throw.
+  return a.length === b.length && timingSafeEqual(a, b)
 }
 
 export const razorpay: PaymentProvider = {
