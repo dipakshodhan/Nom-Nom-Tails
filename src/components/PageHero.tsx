@@ -91,7 +91,7 @@ export default function PageHero({
           </div>
         )}
 
-        <div className={`relative ${picture ? 'pr-[88px] md:pr-[112px]' : ''}`}>
+        <div className={`relative ${picture ? 'pr-[104px] md:pr-[132px]' : ''}`}>
           {eyebrow && (
             <p
               className={`inline-flex items-center gap-1.5 rounded-full text-[10px] sm:text-[11px] font-extrabold tracking-[0.14em] uppercase px-2.5 py-1 mb-1.5 ${
@@ -106,7 +106,7 @@ export default function PageHero({
           {children}
         </div>
 
-        {picture && <div className="absolute right-3 bottom-0 pointer-events-none" aria-hidden>{picture}</div>}
+        {picture && <div className="absolute right-7 md:right-9 bottom-0 pointer-events-none" aria-hidden>{picture}</div>}
       </div>
     </header>
   )
