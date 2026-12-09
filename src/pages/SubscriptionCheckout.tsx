@@ -1,6 +1,7 @@
+import Puppy from '../components/Puppy'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiCalendar, FiCheck, FiRefreshCw, FiX } from 'react-icons/fi'
+import { FiCalendar, FiRefreshCw, FiX } from 'react-icons/fi'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
 import { SubscriptionsApi } from '../lib/api'
@@ -116,9 +117,7 @@ export default function SubscriptionCheckout() {
   if (step === 'success') {
     return (
       <div className="max-w-lg md:max-w-2xl mx-auto px-4 flex flex-col items-center justify-center min-h-[80vh] text-center">
-        <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-4">
-          <FiCheck size={36} className="text-green-500" />
-        </div>
+        <Puppy size={120} excited title="Happy puppy" className="mb-3" />
         <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked! 🎉</h2>
         <span className="inline-block text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">Awaiting payment</span>
         <p className="text-gray-500 text-sm mb-1">You've booked</p>

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import Puppy from '../components/Puppy'
 
 interface ToastState {
   message: string
@@ -40,7 +41,7 @@ function CartToast({ toast }: { toast: ToastState }) {
       }`}
     >
       <div className="flex items-center gap-3 bg-gray-900 text-white px-4 py-3 rounded-2xl shadow-xl min-w-[220px] max-w-xs">
-        <span className="text-lg">🛒</span>
+        <Puppy size={34} excited className="shrink-0 -my-1" />
         <div className="flex flex-col leading-tight">
           <span className="text-xs font-semibold text-orange-400 truncate max-w-[140px]">{toast.dishName}</span>
           <span className="text-xs text-gray-300">{toast.message}</span>

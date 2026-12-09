@@ -1,11 +1,11 @@
 import PageHero from '../components/PageHero'
+import Puppy from '../components/Puppy'
 import ShareButton from '../components/ShareButton'
 import { pageUrl } from '../lib/share'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiChevronRight, FiPlus, FiRepeat } from 'react-icons/fi'
-import { GiSittingDog } from 'react-icons/gi'
 import FadeImage from '../components/FadeImage'
 import MealPlanCard from '../components/MealPlanCard'
 import ReorderCard from '../components/ReorderCard'
@@ -144,8 +144,8 @@ export default function Premium() {
             <div className="relative overflow-hidden bg-orange-500 kibble rounded-2xl p-4 text-cocoa">
               <span className="absolute -right-6 -bottom-8 w-20 h-20 rounded-full bg-peach/50" aria-hidden />
               <div className="relative flex items-center gap-3">
-                <span className="w-12 h-12 rounded-full bg-white flex items-center justify-center shrink-0" aria-hidden>
-                  <GiSittingDog className="text-orange-500" size={26} />
+                <span className="w-14 h-14 rounded-full bg-white flex items-end justify-center shrink-0 overflow-hidden" aria-hidden>
+                  <Puppy size={50} className="-mb-1" />
                 </span>
                 <div className="min-w-0">
                   <p className="font-display text-lg leading-tight">Tell us about your furbaby</p>
