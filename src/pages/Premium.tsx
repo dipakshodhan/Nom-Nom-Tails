@@ -5,7 +5,8 @@ import { pageUrl } from '../lib/share'
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FiChevronRight, FiPlus, FiRepeat } from 'react-icons/fi'
+import { FiAlertTriangle, FiChevronRight, FiPlus, FiRepeat } from 'react-icons/fi'
+import { GiCookingPot, GiPawPrint } from 'react-icons/gi'
 import FadeImage from '../components/FadeImage'
 import MealPlanCard from '../components/MealPlanCard'
 import ReorderCard from '../components/ReorderCard'
@@ -90,7 +91,6 @@ export default function Premium() {
     <div className="max-w-lg md:max-w-3xl lg:max-w-6xl mx-auto px-4 md:px-6 pb-8">
       <PageHero
         wide
-        tone="orange"
         className="mb-5 md:pt-6 md:mb-7"
         eyebrow="My pet"
         title={firstPet ? `${firstPet.name}'s corner` : 'Your furbaby'}
@@ -141,19 +141,33 @@ export default function Premium() {
               })}
             </div>
           ) : (
-            <div className="relative overflow-hidden bg-orange-500 kibble rounded-2xl p-4 text-cocoa">
-              <span className="absolute -right-6 -bottom-8 w-20 h-20 rounded-full bg-peach/50" aria-hidden />
-              <div className="relative flex items-center gap-3">
-                <span className="w-14 h-14 rounded-full bg-white flex items-end justify-center shrink-0 overflow-hidden" aria-hidden>
-                  <Puppy size={50} className="-mb-1" />
+            <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm p-4 md:p-5">
+              <div className="flex items-center gap-3">
+                <span className="w-16 h-16 rounded-2xl bg-orange-50 ring-1 ring-orange-100 flex items-end justify-center shrink-0 overflow-hidden" aria-hidden>
+                  <Puppy size={56} className="-mb-1.5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-display text-lg leading-tight">Tell us about your furbaby</p>
-                  <p className="text-xs">We'll show the right size and how much to serve each day.</p>
+                  <p className="brand-label text-[11px] text-orange-700">Get started</p>
+                  <p className="font-display text-lg font-extrabold text-cocoa leading-tight">Tell us about your furbaby</p>
+                  <p className="text-xs text-gray-500 mt-0.5">4 quick steps, about a minute.</p>
                 </div>
               </div>
-              <button onClick={() => go('/pets/new')} className="relative mt-3 w-full bg-cocoa text-white font-bold py-3 rounded-xl text-sm">
-                {user ? 'Add my furbaby' : 'Log in to add my furbaby'}
+              <ul className="grid grid-cols-3 gap-2 mt-4">
+                {[
+                  { icon: <GiPawPrint size={18} />, text: 'The right size' },
+                  { icon: <GiCookingPot size={18} />, text: 'Grams a day' },
+                  { icon: <FiAlertTriangle size={17} />, text: 'Allergy alerts' },
+                ].map((b) => (
+                  <li key={b.text} className="flex flex-col items-center text-center gap-1.5 rounded-2xl bg-orange-50/70 py-2.5 px-1">
+                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200" aria-hidden>
+                      {b.icon}
+                    </span>
+                    <span className="text-[11px] font-bold leading-tight text-cocoa">{b.text}</span>
+                  </li>
+                ))}
+              </ul>
+              <button onClick={() => go('/pets/new')} className="mt-4 w-full bg-orange-500 hover:bg-orange-400 text-cocoa font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-1.5 shadow-md shadow-orange-200 transition-colors">
+                <FiPlus size={16} /> {user ? 'Add my furbaby' : 'Log in to add my furbaby'}
               </button>
             </div>
           )}
