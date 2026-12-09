@@ -13,6 +13,9 @@ export interface Mail {
   subject: string
   text: string
   html: string
+  /** Sender, e.g. "Nom Nom Tails Orders <orders@nomnomtails.in>"; default MAIL_FROM. */
+  from?: string
+  replyTo?: string
 }
 
 let sent: Mail[] = []
@@ -41,7 +44,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     socketTimeout: 15000,
   })
   try {
-    await transport.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, ...mail })
+    await transport.sendMail({ ...mail, from: mail.from || process.env.MAIL_FROM || process.env.SMTP_USER })
     return true
   } catch (err) {
     console.error('email failed', (err as Error).message)
