@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { FiArrowRight } from 'react-icons/fi'
-import Puppy from './Puppy'
+import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
 import { COMMUNITY_MEAL_RUPEES } from './CommunityStory'
 import { CountUp, useCommunityMeal } from './MealsTicker'
 import { toRupees } from '../lib/money'
@@ -74,16 +74,18 @@ export default function SponsorBanner({ className = '' }: { className?: string }
           </span>
         </div>
 
-        {/* Puppy waiting by an empty bowl */}
-        <div className="relative shrink-0 w-[112px] sm:w-[140px] md:w-[170px]" aria-hidden>
-          <span className="absolute -top-1 right-1 text-lg animate-float">💛</span>
-          <Puppy size={104} excited className="mx-auto w-[88px] sm:w-[104px] md:w-[130px] h-auto" />
-          <svg viewBox="0 0 120 40" className="w-full -mt-3">
-            <ellipse cx="60" cy="36" rx="46" ry="4" fill="#000" opacity="0.25" />
-            <path d="M14 12 Q18 36 60 36 Q102 36 106 12 Z" fill="#f48229" />
-            <path d="M14 12 Q60 20 106 12" fill="none" stroke="#fff6ee" strokeWidth="3" strokeLinecap="round" />
-            <text x="60" y="30" textAnchor="middle" fontSize="8" fontWeight="800" fill="#3b2a22" letterSpacing="1.5">FEED ME</text>
-          </svg>
+        {/* The real streetie meal */}
+        <div className="relative shrink-0 w-[118px] sm:w-[150px] md:w-[190px]">
+          <span className="absolute -top-1 right-0 z-10 text-lg animate-float" aria-hidden>💛</span>
+          <img
+            src={STREETIE_MEAL_PHOTO_TIGHT}
+            alt={STREETIE_MEAL_ALT}
+            loading="lazy"
+            className="w-full aspect-square rounded-full object-cover ring-4 ring-orange-500/80 shadow-xl shadow-black/30 transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-3"
+          />
+          <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white text-cocoa text-[10px] font-extrabold tracking-wider uppercase px-2.5 py-0.5 shadow">
+            Rice + chicken
+          </span>
         </div>
       </div>
     </Link>

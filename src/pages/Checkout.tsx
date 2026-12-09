@@ -31,6 +31,7 @@ import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
 import { addonsText, lineId } from '../lib/addons'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
+import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
 import type { AddressInput, AddressType, Campaign, CommunityMealOffer, CouponCheck, DishAvailability, Rewards } from '../types'
 import Puppy from '../components/Puppy'
 import PageHero from '../components/PageHero'
@@ -935,9 +936,12 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
   return (
     <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm mb-4 overflow-hidden border border-orange-100">
       <div className="px-4 pt-4 pb-3 flex items-start gap-3">
-        <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center text-2xl flex-shrink-0" aria-hidden="true">
-          🐕
-        </div>
+        <img
+          src={STREETIE_MEAL_PHOTO_TIGHT}
+          alt={STREETIE_MEAL_ALT}
+          loading="lazy"
+          className="w-16 h-16 rounded-2xl object-cover flex-shrink-0 ring-1 ring-orange-100"
+        />
         <div className="flex-1 min-w-0">
           <h3 className="font-bold text-gray-900 text-sm">Feed a community dog</h3>
           <p className="text-xs text-gray-500 mt-0.5">
