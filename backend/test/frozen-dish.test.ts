@@ -53,9 +53,9 @@ describe('EasyBase Frozen: delivered once a week', () => {
     assert.equal(p.sizing.trial, false)
     assert.deepEqual(p.sizing.mealOptions, [2])
     assert.deepEqual(p.sizing.offeredStyles, ['GRAVY'])
-    assert.deepEqual(p.sizing.sizes.map((z: any) => z.options.GRAVY.mealPrice / 100), [51, 68, 85, 100, 115, 129, 143])
+    assert.deepEqual(p.sizing.sizes.map((z: any) => z.options.GRAVY.mealPrice / 100), [56, 75, 93, 110, 126, 142, 157])
     assert.deepEqual(p.sizing.sizes.map((z: any) => z.options.GRAVY.grams), [206, 277, 345, 409, 469, 525, 581])
-    assert.equal(p.price, 2 * 5100, 'menu from-price: Minis, 2 meals')
+    assert.equal(p.price, 2 * 5600, 'menu from-price: Minis, 2 meals')
     assert.equal(p.images.length, 5, 'five photos, hero first')
     assert.equal(p.imageUrl, p.images[0].url)
     assert.match(p.imageUrl, /\/dishes\/easybase-frozen\/01-/)
@@ -66,24 +66,24 @@ describe('EasyBase Frozen: delivered once a week', () => {
     assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 2], ['MONTH', 28, 5]])
   })
 
-  test('plans match the sheet: weekly ₹720 and monthly ₹2,793 for The Minis; one delivery a week', async () => {
+  test('plans match the sheet: weekly ₹788 and monthly ₹3,059 for The Minis; one delivery a week', async () => {
     const start = addDays(todayIST(), 3)
     const sub = (term: string, portion = minis) =>
       request(app).post('/api/customer/subscriptions/dish').set(auth(customer)).send({ dishId: frozen, portion, term, startDate: start })
-    // 14 × ₹51 = ₹714, −2% (₹14.28 → ₹14) = ₹700, + 1 × ₹20 = ₹720
+    // 14 × ₹56 = ₹784, −2% (₹15.68 → ₹16) = ₹768, + 1 × ₹20 = ₹788
     const week = await sub('WEEK')
     assert.equal(week.status, 201, JSON.stringify(week.body))
-    assert.equal(week.body.data.price, 72000)
+    assert.equal(week.body.data.price, 78800)
     assert.equal(week.body.data.deliveryDay, weekdayOf(start))
     assert.equal(week.body.data.endDate, addDays(start, 6))
-    // 56 × ₹51 = ₹2,856, −5% (₹142.80 → ₹143) = ₹2,713, + 4 × ₹20 = ₹2,793
+    // 56 × ₹56 = ₹3,136, −5% (₹156.80 → ₹157) = ₹2,979, + 4 × ₹20 = ₹3,059
     const month = await sub('MONTH')
     assert.equal(month.status, 201)
-    assert.equal(month.body.data.price, 279300)
+    assert.equal(month.body.data.price, 305900)
     assert.equal(month.body.data.endDate, addDays(start, 27))
-    // The Titans monthly: 56 × ₹143 = ₹8,008, −5% (₹400.40 → ₹400) = ₹7,608 + ₹80 = ₹7,688 (sheet).
+    // The Titans monthly: 56 × ₹157 = ₹8,792, −5% (₹439.60 → ₹440) = ₹8,352 + ₹80 = ₹8,432 (sheet).
     const titans = await sub('MONTH', { sizeId: 'up-to-40kg', style: 'GRAVY' })
-    assert.equal(titans.body.data.price, 768800)
+    assert.equal(titans.body.data.price, 843200)
     await pool.query('DELETE FROM subscriptions WHERE id = ANY($1)', [[week.body.data.id, titans.body.data.id]])
     await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'")
 
