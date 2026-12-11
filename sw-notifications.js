@@ -11,3 +11,9 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+// Photos used to be kept in a cache called 'images', where some phones held broken copies of
+// dish photos (2026-12-11). Photos now live in 'photos'; drop the old one.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(caches.delete('images'))
+})

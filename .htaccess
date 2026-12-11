@@ -7,6 +7,10 @@ DirectoryIndex index.php index.html
   RewriteBase /
   RewriteRule ^index\.(html|php)$ - [L]
   RewriteRule ^sitemap\.xml$ sitemap.php [L]
+  # A missing photo, script or style is a plain 404, never the app page with status 200
+  # (a phone could otherwise keep that page as the "photo").
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule \.(webp|avif|png|jpe?g|gif|svg|ico|js|css|woff2?)$ - [R=404,L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /index.php [L]
