@@ -174,5 +174,26 @@ describe('with email switched on', () => {
     assert.equal((await request(app).post('/api/me/verify-email').set(auth(t))).status, 200)
     assert.equal((await request(app).post('/api/auth/verify-email').send({ token: oldLink })).status, 400, 'older link replaced')
   })
+
+  let ravi = ''
+  test('an email change tells the old address, with the new one masked', async () => {
+    const t = (ravi = (await login('ravi.new@example.com', 'ravi-new-password')).body.data.token)
+    const res = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.third@example.com' })
+    assert.equal(res.status, 200)
+    const notice = [...sentMailForTest()].reverse().find((m) => m.to === 'ravi.new@example.com' && /email was changed/.test(m.subject))
+    assert.ok(notice, 'old address told')
+    assert.match(notice!.text, /ra•••@example\.com/)
+    assert.doesNotMatch(notice!.text, /ravi\.third/)
+  })
+
+  test('changing the email over and over sends at most 6 confirm emails a day', async () => {
+    const t = ravi
+    await pool.query(`DELETE FROM account_tokens`)
+    const before = sentMailForTest().filter((m) => m.text.includes('/verify-email')).length
+    for (let i = 0; i < 10; i++) {
+      assert.equal((await request(app).patch('/api/me').set(auth(t)).send({ email: `flood${i}@example.com` })).status, 200)
+    }
+    assert.equal(sentMailForTest().filter((m) => m.text.includes('/verify-email')).length - before, 6)
+  })
 })
 

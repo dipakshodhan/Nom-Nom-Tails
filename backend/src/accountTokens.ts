@@ -49,6 +49,25 @@ export async function consumeAccountToken(token: string, purpose: 'RESET' | 'VER
   return { userId: row.user_id as string, viaEmail: row.via === 'EMAIL' }
 }
 
+/**
+ * Tells the old address that the account's email was changed, so a customer whose sign-in was
+ * misused finds out (the new address could otherwise be used to reset the password).
+ */
+export function emailChangedNotice(user: { name: string }, oldEmail: string, newEmail: string) {
+  const masked = newEmail.replace(/^(.{1,2})[^@]*(@.*)$/, '$1•••$2')
+  return sendMail(
+    buttonEmail({
+      to: oldEmail,
+      subject: 'Your Nom Nom Tails email was changed',
+      greeting: `Hi ${user.name.split(' ')[0] || 'there'},`,
+      lines: [`The email on your Nom Nom Tails account was just changed to ${masked}.`, "If this was you, there's nothing to do. If it wasn't, message us on WhatsApp on 99168 69595 straight away and we'll lock the account."],
+      button: 'Open Nom Nom Tails',
+      url: siteUrl(),
+      footer: 'You get this email for your safety whenever the account email changes.',
+    }),
+  )
+}
+
 export const resetUrl = (token: string) => `${siteUrl()}/reset-password?token=${token}`
 export const verifyUrl = (token: string) => `${siteUrl()}/verify-email?token=${token}`
 
@@ -68,8 +87,14 @@ export async function emailResetLink(user: { id: string; name: string; email: st
   )
 }
 
+/** Confirm-email links per account a day (sign-up, email changes and resends together). */
+export const VERIFY_EMAILS_PER_DAY = 6
+
 /** Emails a link that confirms the address (3 days). */
 export async function emailVerifyLink(user: { id: string; name: string; email: string }) {
+  // Changing the email again and again must not turn into a way to flood other people's inboxes.
+  const today = await one(`SELECT COUNT(*)::int AS n FROM account_tokens WHERE user_id = $1 AND purpose = 'VERIFY' AND via = 'EMAIL' AND created_at > now() - interval '1 day'`, [user.id])
+  if ((today?.n ?? 0) >= VERIFY_EMAILS_PER_DAY) return false
   const token = await tx((db) => createAccountToken(user, 'VERIFY', VERIFY_DAYS * 86_400_000, null, db))
   return sendMail(
     buttonEmail({
