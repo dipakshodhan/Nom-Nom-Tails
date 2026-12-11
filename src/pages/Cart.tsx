@@ -1,4 +1,8 @@
 import type React from 'react'
+import { useEffect, useState } from 'react'
+import ProductCard from '../components/ProductCard'
+import { ProductsApi } from '../lib/api'
+import type { Product } from '../types'
 import { Link, useNavigate } from 'react-router-dom'
 import PincodeChecker from '../components/PincodeChecker'
 import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
@@ -11,6 +15,29 @@ import EmptyArt from '../components/EmptyArt'
 import PageHero from '../components/PageHero'
 import Puppy from '../components/Puppy'
 
+const productsApi = new ProductsApi()
+
+/** A few dishes to add straight from an empty cart. */
+function PopularPicks() {
+  const [picks, setPicks] = useState<Product[]>([])
+  useEffect(() => {
+    productsApi.list().then((l) => setPicks(l.filter((p) => p.isActive).slice(0, 4))).catch(() => {})
+  }, [])
+  if (!picks.length) return null
+  return (
+    <section className="w-full mt-8 text-left">
+      <h3 className="font-display font-extrabold text-cocoa text-lg mb-3">Popular picks</h3>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {picks.map((p) => (
+          <div key={p.id} className="flex">
+            <ProductCard product={p} />
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export default function Cart() {
   const { items, updateQuantity, removeItem, totalItems, totalPrice, deliveryFee } = useCart()
   const payable = totalPrice + deliveryFee
@@ -19,16 +46,17 @@ export default function Cart() {
 
   if (items.length === 0) {
     return (
-      <div className="max-w-lg mx-auto px-4 flex flex-col items-center justify-center min-h-[70vh] text-center">
+      <div className="max-w-lg md:max-w-3xl mx-auto px-4 pt-8 pb-4 flex flex-col items-center text-center">
         <EmptyArt />
         <h2 className="text-xl font-bold text-gray-800 mb-2">Your cart is empty</h2>
-        <p className="text-gray-400 text-sm mb-6 text-center">Add some delicious meals for your furry friend!</p>
+        <p className="text-gray-400 text-sm mb-6 text-center">Fresh bowls for your furbaby are a tap away.</p>
         <button
           onClick={() => navigate('/')}
           className="bg-cocoa hover:bg-cocoa-soft text-white font-semibold px-6 py-3 rounded-2xl transition-colors"
         >
-          Browse Menu
+          Browse menu
         </button>
+        <PopularPicks />
       </div>
     )
   }
@@ -112,12 +140,21 @@ export default function Cart() {
             <span>Subtotal</span>
             <span>₹{toRupees(payable)}</span>
           </div>
+          <div className="flex justify-between text-gray-600">
+            <span>Delivery</span>
+            <span className="font-semibold text-emerald-700">Included</span>
+          </div>
           <div className="border-t border-gray-100 pt-2 mt-1 flex justify-between font-bold text-gray-900">
             <span>Total</span>
             <span>₹{toRupees(payable)}</span>
           </div>
         </div>
       </div>
+      {/* On phones the checkout button stays in reach above the tab bar. */}
+      <div className="h-16 md:hidden" aria-hidden />
+      <div
+        className="vt-cart-bar fixed md:static left-4 right-4 z-40 md:z-auto bottom-[calc(env(safe-area-inset-bottom)+4.25rem)]"
+      >
       <button
         onClick={() => {
           if (!user) {
@@ -131,6 +168,7 @@ export default function Cart() {
         <FiShoppingBag size={18} />
         Proceed to checkout · ₹{toRupees(payable)}
       </button>
+      </div>
       </div>
       </div>
     </div>

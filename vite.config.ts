@@ -79,7 +79,18 @@ export default defineConfig(({ mode }) => {
             // Product and meal-plan photos
             urlPattern: ({ url }) => url.pathname.startsWith('/storage/') || /\.(avif|webp|png|jpe?g)$/.test(url.pathname),
             handler: 'CacheFirst',
-            options: { cacheName: 'images', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 } },
+            options: {
+              // New name (was 'images'): phones had kept broken copies of dish photos there.
+              cacheName: 'photos',
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              // Keep only real photos: never an error page or the app's HTML in place of a photo.
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) =>
+                    response && (response.type === 'opaque' || (response.ok && (response.headers.get('content-type') || '').startsWith('image/'))) ? response : null,
+                },
+              ],
+            },
           },
           {
             // Public menu data: always try for the latest dishes and prices, fall back to the

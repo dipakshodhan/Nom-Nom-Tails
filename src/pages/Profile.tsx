@@ -21,8 +21,6 @@ import {
   FiFileText,
   FiPhone,
 } from 'react-icons/fi'
-import { Link } from 'react-router-dom'
-import { POLICY_LINKS } from '../lib/policies'
 import PageHero from '../components/PageHero'
 import InstallPrompt from '../components/InstallPrompt'
 import InviteFriendsCard from '../components/InviteFriendsCard'
@@ -31,6 +29,12 @@ import { GiSittingDog } from 'react-icons/gi'
 import { useAuth } from '../context/AuthContext'
 import { usePwaInstall } from '../hooks/usePwaInstall'
 import EmptyArt from '../components/EmptyArt'
+
+const GUEST_PERKS: { icon: ReactNode; label: string }[] = [
+  { icon: <FiTruck size={18} />, label: 'Track every order' },
+  { icon: <FiCalendar size={18} />, label: 'Pause or skip meal plans' },
+  { icon: <GiSittingDog size={18} />, label: "Meals sized to your furbaby" },
+]
 
 export default function Profile() {
   const { user, logout } = useAuth()
@@ -45,7 +49,7 @@ export default function Profile() {
       <div className="min-h-[calc(100svh-7rem)] bg-gray-50 flex flex-col items-center justify-center px-6 text-center">
         <EmptyArt />
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Welcome to Nom Nom Tails</h2>
-        <p className="text-gray-400 text-sm mb-8">Log in or sign up to see your orders and profile.</p>
+        <p className="text-gray-400 text-sm mb-8">Log in to order faster and track every bowl.</p>
         <button
           onClick={() => navigate('/login')}
           className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors mb-3 shadow-lg shadow-cocoa/15"
@@ -58,13 +62,15 @@ export default function Profile() {
         >
           Create Account
         </button>
-        <nav aria-label="Policies" className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs max-w-xs">
-          {POLICY_LINKS.map((l) => (
-            <Link key={l.to} to={l.to} className="font-medium text-gray-500 hover:text-orange-700 underline">
-              {l.label}
-            </Link>
+        {/* What an account gives you. Policy links live in the footer on every page. */}
+        <ul className="mt-8 w-full max-w-xs grid gap-2 text-left">
+          {GUEST_PERKS.map((p) => (
+            <li key={p.label} className="flex items-center gap-3 bg-white rounded-2xl ring-1 ring-orange-100 px-3 py-2.5 shadow-sm">
+              <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center shrink-0">{p.icon}</span>
+              <span className="text-sm font-semibold text-cocoa">{p.label}</span>
+            </li>
           ))}
-        </nav>
+        </ul>
       </div>
     )
   }

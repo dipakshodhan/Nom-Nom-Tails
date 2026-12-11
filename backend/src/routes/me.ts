@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { checkPassword, hashPassword, publicUser, requireUser, signToken, type AuthUser } from '../auth.js'
-import { emailVerifyLink } from '../accountTokens.js'
+import { emailChangedNotice, emailVerifyLink } from '../accountTokens.js'
 import { emailEnabled } from '../mailer.js'
 import { one, query, tx, type Queryable } from '../db.js'
 import { badRequest, conflict, HttpError, noContent, notFound, ok, parse } from '../http.js'
@@ -54,7 +54,10 @@ meRouter.patch('/', async (req, res) => {
       WHERE id = $1 RETURNING *`,
     [user.id, body.name ?? user.name, body.email ?? user.email, body.phone === undefined ? user.phone : body.phone, passwordHash, body.newPassword ? 1 : 0, emailChanged],
   )
-  if (emailChanged && emailEnabled()) await emailVerifyLink(updated!)
+  if (emailChanged && emailEnabled()) {
+    await emailVerifyLink(updated!)
+    await emailChangedNotice(updated!, user.email, updated!.email)
+  }
   ok(res, { ...publicUser(updated!), ...(body.newPassword ? { token: signToken(updated!) } : {}) })
 })
 
