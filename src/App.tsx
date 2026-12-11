@@ -13,6 +13,7 @@ import {
 import AppLayout from './components/AppLayout'
 import NotificationPopups from './components/NotificationPopups'
 import SeoManager from './components/SeoManager'
+import SiteFooter from './components/SiteFooter'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import { ToastProvider } from './context/ToastContext'
@@ -45,9 +46,14 @@ import SubscribeDish from './pages/SubscribeDish'
 import SubscriptionCheckout from './pages/SubscriptionCheckout'
 import Subscriptions from './pages/Subscriptions'
 
-/** Entrance animation for screens outside the tabbed layout (browsers without view transitions). */
+/** Screens outside the tabbed layout: entrance animation (browsers without view transitions) and the site footer. */
 function Animated({ children }: { children: ReactNode }) {
-  return <div className="animate-page-in">{children}</div>
+  return (
+    <div className="animate-page-in">
+      {children}
+      <SiteFooter className="mt-8 mb-28 md:mb-0" pup={false} />
+    </div>
+  )
 }
 
 /** Account-only screens: send signed-out visitors to login, then bring them back here. */

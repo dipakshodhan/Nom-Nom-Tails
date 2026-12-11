@@ -15,7 +15,7 @@ const { pool } = await import('../src/db.js')
 const { migrate } = await import('../src/migrate.js')
 const { createApp } = await import('../src/app.js')
 const { hashPassword } = await import('../src/auth.js')
-const { summary, slugify } = await import('../src/seo.js')
+const { summary, slugify, withInstagram } = await import('../src/seo.js')
 
 const app = createApp()
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
@@ -170,6 +170,14 @@ describe('page tags', () => {
     await request(app).patch(`/api/admin/products/${bowl}`).set(auth(admin)).send({ description: 'Yum </script><script>alert(1)</script>' })
     const m = await page('/dish/chicken-bowl')
     assert.equal(m.head.match(/<\/script>/g).length, m.jsonLd.length)
+  })
+})
+
+describe('business profiles', () => {
+  test('Instagram is always listed once', () => {
+    assert.deepEqual(withInstagram([]), ['https://www.instagram.com/nomnomtails/'])
+    assert.deepEqual(withInstagram(['https://instagram.com/nomnomtails']), ['https://instagram.com/nomnomtails'])
+    assert.deepEqual(withInstagram(['https://facebook.com/x']), ['https://facebook.com/x', 'https://www.instagram.com/nomnomtails/'])
   })
 })
 
