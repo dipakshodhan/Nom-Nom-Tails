@@ -77,6 +77,7 @@ if ($page && isset($page['head']) && is_string($page['head']) && $page['head'] !
 }
 
 http_response_code($status);
+header_remove('X-Powered-By');
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('CDN-Cache-Control: no-store');

@@ -25,6 +25,7 @@ if (!$xml) {
     $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
         . "  <url><loc>https://nomnomtails.in/</loc></url>\n  <url><loc>https://nomnomtails.in/premium</loc></url>\n</urlset>\n";
 }
+header_remove('X-Powered-By');
 header('Content-Type: application/xml; charset=utf-8');
 header('Cache-Control: public, max-age=600');
 echo $xml;
