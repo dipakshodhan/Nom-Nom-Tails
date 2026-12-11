@@ -51,11 +51,12 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(eb.sizing.recipe.length, 8)
     assert.equal(eb.sizing.riceCookedYield, 3.2)
     assert.equal(eb.sizing.riceWaterMlPerKg, 2300, 'rice to water 1:2.3')
-    assert.equal(eb.sizing.waterMlPerKg, 250, 'water for the gravy: 250 ml per kg of raw mix, from the recipe sheet')
+    assert.equal(eb.sizing.waterMlPerKg, 350, 'water for the gravy: 350 ml per kg of raw mix (more gravy, migration 034)')
+    assert.deepEqual(eb.sizing.sizes.map((z: any) => Math.round(z.options.GRAVY_RICE.grams)), [320, 431, 536, 635, 728, 816, 903], 'bowl with rice: 9% more gravy, same food')
     assert.ok(eb.sizing.recipe.some((r: any) => r.ingredient === 'Organic turmeric' && r.percent === 0.2))
     assert.equal(eb.images.length, 5, 'five photos from the listing sheet')
     assert.equal(eb.imageUrl, eb.images[0].url)
-    assert.equal(eb.nutrition.kcalPer100g, 82)
+    assert.equal(eb.nutrition.kcalPer100g, 77, 'same calories per meal spread over more gravy')
     // Sold only with rice: menu price is the cheapest day, Minis with rice, 1 meal of ₹58 (chicken ₹320/kg, migration 033). Gravy-only prices stay saved.
     assert.deepEqual(eb.sizing.offeredStyles, ['GRAVY_RICE'])
     assert.equal(eb.sizing.sizes[0].options.GRAVY.mealPrice, 5900, 'meal prices are whole rupees (₹54 + chicken rise → ₹59)')
@@ -156,7 +157,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     const o = placed.body.data
     assert.equal(o.deliveryFee, 2000)
     assert.equal(o.settlement.totalAmount, 2 * 9700 + 2000)
-    assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 506 g/)
+    assert.match(o.items[0].dish.name, /Trial day · The Classics \(up to 20 kg\) · Gravy \+ rice · 2 × 536 g/)
     assert.equal(o.items[0].portion.trial, true)
 
     const again = await order({ items: [{ dishId: easybase, quantity: 1, portion: { sizeId: 'up-to-10kg', style: 'GRAVY' } }], deliveryDate, addressId })
@@ -245,13 +246,13 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(k.totals.subscriptionDeliveries, 2)
     const classics = k.sized.find((r: any) => r.size.startsWith('The Classics'))
     assert.equal(classics.meals, 2)
-    assert.equal(classics.mealGrams, 506)
+    assert.equal(classics.mealGrams, 536)
     // Chicken cubes: 24% of the base. Classics 460 g × 2 meals + Minis 275 g × 2 meals.
     const chicken = k.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
     assert.equal(chicken.grams, Math.round(0.24 * (460 * 2 + 275 * 2)))
     // Rice only for the gravy + rice size.
     assert.equal(k.ingredients.find((i: any) => i.name === 'Cooked broken rice').grams, Math.round(0.35 * 460 * 2))
-    assert.ok(k.packing.some((p: any) => /The Classics · Gravy \+ rice · 2 × 506 g/.test(p.items[0])))
+    assert.ok(k.packing.some((p: any) => /The Classics · Gravy \+ rice · 2 × 536 g/.test(p.items[0])))
     // A recipe card per bag: The Classics with rice, 2 meals, chicken 24% of 460 g per meal.
     const card = k.batches.find((b: any) => b.size.startsWith('The Classics'))
     assert.equal(card.customer, 'Asha')
@@ -262,12 +263,12 @@ describe('EasyBase: dish priced by dog weight', () => {
     const minis = k.batches.find((b: any) => b.size.startsWith('The Minis'))
     assert.ok(!minis.ingredients.some((i: any) => i.name === 'Cooked broken rice'), 'gravy only has no rice')
 
-    // Water for the gravy: 250 ml per kg of raw gravy mix (65.2% of the base), rice not counted.
+    // Water for the gravy: 350 ml per kg of raw gravy mix (65.2% of the base), rice not counted.
     const water = card.ingredients.find((i: any) => i.name === 'Water')
     assert.equal(water.unit, 'ml')
     assert.equal(water.part, 'GRAVY')
-    assert.equal(water.total, Math.round(0.652 * 460 * 2 * 0.25))
-    assert.equal(water.perMeal, Math.round(0.652 * 460 * 0.25 * 10) / 10)
+    assert.equal(water.total, Math.round(0.652 * 460 * 2 * 0.35))
+    assert.equal(water.perMeal, Math.round(0.652 * 460 * 0.35 * 10) / 10)
     // Gravy and rice are separate recipes: gravy (with water) first, then rice.
     assert.deepEqual(card.parts.map((g: any) => g.label), ['Gravy', 'Rice'])
     assert.ok(card.parts[0].lines.some((l: any) => l.name === 'Water'))
@@ -279,7 +280,7 @@ describe('EasyBase: dish priced by dog weight', () => {
     assert.equal(riceWater.total, Math.round(((0.35 * 460 * 2) / 3.2) * 2.3))
     assert.equal(cooked.makes, true)
     assert.deepEqual(minis.parts.map((g: any) => g.label), ['Gravy'])
-    assert.equal(k.ingredients.find((i: any) => i.name === 'Water').grams, Math.round(0.652 * (460 * 2 + 275 * 2) * 0.25))
+    assert.equal(k.ingredients.find((i: any) => i.name === 'Water').grams, Math.round(0.652 * (460 * 2 + 275 * 2) * 0.35))
     assert.deepEqual(k.ingredientParts.map((g: any) => g.label), ['Gravy', 'Rice'])
     // The PDF still renders with the split recipes.
     const pdf = await request(app).get(`/api/admin/kitchen.pdf?date=${start}`).set(auth(admin)).buffer(true)
@@ -336,7 +337,7 @@ describe('one meal a day, ₹20 delivery and the midnight cut-off', () => {
     assert.equal(o.items[0].portion.mealsPerDay, 1)
     assert.equal(o.items[0].portion.dayPrice, 9700)
     assert.equal(o.settlement.totalAmount, 9700 + 2000)
-    assert.match(o.items[0].dish.name, /Gravy \+ rice · 1 × 506 g a day/)
+    assert.match(o.items[0].dish.name, /Gravy \+ rice · 1 × 536 g a day/)
 
     // The invoice shows the trial day with delivery included, no separate delivery line.
     const inv = await issueInvoice(o.id, pool)
