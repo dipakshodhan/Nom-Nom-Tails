@@ -92,6 +92,18 @@ describe('order emails', () => {
   })
 })
 
+test('one customer gets at most 20 order emails a day', async () => {
+  const { CUSTOMER_EMAILS_PER_DAY } = await import('../src/notifyEmail.js')
+  const id = (await pool.query(`SELECT id FROM users WHERE email = 'asha@example.com'`)).rows[0].id
+  for (let i = 0; i < CUSTOMER_EMAILS_PER_DAY + 5; i++) {
+    await pool.query(`INSERT INTO notifications (user_id, type, title, body) VALUES ($1, 'ORDER_PLACED', 'Order placed', 'x')`, [id])
+  }
+  const mails = (await newMail()).filter((m) => m.to === 'asha@example.com')
+  // Earlier tests in this file already sent Asha a few.
+  assert.ok(mails.length < CUSTOMER_EMAILS_PER_DAY, `capped, got ${mails.length}`)
+  assert.equal((await newMail()).length, 0)
+})
+
 test('the contact email is hello@nomnomtails.in', async () => {
   assert.equal((await request(app).get('/api/business')).body.data.email, 'hello@nomnomtails.in')
 })

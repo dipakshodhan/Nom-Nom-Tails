@@ -77,6 +77,24 @@ export function shopOrderEmail(n: { title: string; body: string; customer?: { na
 
 let running = false
 
+/**
+ * At most this many order emails per customer a day. A real customer gets a handful; this stops anyone
+ * using a made-up account (with someone else's email) to send lots of mail from our address.
+ */
+export const CUSTOMER_EMAILS_PER_DAY = 20
+const perCustomer = new Map<string, { count: number; reset: number }>()
+function underDailyCap(userId: string) {
+  const now = Date.now()
+  const e = perCustomer.get(userId)
+  if (!e || e.reset < now) {
+    for (const [k, v] of perCustomer) if (v.reset < now) perCustomer.delete(k)
+    perCustomer.set(userId, { count: 1, reset: now + 86_400_000 })
+    return true
+  }
+  e.count++
+  return e.count <= CUSTOMER_EMAILS_PER_DAY
+}
+
 /** Sends emails for notification rows not yet handled. Safe to call often. */
 export async function sendPendingOrderEmails() {
   if (running || !emailEnabled()) return
@@ -87,10 +105,11 @@ export async function sendPendingOrderEmails() {
          FROM users u
         WHERE n.id IN (SELECT id FROM notifications WHERE emailed_at IS NULL ORDER BY created_at LIMIT 50 FOR UPDATE SKIP LOCKED)
           AND u.id = n.user_id
-       RETURNING n.type, n.title, n.body, n.created_at, u.name, u.email, u.is_active`,
+       RETURNING n.type, n.title, n.body, n.created_at, u.id AS user_id, u.name, u.email, u.is_active`,
     )
     for (const r of mine) {
       if (!r.is_active || !r.email || !isCustomerOrderEmail(r.type) || Date.now() - new Date(r.created_at).getTime() > 86_400_000) continue
+      if (!underDailyCap(r.user_id)) continue
       await sendMail(customerOrderEmail(r))
     }
     const shopTo = process.env.ORDERS_MAIL_TO
