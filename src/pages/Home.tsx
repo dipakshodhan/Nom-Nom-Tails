@@ -122,7 +122,7 @@ export default function Home() {
           <div className="flex items-end justify-between gap-2">
           <p className="text-gray-500 text-sm md:text-base mt-0.5 md:mt-1">
             <span className="font-display font-bold text-orange-700">Full bowls. Wagging tails.</span>{' '}
-            What would your furry friend like today?
+            What's your furbaby craving today?
           </p>
           {/* Our puppy peeks up over the cards below. */}
           <div className="shrink-0 -mb-4 md:-mb-6 mr-9 md:mr-14 relative z-10 overflow-hidden pt-1 pr-2">
@@ -141,16 +141,6 @@ export default function Home() {
           </div>
           <SponsorBanner className="order-first md:order-none" />
         </div>
-
-        <FivePercentPromise className="mb-5 md:mb-8" />
-
-        <CommunityStory className="reveal mb-5 md:mb-8" />
-
-        <PincodeChecker title="Do we deliver to you?" compact className="reveal mb-5 md:mb-8 md:max-w-xl">
-          <Link to="/delivery-areas" className="inline-block mt-2 text-xs font-semibold text-orange-700 hover:underline">
-            See our Bengaluru delivery map
-          </Link>
-        </PincodeChecker>
 
         <div className="relative mb-5 md:mb-8 md:max-w-xl">
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
@@ -218,6 +208,16 @@ export default function Home() {
             </div>
           </>
         )}
+        <FivePercentPromise className="mt-8 mb-5 md:mt-12 md:mb-8" />
+
+        <CommunityStory className="reveal mb-5 md:mb-8" />
+
+        <PincodeChecker title="Do we deliver to you?" compact className="reveal mb-5 md:mb-8 md:max-w-xl">
+          <Link to="/delivery-areas" className="inline-block mt-2 text-xs font-semibold text-orange-700 hover:underline">
+            See our Bengaluru delivery map
+          </Link>
+        </PincodeChecker>
+
       </div>
       <LocationSheet
         isOpen={sheetOpen}
