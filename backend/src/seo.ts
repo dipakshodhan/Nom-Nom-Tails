@@ -242,6 +242,13 @@ async function areasServed(s: SeoSettings, db?: Queryable) {
   return rows.map((r) => r.area_name as string)
 }
 
+/** Our Instagram is always one of the business profiles, even if the admin list leaves it out. */
+export const INSTAGRAM_URL = 'https://www.instagram.com/nomnomtails/'
+export function withInstagram(links: string[]) {
+  const has = links.some((l) => /instagram\.com\/nomnomtails\/?(\?.*)?$/i.test(l))
+  return has ? links : [...links, INSTAGRAM_URL]
+}
+
 export async function businessJsonLd(s: SeoSettings, db?: Queryable) {
   const b = s.business
   const areas = await areasServed(s, db)
@@ -269,7 +276,7 @@ export async function businessJsonLd(s: SeoSettings, db?: Queryable) {
     geo: b.latitude != null && b.longitude != null ? { '@type': 'GeoCoordinates', latitude: b.latitude, longitude: b.longitude } : null,
     areaServed: areas.map((name) => ({ '@type': 'Place', name: name.includes(b.city) ? name : `${name}, ${b.city}` })),
     openingHours: b.openingHours.split(',').map((h) => h.trim()).filter(Boolean),
-    sameAs: b.sameAs,
+    sameAs: withInstagram(b.sameAs),
   })
 }
 
