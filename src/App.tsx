@@ -51,7 +51,7 @@ function Animated({ children }: { children: ReactNode }) {
   return (
     <div className="animate-page-in">
       {children}
-      <SiteFooter className="mt-8 mb-28 md:mb-0" pup={false} />
+      <SiteFooter className="mt-8 mb-28" pup={false} />
     </div>
   )
 }
