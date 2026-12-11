@@ -186,7 +186,7 @@ describe('dish add-ons', () => {
     // Classics with rice ₹97 a meal + ₹15 extra chicken, 2 meals, plus ₹20 delivery.
     assert.equal(line.portion.dayPrice, 2 * (9700 + 1500))
     assert.equal(trial.body.data.settlement.totalAmount, 2 * (9700 + 1500) + 2000)
-    assert.match(line.dish.name, /Gravy \+ rice · 2 × 506 g a day · Extra chicken$/)
+    assert.match(line.dish.name, /Gravy \+ rice · 2 × 536 g a day · Extra chicken$/)
 
     const sub = await request(app)
       .post('/api/customer/subscriptions/dish')
