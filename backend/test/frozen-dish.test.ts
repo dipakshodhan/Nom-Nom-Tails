@@ -54,13 +54,13 @@ describe('EasyBase Frozen: delivered once a week', () => {
     assert.deepEqual(p.sizing.mealOptions, [2])
     assert.deepEqual(p.sizing.offeredStyles, ['GRAVY'])
     assert.deepEqual(p.sizing.sizes.map((z: any) => z.options.GRAVY.mealPrice / 100), [56, 75, 93, 110, 126, 142, 157])
-    assert.deepEqual(p.sizing.sizes.map((z: any) => z.options.GRAVY.grams), [224, 302, 375, 444, 509, 571, 632], 'gravy cooks to 1.25 x the raw mix (350 ml water per kg)')
+    assert.deepEqual(p.sizing.sizes.map((z: any) => z.options.GRAVY.grams), [242, 326, 405, 480, 550, 616, 682], 'gravy cooks to 1.35 x the raw mix (450 ml water per kg)')
     assert.equal(p.price, 2 * 5600, 'menu from-price: Minis, 2 meals')
     assert.equal(p.images.length, 5, 'five photos, hero first')
     assert.equal(p.imageUrl, p.images[0].url)
     assert.match(p.imageUrl, /\/dishes\/easybase-frozen\/01-/)
     assert.match(p.description, /How to serve: thaw a pouch/)
-    assert.deepEqual(p.nutrition, { kcalPer100g: 69, proteinPct: 10.7, fatPct: 2.9, fibrePct: 0.5, moisturePct: 82.2 })
+    assert.deepEqual(p.nutrition, { kcalPer100g: 64, proteinPct: 9.9, fatPct: 2.6, fibrePct: 0.4, moisturePct: 83.5 })
     await request(app).patch(`/api/admin/products/${frozen}`).set(auth(admin)).send({ isActive: true })
     const pub = (await request(app).get(`/api/products/${frozen}`)).body.data
     assert.deepEqual(pub.sizing.terms.map((t: any) => [t.id, t.days, t.discountPct]), [['WEEK', 7, 2], ['MONTH', 28, 5]])
@@ -92,10 +92,10 @@ describe('EasyBase Frozen: delivered once a week', () => {
     assert.equal(k.totals.subscriptionDeliveries, 1)
     const row = k.sized.find((r: any) => r.dish === 'EasyBase Frozen Home Made Dog Food (Gravy Only)')
     assert.equal(row.meals, 14)
-    assert.equal(row.mealGrams, 224)
+    assert.equal(row.mealGrams, 242)
     const chicken = k.ingredients.find((i: any) => i.name === 'Boneless chicken cubes')
     assert.equal(chicken.grams, Math.round(0.24 * 275 * 14))
-    assert.ok(k.packing.some((p: any) => /7 days × 2 × 224 g/.test(p.items[0])))
+    assert.ok(k.packing.some((p: any) => /7 days × 2 × 242 g/.test(p.items[0])))
     const next = (await request(app).get(`/api/admin/kitchen?date=${addDays(start, 1)}`).set(auth(admin))).body.data
     assert.equal(next.totals.subscriptionDeliveries, 0)
     const weekLater = (await request(app).get(`/api/admin/kitchen?date=${addDays(start, 7)}`).set(auth(admin))).body.data
