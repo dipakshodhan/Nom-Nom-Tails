@@ -367,4 +367,49 @@ describe('stopping, switching off and "no runner"', () => {
     const f = (await request(app).get('/api/admin/community/feeders').set(owner())).body.data
     assert.equal(f.accounts.flatMap((a: any) => a.spots).find((x: any) => x.id === id.sahil).todayKg, 0)
   })
+
+  test('days a spot stays off are not billed later, and switching back on keeps them at 0 kg', async () => {
+    // Sahil was switched off above; pretend that was 3 days ago.
+    const offDay = addDays(today, -3)
+    const rules = (await pool.query('SELECT * FROM cf_patterns WHERE spot_id = $1', [id.sahil])).rows.map((r: any) => ({
+      ...r, kg: Number(r.kg), days: (r.days ?? []).map(Number), every_n: Number(r.every_n),
+    }))
+    await pool.query('DELETE FROM cf_overrides WHERE spot_id = $1 AND date >= $2', [id.sahil, offDay])
+    await pool.query('UPDATE cf_spots SET off_from = $2 WHERE id = $1', [id.sahil, offDay])
+    const offDays = [offDay, addDays(today, -2), addDays(today, -1)]
+    assert.ok(offDays.some((d) => cf.scheduledKg(rules, d) > 0), 'Sahil is due on some of the off days')
+    let s = await cf.loadSchedule(addDays(today, -5), today)
+    for (const d of offDays) assert.equal(s.kg(id.sahil, d), 0, `off on ${d}`)
+    assert.equal(s.kg(id.sahil, addDays(today, -4)), cf.scheduledKg(rules, addDays(today, -4)))
+    // Back on: the off days stay at 0 kg, from today the schedule carries on.
+    const r = await request(app).patch(`/api/admin/community/spots/${id.sahil}`).set(owner()).send({ isActive: true })
+    assert.equal(r.status, 204, JSON.stringify(r.body))
+    s = await cf.loadSchedule(addDays(today, -5), addDays(today, 1))
+    for (const d of offDays) assert.equal(s.kg(id.sahil, d), 0, `still 0 on ${d}`)
+    assert.equal(s.kg(id.sahil, addDays(today, 1)), cf.scheduledKg(rules, addDays(today, 1)))
+    assert.equal((await pool.query('SELECT off_from FROM cf_spots WHERE id = $1', [id.sahil])).rows[0].off_from, null)
+  })
+
+  test('switching a whole bill off and on works the same way', async () => {
+    const acc = (await pool.query('SELECT account_id FROM cf_spots WHERE id = $1', [id.sahil])).rows[0].account_id
+    assert.equal((await request(app).patch(`/api/admin/community/accounts/${acc}`).set(owner()).send({ isActive: false })).status, 204)
+    assert.equal((await pool.query('SELECT off_from FROM cf_accounts WHERE id = $1', [acc])).rows[0].off_from, today)
+    await pool.query('UPDATE cf_accounts SET off_from = $2 WHERE id = $1', [acc, addDays(today, -2)])
+    assert.equal((await cf.loadSchedule(addDays(today, -2), today)).kg(id.sahil, addDays(today, -2)), 0)
+    assert.equal((await request(app).patch(`/api/admin/community/accounts/${acc}`).set(owner()).send({ isActive: true })).status, 204)
+    const s = await cf.loadSchedule(addDays(today, -2), today)
+    assert.equal(s.kg(id.sahil, addDays(today, -2)), 0)
+    assert.equal(s.kg(id.sahil, addDays(today, -1)), 0)
+  })
+
+  test('map links must be web links; a spot with kg on its calendar cannot be deleted', async () => {
+    const bad = await request(app).patch(`/api/admin/community/spots/${id.sahil}`).set(owner()).send({ mapUrl: 'javascript:alert(1)' })
+    assert.equal(bad.status, 400)
+    assert.equal((await request(app).patch(`/api/admin/community/spots/${id.sahil}`).set(owner()).send({ routeId: 'no-such-route' })).status, 400)
+    const it = (await items())[0]
+    const made = await request(app).post('/api/admin/community/spots').set(owner()).send({ name: 'Calendar only spot', itemId: it.id, pricePaise: 3500 })
+    assert.equal(made.status, 201, JSON.stringify(made.body))
+    await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [made.body.data.id], from: today, kg: 4 })
+    assert.equal((await request(app).delete(`/api/admin/community/spots/${made.body.data.id}`).set(owner())).status, 409)
+  })
 })
