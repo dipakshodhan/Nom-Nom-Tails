@@ -6,7 +6,7 @@ import { one } from './db.js'
 import { unauthorized } from './http.js'
 
 /** Admin sections a staff login can be given. Owners (ADMIN) always have all of them. */
-export const STAFF_AREAS = ['orders', 'kitchen', 'delivery'] as const
+export const STAFF_AREAS = ['orders', 'kitchen', 'delivery', 'cf_production', 'cf_packing', 'cf_delivery'] as const
 export type StaffArea = (typeof STAFF_AREAS)[number]
 
 export interface AuthUser {

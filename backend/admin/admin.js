@@ -18,6 +18,11 @@ import { accounts } from './views/accounts.js'
 import { invoiceSettings } from './views/invoices.js'
 import { gateway } from './views/gateway.js'
 import { seo } from './views/seo.js'
+import { cfPacking, cfProduction } from './views/cf-ops.js'
+import { cfCalendar } from './views/cf-calendar.js'
+import { cfFeeders, cfRoutes } from './views/cf-feeders.js'
+import { cfBills, cfPayroll, cfPurchasing } from './views/cf-money.js'
+import { cfDashboard, cfRecipes } from './views/cf-setup.js'
 
 // Preview photos that fail to load are hidden. Done here because the page's security rules block inline onerror handlers.
 document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-hide-broken')) e.target.style.visibility = 'hidden' }, true)
@@ -38,6 +43,17 @@ const PAGES = [
   { id: 'campaigns', label: 'Kindness', icon: 'heart', group: 'Grow', render: campaigns },
   { id: 'announce', label: 'Announce', icon: 'bell', group: 'Grow', render: announce },
   { id: 'seo', label: 'SEO & sharing', short: 'SEO', icon: 'globe', group: 'Grow', render: seo },
+  // Community dog food: its own section, separate from website orders. Staff get production / packing / their own deliveries.
+  { id: 'cf-production', label: 'Production', icon: 'bowl', group: 'Community food', tab: 'staff', area: 'cf_production', render: cfProduction },
+  { id: 'cf-packing', label: 'Packing & delivery', short: 'Packing', icon: 'truck', group: 'Community food', tab: 'staff', area: ['cf_packing', 'cf_delivery'], render: cfPacking },
+  { id: 'cf-calendar', label: 'Calendar', icon: 'calendar', group: 'Community food', render: cfCalendar },
+  { id: 'cf-feeders', label: 'Feeders', icon: 'users', group: 'Community food', render: cfFeeders },
+  { id: 'cf-routes', label: 'Delivery routes', short: 'Routes', icon: 'pin', group: 'Community food', render: cfRoutes },
+  { id: 'cf-bills', label: 'Bills & payments', short: 'Bills', icon: 'rupee', group: 'Community food', render: cfBills },
+  { id: 'cf-purchasing', label: 'Purchasing & stock', short: 'Buying', icon: 'cart', group: 'Community food', render: cfPurchasing },
+  { id: 'cf-recipes', label: 'Recipes & costs', short: 'Recipes', icon: 'layers', group: 'Community food', render: cfRecipes },
+  { id: 'cf-staff', label: 'Staff & payroll', short: 'Payroll', icon: 'staff', group: 'Community food', render: cfPayroll },
+  { id: 'cf-dashboard', label: 'Dashboard', icon: 'chart', group: 'Community food', render: cfDashboard },
   { id: 'accounts', label: 'Accounts', icon: 'book', group: 'Money & stock', render: accounts },
   { id: 'purchases', label: 'Purchasing', icon: 'cart', group: 'Money & stock', render: purchases },
   { id: 'stock', label: 'Stock', icon: 'archive', group: 'Money & stock', render: stock },
@@ -50,7 +66,9 @@ const PAGES = [
   { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', area: 'super', render: staff },
 ]
 /** The pages this login can open: everything for the owner, only their sections for staff. */
-const visible = () => PAGES.filter((p) => canOpen(p.area || 'owner'))
+const visible = () => PAGES.filter((p) => [].concat(p.area || 'owner').some(canOpen))
+/** In the phone's bottom bar: tab true for everyone, 'staff' only for staff logins (the owner's bar is already full). */
+const isTab = (p) => p.tab === true || (p.tab === 'staff' && !isOwner())
 // Hidden routes reached from other pages.
 const HIDDEN = { customer: { parent: 'customers', render: customer, ownerOnly: true } }
 // Names used by the old admin page, so a saved tab still opens the right place.
@@ -66,12 +84,12 @@ function buildNav() {
     .map((g) => `<p class="nav-group">${esc(g)}</p>` + pages.filter((p) => p.group === g).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.label)}</span></a>`).join(''))
     .join('')
   $('#tabbar').innerHTML =
-    pages.filter((p) => p.tab).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('') +
+    pages.filter(isTab).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('') +
     `<button id="more-btn" type="button" aria-haspopup="dialog">${icon('more')}<span>More</span></button>`
   $('#more-grid').innerHTML =
     groups
       .map((g) => {
-        const items = pages.filter((p) => p.group === g && !p.tab)
+        const items = pages.filter((p) => p.group === g && !isTab(p))
         return items.length
           ? `<p class="nav-group">${esc(g)}</p><div class="more-items">${items.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('')}</div>`
           : ''
@@ -103,7 +121,7 @@ let renderId = 0
 async function render() {
   const { id, render: fn, args } = route()
   $$('[data-page]').forEach((a) => a.classList.toggle('active', a.dataset.page === id))
-  $('#more-btn')?.classList.toggle('active', !visible().find((p) => p.id === id)?.tab)
+  $('#more-btn')?.classList.toggle('active', !isTab(visible().find((p) => p.id === id) ?? {}))
   const mine = ++renderId
   const view = $('#view')
   if (!view.dataset.page || view.dataset.page !== location.hash) view.innerHTML = '<div class="loading" aria-label="Loading"><span></span><span></span><span></span></div>'

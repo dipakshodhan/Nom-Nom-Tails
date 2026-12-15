@@ -27,6 +27,11 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   { method: 'GET', path: /^\/kitchen(\.pdf)?\/?$/, areas: ['kitchen'] },
   { method: 'GET', path: /^\/deliveries(\.pdf)?\/?$/, areas: ['delivery'] },
   { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery'] },
+  // Community dog food: production sheet, packing sheet, and a runner's own drops (filtered in the handler).
+  { method: 'GET', path: /^\/community\/production(\.pdf)?\/?$/, areas: ['cf_production'] },
+  { method: 'POST', path: /^\/community\/production\/lock\/?$/, areas: ['cf_production'] },
+  { method: 'GET', path: /^\/community\/packing(\.pdf)?\/?$/, areas: ['cf_packing', 'cf_delivery'] },
+  { method: 'POST', path: /^\/community\/deliveries\/[^/]+\/[^/]+\/?$/, areas: ['cf_packing', 'cf_delivery'] },
 ]
 
 const NO_ACCESS = "Your login doesn't include this section. Ask the owner if you need it."

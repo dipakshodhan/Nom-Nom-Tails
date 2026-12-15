@@ -23,6 +23,7 @@ import { adminOpsRouter } from './adminOps.js'
 import { adminAccountsRouter } from './adminAccounts.js'
 import { adminPurchasesRouter } from './adminPurchases.js'
 import { adminStockRouter } from './adminStock.js'
+import { adminCommunityRouter } from './adminCommunity.js'
 import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
@@ -47,6 +48,8 @@ adminRouter.use(adminOpsRouter)
 adminRouter.use(adminOffersRouter)
 // Stock, purchasing and accounts (owner only)
 adminRouter.use(adminStockRouter)
+// Community dog food operations (separate from website orders).
+adminRouter.use(adminCommunityRouter)
 adminRouter.use(adminPurchasesRouter)
 adminRouter.use(adminAccountsRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
