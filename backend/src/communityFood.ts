@@ -101,18 +101,28 @@ export async function loadSchedule(from: string, to: string, db: Queryable = poo
   for (const o of await query('SELECT spot_id, date, kg FROM cf_overrides WHERE date BETWEEN $1 AND $2', [from, to], db)) {
     overrides.set(`${o.spot_id}|${o.date}`, num(o.kg))
   }
+  // A switched-off spot (or bill) gets nothing from today on; days already gone keep their kg for the bills.
+  const off = new Set<string>(
+    (await query('SELECT s.id FROM cf_spots s JOIN cf_accounts a ON a.id = s.account_id WHERE NOT s.is_active OR NOT a.is_active', [], db)).map((r) => r.id),
+  )
+  const today = todayIST()
   return {
     rules,
     overridden: (spotId, date) => overrides.has(`${spotId}|${date}`),
-    kg: (spotId, date) => overrides.get(`${spotId}|${date}`) ?? scheduledKg(rules.get(spotId) ?? [], date),
+    kg: (spotId, date) => (off.has(spotId) && date >= today ? 0 : overrides.get(`${spotId}|${date}`) ?? scheduledKg(rules.get(spotId) ?? [], date)),
   }
+}
+
+/** The runner of a drop: the owner's choice for that day (which may be "no runner"), else the route's usual runner. */
+export function runnerOf(d: { runner_id: string | null; runner_set?: boolean } | null | undefined, routeDefault: string | null | undefined) {
+  return d?.runner_set ? d.runner_id ?? null : routeDefault ?? null
 }
 
 /** Plain-words description of a set of rules, e.g. "14 kg every day" or "3 kg Mon, Wed, Fri". */
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function describeRule(r: Pick<Rule, 'kind' | 'days' | 'every_n' | 'kg'>) {
   const kg = `${r2(r.kg)} kg`
-  if (r.kind === 'DAILY') return `${kg} every day`
+  if (r.kind === 'DAILY') return r.kg ? `${kg} every day` : 'Stopped'
   if (r.kind === 'WEEKDAYS') return `${kg} on ${[...r.days].sort().map((d) => WD[d]).join(', ') || 'no days'}`
   if (r.kind === 'EVERY_N') return r.every_n === 2 ? `${kg} on alternate days` : `${kg} every ${r.every_n} days`
   return `${kg} on day${r.days.length === 1 ? '' : 's'} ${[...r.days].sort((a, b) => a - b).join(', ')} of the month`
@@ -303,7 +313,7 @@ export async function packing(date: string) {
     .map(({ s, kg }) => {
       const item = itemById.get(s.item_id)!
       const d = del.get(s.id)
-      const runnerId = d?.runner_id ?? s.default_runner_id ?? null
+      const runnerId = runnerOf(d, s.default_runner_id)
       return {
         spotId: s.id,
         name: s.name,

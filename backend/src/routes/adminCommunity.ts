@@ -5,7 +5,7 @@ import { one, query, tx } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import {
-  addMonths, billsForMonth, datesBetween, daysInMonth, describeRule, inferRules, isMonth, liveBills, loadIngredients, loadItems,
+  addMonths, billsForMonth, runnerOf, datesBetween, daysInMonth, describeRule, inferRules, isMonth, liveBills, loadIngredients, loadItems,
   loadSchedule, loadSpots, monthEnd, monthName, monthOf, monthStart, packing, paymentJson, payroll, production, r2, r3,
   reminderText, scheduledKg, setting, stockAndNeeds, dayUse, type Rule,
 } from '../communityFood.js'
@@ -91,8 +91,8 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
   const spot = await one('SELECT s.id, r.default_runner_id FROM cf_spots s LEFT JOIN cf_routes r ON r.id = s.route_id WHERE s.id = $1', [req.params.spotId])
   if (!spot) throw notFound('Drop not found')
   if (!hasArea(req, 'cf_packing')) {
-    const row = await one('SELECT runner_id FROM cf_deliveries WHERE spot_id = $1 AND date = $2', [spot.id, d])
-    if ((row?.runner_id ?? spot.default_runner_id) !== req.user!.id) throw forbidden('This drop is not on your run.')
+    const row = await one('SELECT runner_id, runner_set FROM cf_deliveries WHERE spot_id = $1 AND date = $2', [spot.id, d])
+    if (runnerOf(row, spot.default_runner_id) !== req.user!.id) throw forbidden('This drop is not on your run.')
   }
   await query(
     `INSERT INTO cf_deliveries (spot_id, date, delivered_at, delivered_by) VALUES ($1, $2, CASE WHEN $3 THEN now() END, CASE WHEN $3 THEN $4 ELSE '' END)
@@ -108,8 +108,8 @@ adminCommunityRouter.put('/community/deliveries/runner', async (req, res) => {
   if (b.runnerId && !(await one(`SELECT id FROM users WHERE id = $1 AND role IN ('ADMIN', 'STAFF')`, [b.runnerId]))) throw badRequest('Pick a runner')
   for (const id of b.spotIds) {
     await query(
-      `INSERT INTO cf_deliveries (spot_id, date, runner_id) SELECT id, $2, $3 FROM cf_spots WHERE id = $1
-       ON CONFLICT (spot_id, date) DO UPDATE SET runner_id = EXCLUDED.runner_id`,
+      `INSERT INTO cf_deliveries (spot_id, date, runner_id, runner_set) SELECT id, $2, $3, TRUE FROM cf_spots WHERE id = $1
+       ON CONFLICT (spot_id, date) DO UPDATE SET runner_id = EXCLUDED.runner_id, runner_set = TRUE`,
       [id, b.date, b.runnerId],
     )
   }
@@ -291,6 +291,9 @@ async function checkRules(rules: z.infer<typeof ruleBody>[]) {
 async function saveSchedule(spotId: string, startDate: string, rules: z.infer<typeof ruleBody>[], by: string, db?: any) {
   await checkRules(rules)
   await query('DELETE FROM cf_patterns WHERE spot_id = $1 AND start_date >= $2', [spotId, startDate], db)
+  // Stopping still needs a rule from that date, or the earlier schedule would carry on: 0 kg every day.
+  const stopped = !rules.length
+  if (stopped) rules = [{ kind: 'DAILY', days: [], everyN: 1, anchorDate: null, kg: 0 }]
   for (const r of rules) {
     await query(
       `INSERT INTO cf_patterns (spot_id, start_date, kind, days, every_n, anchor_date, kg) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -298,7 +301,7 @@ async function saveSchedule(spotId: string, startDate: string, rules: z.infer<ty
       db,
     )
   }
-  const summary = rules.length ? `New schedule: ${rules.map((r) => describeRule({ kind: r.kind, days: r.days, every_n: r.everyN, kg: r.kg })).join(' + ')}` : 'Stopped'
+  const summary = !stopped ? `New schedule: ${rules.map((r) => describeRule({ kind: r.kind, days: r.days, every_n: r.everyN, kg: r.kg })).join(' + ')}` : 'Stopped'
   const late = !!(await one('SELECT 1 FROM cf_locks WHERE date >= $1 LIMIT 1', [startDate], db))
   await query('INSERT INTO cf_changes (spot_id, date_from, summary, late, by_name) VALUES ($1,$2,$3,$4,$5)', [spotId, startDate, summary, late, by], db)
 }
