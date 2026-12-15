@@ -204,6 +204,9 @@ describe('running the business', () => {
   let subId = ''
 
   test('kitchen sheet totals portions per dish and lists subscription deliveries and allergies', async () => {
+    // Pet food is paid in advance: Kitchen shows an order once it's paid. Treat today's unpaid ones as
+    // confirmed for this check only, then put them back, so the payment tests below still see them unpaid.
+    const unpaid = (await pool.query("UPDATE orders SET status = 'CONFIRMED' WHERE status = 'PENDING' AND payment_status <> 'SETTLED' RETURNING id")).rows.map((r) => r.id)
     await request(app).post('/api/me/pets').set(auth(asha)).send({ name: 'Bruno', ageMonths: 30, weightKg: 18, allergies: ['chicken'] })
     const deliveryDay = weekdayOf(day2)
     const sub = await request(app)
@@ -219,6 +222,7 @@ describe('running the business', () => {
     assert.deepEqual(k.plans, [{ name: 'Daily Bowl Plan', deliveries: 1, dishes: ['Chicken Bowl'] }])
     assert.deepEqual(k.allergies, [{ owner: 'Asha Rao', pet: 'Bruno', allergies: ['chicken'] }])
     assert.ok(k.packing.length >= 2)
+    await pool.query("UPDATE orders SET status = 'PENDING' WHERE id = ANY($1)", [unpaid])
   })
 
   test('delivery run groups stops by zone and marks subscription deliveries', async () => {
@@ -309,6 +313,13 @@ describe('running the business', () => {
   })
 
   test('sales dashboard totals revenue, top dishes, repeat customers and areas', async () => {
+    // Only confirmed or paid orders are sales: an unpaid new booking isn't counted yet.
+    const before = (await request(app).get('/api/admin/sales?days=7').set(auth(admin))).body.data
+    assert.equal(before.totals.buyers, 2) // Kiran paid one order, Leela's was free
+    const open = (await request(app).get('/api/admin/orders?status=PENDING&limit=500').set(auth(admin))).body.data
+    for (const o of open) {
+      if (o.settlement.paidAmount === 0) await request(app).patch(`/api/admin/orders/${o.id}`).set(auth(admin)).send({ paidAmount: o.settlement.totalAmount })
+    }
     const s = (await request(app).get('/api/admin/sales?days=7').set(auth(admin))).body.data
     assert.equal(s.daily.length, 7)
     assert.ok(s.totals.revenue > 0)

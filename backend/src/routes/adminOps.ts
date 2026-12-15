@@ -6,6 +6,7 @@ import { notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedule.js'
 import { orders, pet, subscription } from '../serializers.js'
+import { countsAsSaleSql, customerPhoneSql, readyToCookSql } from '../sqlBits.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { ingredientGrams, PART_LABELS, readSizing, type RecipePart, type Sizing } from '../sizing.js'
 import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
@@ -58,12 +59,12 @@ export async function kitchenSheet(date: string) {
       `SELECT CASE WHEN oi.portion IS NULL AND oi.addons IS NULL THEN COALESCE(p.name, oi.name) ELSE oi.name END AS name,
               SUM(oi.quantity)::int AS quantity, COUNT(DISTINCT o.id)::int AS orders, MAX(p.daily_capacity) AS daily_capacity
          FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
-        WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED'
+        WHERE o.delivery_date = $1 AND ${readyToCookSql('o')}
         GROUP BY COALESCE(oi.product_id, oi.name), 1
         ORDER BY quantity DESC, name`,
       [date],
     ),
-    orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
+    orders(`WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND ${readyToCookSql('o')}`, [date]),
     subscriptionDeliveriesOn(date),
   ])
   const dishesByPlan = await planDishes([...new Set(subs.map((s) => s.meal_plan_id))])
@@ -139,7 +140,7 @@ export async function sizedCooking(date: string, subs: any[]) {
   const trialLines = await query(
     `SELECT oi.product_id, oi.quantity, oi.portion, o.id AS order_id, o.user_id, u.name AS customer, o.address->>'pin' AS pin
        FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN users u ON u.id = o.user_id
-      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.portion IS NOT NULL
+      WHERE o.delivery_date = $1 AND ${readyToCookSql('o')} AND oi.portion IS NOT NULL
       ORDER BY u.name`,
     [date],
   )
@@ -230,7 +231,7 @@ export async function addonPrep(date: string, subs: any[]) {
   const lines = await query(
     `SELECT oi.quantity, oi.portion, oi.addons, COALESCE(p.name, oi.name) AS dish
        FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
-      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND (oi.addons IS NOT NULL OR oi.portion ? 'addons')`,
+      WHERE o.delivery_date = $1 AND ${readyToCookSql('o')} AND (oi.addons IS NOT NULL OR oi.portion ? 'addons')`,
     [date],
   )
   const servings: { dish: string; addons: ResolvedAddon[]; units: number; perMeal: boolean }[] = [
@@ -277,7 +278,7 @@ adminOpsRouter.get('/deliveries.pdf', async (req, res) => {
 export async function deliveryRun(date: string) {
   await resumeDuePauses()
   const [orderRows, subs, zones, marks] = await Promise.all([
-    orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
+    orders(`WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND ${readyToCookSql('o')}`, [date]),
     subscriptionDeliveriesOn(date),
     query('SELECT pincode, area_name, zone FROM serviceable_pincodes'),
     query('SELECT subscription_id, status FROM subscription_deliveries WHERE delivery_date = $1', [date]),
@@ -389,7 +390,7 @@ adminOpsRouter.get('/payments', async (req, res) => {
     ),
     query(
       `SELECT o.id, o.kind, o.community_meals, o.delivery_date, o.status, o.total_amount, o.paid_amount, o.user_id, u.name AS user_name, u.email AS user_email,
-              COALESCE(u.phone, o.address->>'phone') AS user_phone
+              COALESCE(NULLIF(u.phone, ''), o.address->>'phone') AS user_phone
          FROM orders o JOIN users u ON u.id = o.user_id
         WHERE o.status <> 'CANCELLED' AND o.paid_amount < o.total_amount
         ORDER BY o.delivery_date, u.name LIMIT 300`,
@@ -480,7 +481,7 @@ adminOpsRouter.get('/subscription-calendar', async (req, res) => {
   const days = Math.min(42, Math.max(1, Number(req.query.days) || 14))
   const until = addDays(from, days)
   const rows = await query(
-    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, ${customerPhoneSql('u')} AS user_phone
        FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
       WHERE s.status IN ('ACTIVE', 'PAUSED') AND s.end_date >= $1 AND s.start_date < $2 ORDER BY u.name`,
     [from, until],
@@ -502,15 +503,15 @@ adminOpsRouter.get('/subscription-calendar', async (req, res) => {
   // Plans ending in the next 3 weeks (renewals or follow-ups), and ones that ended lately without a new one.
   const [ending, lapsed] = await Promise.all([
     query(
-      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, ${customerPhoneSql('u')} AS user_phone
          FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
         WHERE s.status IN ('ACTIVE', 'PAUSED') AND s.end_date BETWEEN $1 AND $2 ORDER BY s.end_date`,
       [today, addDays(today, 21)],
     ),
     query(
-      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+      `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, ${customerPhoneSql('u')} AS user_phone
          FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
-        WHERE s.status <> 'CANCELLED' AND s.end_date BETWEEN $1 AND $2
+        WHERE s.status NOT IN ('CANCELLED', 'PENDING') AND s.end_date BETWEEN $1 AND $2
           AND NOT EXISTS (SELECT 1 FROM subscriptions n WHERE n.user_id = s.user_id AND n.id <> s.id AND n.end_date > s.end_date AND n.status <> 'CANCELLED')
         ORDER BY s.end_date DESC`,
       [addDays(today, -30), addDays(today, -1)],
@@ -559,7 +560,7 @@ adminOpsRouter.get('/users/:id', async (req, res) => {
     id: u.id,
     name: u.name,
     email: u.email,
-    phone: u.phone,
+    phone: u.phone || addresses[0]?.phone || null,
     role: u.role,
     isActive: u.is_active,
     isLoyalty: u.is_loyalty,
@@ -578,7 +579,8 @@ adminOpsRouter.get('/users/:id', async (req, res) => {
     stats: {
       orders: food.length,
       sponsorships: live.length - food.length,
-      spent: live.reduce((n, o) => n + o.settlement.totalAmount, 0),
+      // Spent counts what was confirmed or paid for, not new bookings nobody has paid for yet.
+      spent: live.filter((o) => o.status !== 'PENDING' || o.settlement.paidAmount > 0 || o.settlement.status === 'SETTLED').reduce((n, o) => n + o.settlement.totalAmount, 0),
       due:
         live.reduce((n, o) => n + Math.max(0, o.settlement.totalAmount - o.settlement.paidAmount), 0) +
         subs.filter((s) => s.status !== 'CANCELLED').reduce((n, s) => n + Math.max(0, s.price - (s.paid_amount ?? 0)), 0),
@@ -600,23 +602,23 @@ adminOpsRouter.get('/sales', async (req, res) => {
   const [daily, subsDaily, prev, top, areas, buyers, newCustomers] = await Promise.all([
     query(
       `SELECT ${istDay('o.created_at')} AS day, COUNT(*)::int AS orders, SUM(${revenueSql})::bigint AS revenue
-         FROM orders o WHERE o.kind = 'FOOD' AND o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1 GROUP BY 1`,
+         FROM orders o WHERE o.kind = 'FOOD' AND ${countsAsSaleSql('o')} AND ${istDay('o.created_at')} >= $1 GROUP BY 1`,
       [from],
     ),
     query(
-      `SELECT ${istDay('created_at')} AS day, COUNT(*)::int AS subs, SUM(price)::bigint AS revenue
-         FROM subscriptions WHERE status <> 'CANCELLED' AND ${istDay('created_at')} >= $1 GROUP BY 1`,
+      `SELECT ${istDay('s.created_at')} AS day, COUNT(*)::int AS subs, SUM(s.price)::bigint AS revenue
+         FROM subscriptions s WHERE ${countsAsSaleSql('s')} AND ${istDay('s.created_at')} >= $1 GROUP BY 1`,
       [from],
     ),
     one(
       `SELECT COALESCE(SUM(${revenueSql}), 0)::bigint AS revenue, COUNT(*)::int AS orders
-         FROM orders o WHERE o.kind = 'FOOD' AND o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1 AND ${istDay('o.created_at')} < $2`,
+         FROM orders o WHERE o.kind = 'FOOD' AND ${countsAsSaleSql('o')} AND ${istDay('o.created_at')} >= $1 AND ${istDay('o.created_at')} < $2`,
       [prevFrom, from],
     ),
     query(
       `SELECT COALESCE(p.name, oi.name) AS name, SUM(oi.quantity)::int AS quantity, SUM(oi.price * oi.quantity)::bigint AS revenue
          FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
-        WHERE o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1
+        WHERE ${countsAsSaleSql('o')} AND ${istDay('o.created_at')} >= $1
         GROUP BY COALESCE(oi.product_id, oi.name), COALESCE(p.name, oi.name) ORDER BY revenue DESC LIMIT 10`,
       [from],
     ),
@@ -624,14 +626,14 @@ adminOpsRouter.get('/sales', async (req, res) => {
       `SELECT o.address->>'pin' AS pincode, COALESCE(sp.area_name, 'Unknown area') AS area, COALESCE(sp.zone, 'Other areas') AS zone,
               COUNT(*)::int AS orders, SUM(${revenueSql})::bigint AS revenue
          FROM orders o LEFT JOIN serviceable_pincodes sp ON sp.pincode = o.address->>'pin'
-        WHERE o.kind = 'FOOD' AND o.status <> 'CANCELLED' AND ${istDay('o.created_at')} >= $1
+        WHERE o.kind = 'FOOD' AND ${countsAsSaleSql('o')} AND ${istDay('o.created_at')} >= $1
         GROUP BY 1, 2, 3 ORDER BY revenue DESC LIMIT 25`,
       [from],
     ),
     one(
-      `WITH b AS (SELECT DISTINCT user_id FROM orders WHERE kind = 'FOOD' AND status <> 'CANCELLED' AND ${istDay('created_at')} >= $1)
+      `WITH b AS (SELECT DISTINCT o.user_id FROM orders o WHERE o.kind = 'FOOD' AND ${countsAsSaleSql('o')} AND ${istDay('o.created_at')} >= $1)
        SELECT COUNT(*)::int AS buyers,
-              COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM orders o WHERE o.user_id = b.user_id AND o.kind = 'FOOD' AND o.status <> 'CANCELLED') >= 2)::int AS repeat
+              COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM orders o WHERE o.user_id = b.user_id AND o.kind = 'FOOD' AND ${countsAsSaleSql('o')}) >= 2)::int AS repeat
          FROM b`,
       [from],
     ),
@@ -744,7 +746,7 @@ adminOpsRouter.get('/export/payments.csv', async (req, res) => {
   const to = dateOr(req.query.to, todayIST())
   const from = dateOr(req.query.from, addDays(to, -30))
   const rows = await query(
-    `SELECT pay.*, u.name AS customer, u.phone, r.name AS recorded_by_name, o.delivery_date, COALESCE(s.plan_name, m.name) AS plan_name
+    `SELECT pay.*, u.name AS customer, ${customerPhoneSql('u')} AS phone, r.name AS recorded_by_name, o.delivery_date, COALESCE(s.plan_name, m.name) AS plan_name
        FROM payments pay
        LEFT JOIN orders o ON o.id = pay.order_id
        LEFT JOIN subscriptions s ON s.id = pay.subscription_id
@@ -774,8 +776,9 @@ adminOpsRouter.get('/export/payments.csv', async (req, res) => {
 
 adminOpsRouter.get('/export/customers.csv', async (_req, res) => {
   const rows = await query(
-    `SELECT u.*, (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.kind = 'FOOD' AND o.status <> 'CANCELLED')::int AS order_count,
-            (SELECT COALESCE(SUM(total_amount), 0) FROM orders o WHERE o.user_id = u.id AND o.status <> 'CANCELLED')::bigint AS spent,
+    `SELECT u.*, ${customerPhoneSql('u')} AS phone,
+            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.kind = 'FOOD' AND ${countsAsSaleSql('o')})::int AS order_count,
+            (SELECT COALESCE(SUM(total_amount), 0) FROM orders o WHERE o.user_id = u.id AND ${countsAsSaleSql('o')})::bigint AS spent,
             (SELECT string_agg(p.name || COALESCE(' (allergies: ' || NULLIF(array_to_string(p.allergies, ', '), '') || ')', ''), '; ')
                FROM pets p WHERE p.user_id = u.id) AS pets
        FROM users u WHERE u.role = 'CUSTOMER' ORDER BY u.created_at`,

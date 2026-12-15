@@ -109,6 +109,10 @@ describe('Stock', () => {
       .set(auth(customer))
       .send({ deliveryDate: tomorrow, addressId, items: [{ dishId: easybase, quantity: 1, portion: { sizeId: 'up-to-20kg', style: 'GRAVY_RICE' } }, { dishId: bowl, quantity: 2 }] })
     assert.equal(placed.status, 201, JSON.stringify(placed.body))
+    // Pet food is paid in advance: Kitchen shows an order once it's paid.
+    for (const o of (await request(app).get('/api/admin/orders?status=PENDING&limit=500').set(auth(admin))).body.data) {
+      if (o.settlement.status !== 'SETTLED') await request(app).patch(`/api/admin/orders/${o.id}`).set(auth(admin)).send({ paidAmount: o.settlement.totalAmount, paymentMethod: 'UPI' })
+    }
     const c = (await get(`/stock/cooking?date=${tomorrow}`)).body.data
     const line = (id: string) => c.planned.find((l: any) => l.itemId === id)?.qty
     // Classics base 460 g × 2 meals: liver 2% = 18.4 g, chicken 24% = 220.8 g (+ 2 bowls × 0.15 kg), rice 35% = 322 g cooked = 101 g raw rice (÷ 3.2 yield) taken from stock.

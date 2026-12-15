@@ -202,6 +202,10 @@ describe('dish add-ons', () => {
   })
 
   test('kitchen sheet lists add-ons and their extra grams; stock takes them off', async () => {
+    // Pet food is paid in advance: Kitchen shows an order once it's paid.
+    for (const o of (await request(app).get('/api/admin/orders?status=PENDING&limit=500').set(auth(admin))).body.data) {
+      if (o.settlement.status !== 'SETTLED') await request(app).patch(`/api/admin/orders/${o.id}`).set(auth(admin)).send({ paidAmount: o.settlement.totalAmount })
+    }
     await pool.query("UPDATE subscriptions SET status = 'ACTIVE' WHERE status = 'PENDING'") // paid and confirmed by the admin
     const k = (await request(app).get(`/api/admin/kitchen?date=${deliveryDate}`).set(auth(admin))).body.data
     const byName = (n: string, dish: string) => k.addons.find((a: any) => a.name === n && a.dish === dish)

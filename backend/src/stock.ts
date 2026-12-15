@@ -1,4 +1,5 @@
 import { one, pool, query, tx, type Queryable } from './db.js'
+import { readyToCookSql } from './sqlBits.js'
 import { addDays, todayIST } from './dates.js'
 import { subscriptionDeliveriesOn } from './schedule.js'
 import { addonPrep, sizedCooking } from './routes/adminOps.js'
@@ -36,11 +37,11 @@ export async function planUsage(date: string) {
     query(
       `SELECT oi.product_id, MAX(COALESCE(p.name, oi.name)) AS name, SUM(oi.quantity)::int AS quantity
          FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
-        WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.portion IS NULL AND oi.product_id IS NOT NULL
+        WHERE o.delivery_date = $1 AND ${readyToCookSql('o')} AND oi.portion IS NULL AND oi.product_id IS NOT NULL
         GROUP BY oi.product_id`,
       [date],
     ),
-    one("SELECT COUNT(*)::int AS n FROM orders WHERE delivery_date = $1 AND kind = 'FOOD' AND status <> 'CANCELLED'", [date]),
+    one(`SELECT COUNT(*)::int AS n FROM orders o WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND ${readyToCookSql('o')}`, [date]),
   ])
   const out = new Map<string, PlannedLine>()
   const unmatched: { ingredient: string; grams: number }[] = []

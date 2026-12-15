@@ -171,28 +171,44 @@ adminStockRouter.post('/stock/moves', async (req, res) => {
     }),
     req.body,
   )
-  const item = await one('SELECT id, unit FROM stock_items WHERE id = $1', [b.itemId])
-  if (!item) throw notFound('Stock item not found')
-  const on = b.date ?? todayIST()
-  let kind: string = b.kind
-  let change = round3(b.qty)
-  let note = b.note
-  if (b.kind === 'COUNT') {
-    // A physical count: record the difference from what the app thinks is there.
-    const have = Number((await one('SELECT COALESCE(SUM(qty), 0) AS q FROM stock_moves WHERE stock_item_id = $1 AND moved_on <= $2', [item.id, on]))?.q ?? 0)
-    change = round3(b.qty - have)
-    kind = 'ADJUST'
-    note = `Counted ${b.qty} ${item.unit}${note ? `. ${note}` : ''}`
-    if (change === 0) return ok(res, { changed: false })
-  } else {
-    if (!(change > 0)) throw badRequest('Enter an amount above zero.', [{ path: 'qty', message: 'Enter an amount' }])
-    if (b.kind === 'WASTAGE' || b.kind === 'REMOVE') change = -change
-    if (b.kind === 'ADD' || b.kind === 'REMOVE') kind = 'ADJUST'
-  }
-  const row = await one(
-    `INSERT INTO stock_moves (stock_item_id, moved_on, kind, qty, unit_cost, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [item.id, on, kind, change, kind === 'OPENING' ? (b.unitCost ?? null) : null, note, req.user!.id],
-  )
+  // Locks the item, so two changes saved at the same moment can't both pass the stock check.
+  const row = await tx(async (db) => {
+    const item = await one('SELECT id, unit FROM stock_items WHERE id = $1 FOR UPDATE', [b.itemId], db)
+    if (!item) throw notFound('Stock item not found')
+    const on = b.date ?? todayIST()
+    let kind: string = b.kind
+    let change = round3(b.qty)
+    let note = b.note
+    if (b.kind === 'COUNT') {
+      // A physical count: record the difference from what the app thinks is there.
+      const have = Number((await one('SELECT COALESCE(SUM(qty), 0) AS q FROM stock_moves WHERE stock_item_id = $1 AND moved_on <= $2', [item.id, on], db))?.q ?? 0)
+      change = round3(b.qty - have)
+      kind = 'ADJUST'
+      note = `Counted ${b.qty} ${item.unit}${note ? `. ${note}` : ''}`
+      if (change === 0) return null
+    } else {
+      if (!(change > 0)) throw badRequest('Enter an amount above zero.', [{ path: 'qty', message: 'Enter an amount' }])
+      if (b.kind === 'WASTAGE' || b.kind === 'REMOVE') {
+        const have = round3(Number((await one('SELECT COALESCE(SUM(qty), 0) AS q FROM stock_moves WHERE stock_item_id = $1 AND moved_on <= $2', [item.id, on], db))?.q ?? 0))
+        if (change > have) {
+          throw badRequest(
+            have > 0
+              ? `Only ${have} ${item.unit} is in stock on that day. If the shelf has a different amount, use "Count" to set what is really there.`
+              : `The app shows no stock of this on that day. Use "Count" to set what is really there.`,
+            [{ path: 'qty', message: 'More than in stock' }],
+          )
+        }
+        change = -change
+      }
+      if (b.kind === 'ADD' || b.kind === 'REMOVE') kind = 'ADJUST'
+    }
+    return one(
+      `INSERT INTO stock_moves (stock_item_id, moved_on, kind, qty, unit_cost, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [item.id, on, kind, change, kind === 'OPENING' ? (b.unitCost ?? null) : null, note, req.user!.id],
+      db,
+    )
+  })
+  if (!row) return ok(res, { changed: false })
   ok(res, moveJson((await one(`${MOVE_SELECT} WHERE m.id = $1`, [row.id]))!), 201)
 })
 
