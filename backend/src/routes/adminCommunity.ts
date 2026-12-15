@@ -9,6 +9,7 @@ import {
   loadSchedule, loadSpots, monthEnd, monthName, monthOf, monthStart, packing, paymentJson, payroll, production, r2, r3,
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
+import { noteDrop } from './adminRunners.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, suggest, tripsFor } from '../communityRoutes.js'
 
@@ -119,7 +120,7 @@ adminCommunityRouter.get('/community/packing.pdf', async (req, res) => {
 adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res) => {
   const d = parse(date, req.params.date)
   const { delivered } = parse(z.object({ delivered: z.boolean() }), req.body)
-  const spot = await one('SELECT s.id, r.default_runner_id FROM cf_spots s LEFT JOIN cf_routes r ON r.id = s.route_id WHERE s.id = $1', [req.params.spotId])
+  const spot = await one('SELECT s.id, s.name, r.default_runner_id FROM cf_spots s LEFT JOIN cf_routes r ON r.id = s.route_id WHERE s.id = $1', [req.params.spotId])
   if (!spot) throw notFound('Drop not found')
   if (!hasArea(req, 'cf_packing')) {
     const row = await one('SELECT runner_id, runner_set FROM cf_deliveries WHERE spot_id = $1 AND date = $2', [spot.id, d])
@@ -130,6 +131,7 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
      ON CONFLICT (spot_id, date) DO UPDATE SET delivered_at = EXCLUDED.delivered_at, delivered_by = EXCLUDED.delivered_by`,
     [spot.id, d, delivered, who(req)],
   )
+  if (delivered && d === todayIST()) await noteDrop(req.user!, spot.name)
   noContent(res)
 })
 

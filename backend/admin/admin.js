@@ -24,6 +24,7 @@ import { cfFeeders, cfRoutes } from './views/cf-feeders.js'
 import { cfBills, cfPayroll, cfPurchasing } from './views/cf-money.js'
 import { cfDashboard, cfRecipes } from './views/cf-setup.js'
 import { navLabel, t as staffWord } from './views/staff-lang.js'
+import { resumeSharing, runnersPage } from './views/runners.js'
 
 // Preview photos that fail to load are hidden. Done here because the page's security rules block inline onerror handlers.
 document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-hide-broken')) e.target.style.visibility = 'hidden' }, true)
@@ -36,6 +37,7 @@ const PAGES = [
   { id: 'orders', label: 'Orders', icon: 'orders', group: 'Daily', tab: true, area: 'orders', render: orders },
   { id: 'kitchen', label: 'Kitchen', icon: 'bowl', group: 'Daily', tab: true, area: 'kitchen', render: kitchen },
   { id: 'deliveries', label: 'Deliveries', icon: 'truck', group: 'Daily', tab: true, area: 'delivery', render: deliveries },
+  { id: 'runners', label: 'Where are my runners', short: 'Runners', icon: 'pin', group: 'Daily', render: runnersPage },
   { id: 'payments', label: 'Payments', icon: 'card', group: 'Daily', render: payments },
   { id: 'subscriptions', label: 'Subscriptions', icon: 'calendar', group: 'Customers', render: subscriptions },
   { id: 'customers', label: 'Customers', icon: 'users', group: 'Customers', render: customers },
@@ -230,6 +232,7 @@ async function start() {
   }
   render()
   startBell()
+  resumeSharing()
 }
 
 // Tapping an order update opens the Orders page on that order (or Today for logins without Orders).

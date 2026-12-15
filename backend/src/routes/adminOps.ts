@@ -7,6 +7,7 @@ import { notify } from '../notify.js'
 import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedule.js'
 import { orders, pet, subscription } from '../serializers.js'
 import { resumeDuePauses } from '../subscriptions.js'
+import { noteDrop } from './adminRunners.js'
 import { ingredientGrams, PART_LABELS, readSizing, type RecipePart, type Sizing } from '../sizing.js'
 import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
 import { renderDeliveryPdf, renderKitchenPdf } from '../sheetsPdf.js'
@@ -352,6 +353,10 @@ adminOpsRouter.put('/subscription-deliveries/:id/:date', async (req, res) => {
           ? ['On the way', "Today's meal from your subscription is out for delivery."]
           : ['Delivered', "Today's meal from your subscription was delivered. Enjoy!"]
       await notify(sub.user_id, `SUBSCRIPTION_${body.status}`, title, text)
+    }
+    if (before?.status !== 'DELIVERED' && body.status === 'DELIVERED' && date === todayIST()) {
+      const u = await one('SELECT name FROM users WHERE id = $1', [sub.user_id])
+      await noteDrop(req.user!, u?.name ?? 'Customer')
     }
   }
   ok(res, { subscriptionId: sub.id, date, status: body.status ?? 'SCHEDULED' })
