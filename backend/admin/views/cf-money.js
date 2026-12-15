@@ -13,10 +13,12 @@ const statusPill = (s) => `<span class="pill ${STATUS[s][1]}">${STATUS[s][0]}</s
 export async function cfBills() {
   billMonth ||= curMonth()
   const b = await api(`/admin/community/bills?month=${billMonth}`)
-  const q = billSearch.trim().toLowerCase()
   const counts = Object.fromEntries(Object.keys(STATUS).map((k) => [k, b.rows.filter((r) => r.status === k).length]))
-  const rows = b.rows.filter((r) => (billFilter === 'ALL' || r.status === billFilter) && (!q || `${r.name} ${r.phone} ${r.areas.join(' ')}`.toLowerCase().includes(q)))
-    .filter((r) => r.isActive || r.balancePaise || r.bill?.totalPaise)
+  const shown = () => {
+    const q = billSearch.trim().toLowerCase()
+    return b.rows.filter((r) => (billFilter === 'ALL' || r.status === billFilter) && (!q || `${r.name} ${r.phone} ${r.areas.join(' ')}`.toLowerCase().includes(q)))
+      .filter((r) => r.isActive || r.balancePaise || r.bill?.totalPaise)
+  }
   const pending = b.rows.filter((r) => r.balancePaise > 0)
   const isPast = billMonth < curMonth()
   view().innerHTML = `${pageHead('Bills & payments', "Bill = kg × price + delivery. Last month's balance comes in by itself; anything unpaid moves to the next month.",
@@ -32,23 +34,30 @@ export async function cfBills() {
     </div>
     <div class="toolbar"><input id="q" placeholder="Search customer" value="${esc(billSearch)}"></div>
     <div class="chips" style="margin-bottom:12px">${['ALL', 'PENDING', 'PARTIAL', 'PAID', 'CREDIT', 'FREE'].map((k) => `<button class="chip ${billFilter === k ? 'on' : ''}" data-f="${k}">${k === 'ALL' ? 'All' : STATUS[k][0]} <b>${k === 'ALL' ? b.rows.length : counts[k]}</b></button>`).join('')}</div>
-    ${rows.length ? `<div class="table-wrap stack cf-bills"><table class="rows"><thead><tr><th>Bill</th><th class="num">Kg</th><th class="num">This month</th><th class="num">Brought fwd</th><th class="num">Received</th><th class="num">Balance</th><th></th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td><a href="#" data-open="${esc(r.accountId)}"><b>${esc(r.name)}</b></a> ${statusPill(r.status)}<div class="muted">${esc(r.areas.join(', '))}${r.spots > 1 ? ` · ${r.spots} spots` : ''}</div>
-          <div class="cf-phone muted">${num(r.bill?.kg ?? 0)} kg · this month ${money(r.bill?.totalPaise ?? 0)} · brought fwd ${money(r.broughtForwardPaise)} · received ${money(r.receivedPaise)}</div></td>
-        <td class="num cf-pc">${num(r.bill?.kg ?? 0)}</td><td class="num cf-pc">${money(r.bill?.totalPaise ?? 0)}</td><td class="num cf-pc">${money(r.broughtForwardPaise)}</td>
-        <td class="num cf-pc">${money(r.receivedPaise)}</td><td class="num"><span class="cf-phone muted">Balance </span><b>${money(r.balancePaise)}</b></td>
-        <td class="num"><div class="item-actions" style="justify-content:flex-end">${r.balancePaise > 0 && r.phone ? `<a class="btn small ghost" target="_blank" rel="noopener" href="${esc(waLink(r.phone, r.reminder))}">${icon('message')} Remind</a>` : ''}<button class="small ghost" data-payfor="${esc(r.accountId)}">${icon('rupee')} Paid</button></div></td></tr>`).join('')}
-    </tbody></table></div>` : empty('No bills match.', '🧾')}`
+    <div id="blist"></div>`
+  // Only the list is redrawn while searching, so the search box (and the phone keyboard) stays put.
+  const list$ = document.getElementById('blist')
+  const drawList = () => {
+    const rows = shown()
+    list$.innerHTML = `${rows.length ? `<div class="table-wrap stack cf-bills"><table class="rows"><thead><tr><th>Bill</th><th class="num">Kg</th><th class="num">This month</th><th class="num">Brought fwd</th><th class="num">Received</th><th class="num">Balance</th><th></th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td><a href="#" data-open="${esc(r.accountId)}"><b>${esc(r.name)}</b></a> ${statusPill(r.status)}<div class="muted">${esc(r.areas.join(', '))}${r.spots > 1 ? ` · ${r.spots} spots` : ''}</div>
+            <div class="cf-phone muted">${num(r.bill?.kg ?? 0)} kg · this month ${money(r.bill?.totalPaise ?? 0)} · brought fwd ${money(r.broughtForwardPaise)} · received ${money(r.receivedPaise)}</div></td>
+          <td class="num cf-pc">${num(r.bill?.kg ?? 0)}</td><td class="num cf-pc">${money(r.bill?.totalPaise ?? 0)}</td><td class="num cf-pc">${money(r.broughtForwardPaise)}</td>
+          <td class="num cf-pc">${money(r.receivedPaise)}</td><td class="num"><span class="cf-phone muted">Balance </span><b>${money(r.balancePaise)}</b></td>
+          <td class="num"><div class="item-actions" style="justify-content:flex-end">${r.balancePaise > 0 && r.phone ? `<a class="btn small ghost" target="_blank" rel="noopener" href="${esc(waLink(r.phone, r.reminder))}">${icon('message')} Remind</a>` : ''}<button class="small ghost" data-payfor="${esc(r.accountId)}">${icon('rupee')} Paid</button></div></td></tr>`).join('')}
+      </tbody></table></div>` : empty('No bills match.', '🧾')}`
+    list$.querySelectorAll('[data-payfor]').forEach((x) => (x.onclick = () => paymentForm(b.rows, x.dataset.payfor)))
+    list$.querySelectorAll('[data-open]').forEach((x) => (x.onclick = (e) => { e.preventDefault(); statement(b.rows.find((r) => r.accountId === x.dataset.open)) }))
+  }
+  drawList()
   bindMonthPicker('bmonth', billMonth, (m) => { billMonth = m; refresh() })
   const q$ = document.getElementById('q')
-  q$.oninput = () => { billSearch = q$.value; clearTimeout(cfBills.t); cfBills.t = setTimeout(() => { refresh(); setTimeout(() => { const el = document.getElementById('q'); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length) }) }, 350) }
+  q$.oninput = () => { billSearch = q$.value; drawList() }
   view().querySelectorAll('[data-f]').forEach((x) => (x.onclick = () => { billFilter = x.dataset.f; refresh() }))
   document.getElementById('pay').onclick = () => paymentForm(b.rows)
   document.getElementById('bulk').onclick = () => bulkReminders(pending)
   document.getElementById('close')?.addEventListener('click', () => ask(`Close ${monthLabel(billMonth)}? Its bills will be frozen as they are now.`) && save(() => api(`/admin/community/months/${billMonth}/close`, { method: 'POST' }), 'Month closed'))
   document.getElementById('reopen')?.addEventListener('click', () => ask(`Reopen ${monthLabel(billMonth)}? Its bills will follow the calendar and prices again.`) && save(() => api(`/admin/community/months/${billMonth}/close`, { method: 'DELETE' }), 'Month reopened'))
-  view().querySelectorAll('[data-payfor]').forEach((x) => (x.onclick = () => paymentForm(b.rows, x.dataset.payfor)))
-  view().querySelectorAll('[data-open]').forEach((x) => (x.onclick = (e) => { e.preventDefault(); statement(b.rows.find((r) => r.accountId === x.dataset.open)) }))
 }
 
 async function paymentForm(rows, accountId) {

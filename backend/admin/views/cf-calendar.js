@@ -17,14 +17,18 @@ export async function cfCalendar() {
   const tomorrow = c.dates.indexOf(addDay(today))
   const routes = [...new Set(c.rows.map((r) => r.route).filter(Boolean))]
   const items = [...new Set(c.rows.map((r) => r.item))]
-  const q = search.trim().toLowerCase()
-  const rows = c.rows.filter((r) => (!q || `${r.name} ${r.area} ${r.account}`.toLowerCase().includes(q)) && (!routeF || r.route === routeF) && (!itemF || r.item === itemF) && (!hideEmpty || r.kg > 0 || r.isActive))
+  // The grid is redrawn on its own when searching or filtering, so the search box (and the phone keyboard) stays put.
+  const gridHtml = () => {
+    const q = search.trim().toLowerCase()
+    const rows = c.rows.filter((r) => (!q || `${r.name} ${r.area} ${r.account}`.toLowerCase().includes(q)) && (!routeF || r.route === routeF) && (!itemF || r.item === itemF) && (!hideEmpty || r.kg > 0 || r.isActive))
+    const head = `<th class="name">Customer</th>${c.dates.map((d, i) => `<th class="${i === ti ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}<th>Kg</th><th>Days</th>`
+    const body = rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${esc([r.item, r.route, r.area].filter(Boolean).join(' · '))}</small></td>
+      ${r.days.map((x, i) => `<td class="${[i === ti ? 'today' : '', x.o ? 'ov' : '', !x.kg ? 'zero' : '', c.closed ? 'closed' : ''].join(' ')}"><button type="button" data-cell="${esc(r.spotId)}|${i}" aria-label="${esc(r.name)} ${esc(c.dates[i])}: ${x.kg} kg">${x.kg ? num(x.kg) : '·'}</button></td>`).join('')}
+      <td class="tot">${num(r.kg)}</td><td>${r.deliveries}</td></tr>`).join('')
+    const foot = `<td class="name">All customers (${rows.length})</td>${c.dates.map((_, i) => `<td class="${i === ti ? 'today' : ''}">${num(rows.reduce((n, r) => n + r.days[i].kg, 0), 1)}</td>`).join('')}<td>${num(rows.reduce((n, r) => n + r.kg, 0), 1)}</td><td></td>`
+    return `<table class="calgrid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr>${foot}</tr></tfoot></table>`
+  }
   const soFar = ti >= 0 ? c.dayTotals.slice(0, ti + 1).reduce((n, v) => n + v, 0) : c.dates[0] < today ? c.totalKg : 0
-  const head = `<th class="name">Customer</th>${c.dates.map((d, i) => `<th class="${i === ti ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}<th>Kg</th><th>Days</th>`
-  const body = rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${esc([r.item, r.route, r.area].filter(Boolean).join(' · '))}</small></td>
-    ${r.days.map((x, i) => `<td class="${[i === ti ? 'today' : '', x.o ? 'ov' : '', !x.kg ? 'zero' : '', c.closed ? 'closed' : ''].join(' ')}"><button type="button" data-cell="${esc(r.spotId)}|${i}" aria-label="${esc(r.name)} ${esc(c.dates[i])}: ${x.kg} kg">${x.kg ? num(x.kg) : '·'}</button></td>`).join('')}
-    <td class="tot">${num(r.kg)}</td><td>${r.deliveries}</td></tr>`).join('')
-  const foot = `<td class="name">All customers (${rows.length})</td>${c.dates.map((_, i) => `<td class="${i === ti ? 'today' : ''}">${num(rows.reduce((n, r) => n + r.days[i].kg, 0), 1)}</td>`).join('')}<td>${num(rows.reduce((n, r) => n + r.kg, 0), 1)}</td><td></td>`
   view().innerHTML = `${pageHead('Calendar', 'Kg per feeding spot per day. Tap a day to change it. Orange days are changed from the usual schedule.', `<button class="primary" id="change">${icon('calendar')} Change days</button>`)}
     ${monthPicker('cmonth', month)}
     ${c.closed ? `<div class="callout">${icon('alert')}<div>${esc(monthLabel(month))} is closed, so its days can't change. Reopen it under Bills &amp; payments.</div></div>` : ''}
@@ -38,17 +42,19 @@ export async function cfCalendar() {
       <select id="rf"><option value="">All routes</option>${routes.map((r) => `<option ${r === routeF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <select id="itf"><option value="">All items</option>${items.map((r) => `<option ${r === itemF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide switched off</label></div>
-    <div class="card cf-scroll" style="padding:0"><table class="calgrid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr>${foot}</tr></tfoot></table></div>
+    <div class="card cf-scroll" id="cgrid" style="padding:0">${gridHtml()}</div>
     <div class="card" style="margin-top:14px"><h2>Recent changes</h2>
       ${c.changes.length ? `<table class="rows">${c.changes.slice(0, 15).map((x) => `<tr><td><b>${esc(x.spot)}</b> ${x.late ? '<span class="pill warn">After lock</span>' : ''}<div class="muted">${esc(fmtDay(x.from))}${x.to && x.to !== x.from ? ` to ${esc(fmtDay(x.to))}` : x.to ? '' : ' onwards'} · ${esc(x.summary)}</div></td><td class="num muted">${esc(fmtTime(x.at))}${x.by ? `<br>${esc(x.by)}` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No changes yet.</p>'}</div>`
   bindMonthPicker('cmonth', month, (m) => { month = m; refresh() })
   const q$ = document.getElementById('q')
-  q$.oninput = () => { search = q$.value; clearTimeout(cfCalendar.t); cfCalendar.t = setTimeout(() => { refresh(); setTimeout(() => { const el = document.getElementById('q'); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length) }) }, 350) }
-  document.getElementById('rf').onchange = (e) => { routeF = e.target.value; refresh() }
-  document.getElementById('itf').onchange = (e) => { itemF = e.target.value; refresh() }
-  document.getElementById('he').onchange = (e) => { hideEmpty = e.target.checked; refresh() }
+  const grid$ = document.getElementById('cgrid')
+  const redraw = () => { grid$.innerHTML = gridHtml() }
+  q$.oninput = () => { search = q$.value; redraw() }
+  document.getElementById('rf').onchange = (e) => { routeF = e.target.value; redraw() }
+  document.getElementById('itf').onchange = (e) => { itemF = e.target.value; redraw() }
+  document.getElementById('he').onchange = (e) => { hideEmpty = e.target.checked; redraw() }
   document.getElementById('change').onclick = () => changeDays(c, null, today >= c.dates[0] && today <= c.dates[c.dates.length - 1] ? addDay(today) : c.dates[0])
-  view().querySelector('.calgrid').addEventListener('click', (e) => {
+  grid$.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cell]')
     if (!b || c.closed) return
     const [spotId, i] = b.dataset.cell.split('|')
