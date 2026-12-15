@@ -24,6 +24,7 @@ import { adminAccountsRouter } from './adminAccounts.js'
 import { adminPurchasesRouter } from './adminPurchases.js'
 import { adminStockRouter } from './adminStock.js'
 import { adminCommunityRouter } from './adminCommunity.js'
+import { adminRunnersRouter, noteDrop } from './adminRunners.js'
 import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
@@ -51,6 +52,8 @@ adminRouter.use(adminOffersRouter)
 adminRouter.use(adminStockRouter)
 // Community dog food operations (separate from website orders).
 adminRouter.use(adminCommunityRouter)
+// Runner live location: runners send where they are, the owner sees the map.
+adminRouter.use(adminRunnersRouter)
 adminRouter.use(adminPurchasesRouter)
 adminRouter.use(adminAccountsRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
@@ -465,6 +468,8 @@ adminRouter.patch('/orders/:id', async (req, res) => {
         db,
       )
     }
+    // A runner ticked this drop: note it (and where they were) for the owner's runner map.
+    if (statusChanged && nextStatus === 'DELIVERED' && !sponsorship) await noteDrop(req.user!, who?.name ?? 'Customer', db)
     // Kindness contributions added to this order count once it is paid, and fail if it is cancelled.
     const contribution = nextStatus === 'CANCELLED' ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'
     await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [current.id, contribution], db)

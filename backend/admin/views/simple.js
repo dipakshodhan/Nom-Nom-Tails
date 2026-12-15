@@ -4,6 +4,7 @@
 import { $, addDays, addressText, api, bindSharePdf, esc, isOwner, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
+import { bindShareCard, shareCard } from './runners.js'
 import { LANGS, dayLabel, foodWord, lang, setLang, t, timeLabel } from './staff-lang.js'
 
 const PREVIEW_KEY = 'nnt_staff_view'
@@ -247,12 +248,14 @@ export function deliveriesSimple(d, setDate, pdf) {
   view().innerHTML = `${head('🛵', t('deliveries'), '', 'shop')}
     ${stops.length ? `<div class="s-impact">🐶 ${esc(t('impactShop', { n: stops.length }))}</div>` : ''}
     ${dayButtons(d.date, 'today')}
+    ${shareCard()}
     ${stops.length ? `${progress(done.length, stops.length, t('deliveredCount'))}
       <div class="s-cards">${left.map(card).join('')}</div>
       ${done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((s) => doneRow(s.customer.name, `data-undo="${s.kind}:${esc(s.id)}"`)).join('')}</div>` : ''}`
       : emptyBig('😴', t('noDeliveries'))}
     ${foot()}`
   bindCommon(setDate, pdf)
+  bindShareCard()
   const find = (key) => { const [kind, id] = key.split(':'); return { kind, id, s: stops.find((x) => x.id === id && x.kind === kind) } }
   // Orders take a status; meal plan deliveries take a mark for the day (null clears it).
   const send = (kind, id, status) => (kind === 'order'
@@ -407,6 +410,7 @@ export function packingSimple(p, setDate, pdf) {
     ${p.drops.length ? `<div class="s-impact">🐾 ${esc(t('impactCf', { kg: kgText(p.drops.reduce((n, d) => n + d.kg, 0)), n: p.drops.length }))}</div>` : ''}
     ${packer ? `<div class="s-modes" role="group"><button type="button" class="${packing ? 'on' : ''}" data-mode="pack"><span aria-hidden="true">🛍️</span>${esc(t('packTab'))}</button><button type="button" class="${packing ? '' : 'on'}" data-mode="deliver"><span aria-hidden="true">🛵</span>${esc(t('deliverTab'))}</button></div>` : ''}
     ${dayButtons(p.date, 'today')}
+    ${packing ? '' : shareCard()}
     ${all.length ? `${packing ? '' : progress(doneCount, all.length, t('deliveredCount'))}
       ${packing
         ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(routeBlock).join('')}
@@ -415,6 +419,7 @@ export function packingSimple(p, setDate, pdf) {
       : emptyBig('😴', p.mine ? t('noDeliveriesYou') : t('nothingPack'))}
     ${foot()}`
   bindCommon(setDate, pdf)
+  if (!packing) bindShareCard()
   view().querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
     try { localStorage.setItem(MODE_KEY, b.dataset.mode) } catch {}
     packingSimple(p, setDate, pdf)
