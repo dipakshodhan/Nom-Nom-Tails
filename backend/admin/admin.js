@@ -24,6 +24,7 @@ import { cfFeeders, cfRoutes } from './views/cf-feeders.js'
 import { cfBills, cfPayroll, cfPurchasing } from './views/cf-money.js'
 import { cfDashboard, cfRecipes } from './views/cf-setup.js'
 import { navLabel, t as staffWord } from './views/staff-lang.js'
+import { puppy } from './fx.js'
 
 // Preview photos that fail to load are hidden. Done here because the page's security rules block inline onerror handlers.
 document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-hide-broken')) e.target.style.visibility = 'hidden' }, true)
@@ -155,7 +156,7 @@ async function render() {
   $('#more-btn')?.classList.toggle('active', !isTab(visible().find((p) => p.id === id) ?? {}))
   const mine = ++renderId
   const view = $('#view')
-  if (!view.dataset.page || view.dataset.page !== location.hash) view.innerHTML = '<div class="loading" aria-label="Loading"><span></span><span></span><span></span></div>'
+  if (!view.dataset.page || view.dataset.page !== location.hash) view.innerHTML = `<div class="loading pup-loader" aria-label="Loading"><div class="pup-bounce">${puppy({ size: 76 })}</div><i class="pup-shadow"></i></div>`
   try {
     await fn(...args)
     if (mine === renderId) view.dataset.page = location.hash
@@ -173,6 +174,9 @@ window.addEventListener('hashchange', () => {
 })
 
 // ---- Sign in ----
+
+// The same puppy as the website greets everyone at sign in.
+$('.login-card h1')?.insertAdjacentHTML('beforebegin', `<div class="login-pup">${puppy({ size: 96, cls: 'pup-peek-in' })}</div>`)
 
 function signOut() {
   stopBell()

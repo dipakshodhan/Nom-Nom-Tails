@@ -834,11 +834,6 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-ask-btns .ok { background: var(--ok); color: #fff; }
 .s-ask-btns .bad { background: #fff; color: var(--bad); border: 3px solid var(--bad); }
 .s-ask-btns .plain { background: #f1ebe6; color: var(--cocoa); }
-.s-flash { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; background: rgba(31, 122, 74, .92); color: #fff; z-index: 1000; animation: s-flash 1.4s ease forwards; pointer-events: none; }
-.s-flash span { font-size: 96px; }
-.s-flash b { font: 800 34px/1.1 var(--display); }
-@keyframes s-flash { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .s-flash { animation-duration: .8s; } }
 .s-lang { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 6px; }
 .s-lang button { min-height: 40px; padding: 6px 14px; border-radius: 99px; background: #fff; color: var(--cocoa); border: 2px solid var(--line); font-size: 16px; }
 .s-lang button.on { background: var(--orange); border-color: var(--orange); color: var(--cocoa); }
@@ -868,3 +863,73 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-special small { display: block; font-weight: 800; font-size: 15px; color: var(--warn); letter-spacing: .02em; }
 .s-special b { font-size: 21px; }
 .s-wait { background: #f1ebe6; color: var(--cocoa); border: 3px dashed var(--muted); border-radius: 18px; padding: 14px; font-size: 19px; font-weight: 800; text-align: center; }
+
+/* ---- Brand flourishes shared with the website (fx.js): puppy mascot, paw prints, thank-you moments ---- */
+:root { --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+.pup .pup-tail { transform-origin: 82px 96px; animation: pup-wag .42s ease-in-out infinite alternate; }
+.pup .pup-tail-peek { transform-origin: 93px 95px; }
+.pup-excited .pup-tail { animation-duration: .16s; }
+.pup .pup-eyes { transform-origin: 60px 47px; animation: pup-blink 4.2s infinite; }
+.pup .pup-ear-l { transform-origin: 34px 34px; animation: pup-ear 3.6s ease-in-out infinite; }
+.pup .pup-head { transform-origin: 60px 80px; animation: pup-tilt 7s ease-in-out infinite; }
+.pup-excited .pup-head { animation: pup-hop .7s ease-in-out infinite; }
+.pup .pup-tongue { transform-origin: 60px 65px; animation: pup-pant .5s ease-in-out infinite alternate; }
+@keyframes pup-wag { from { transform: rotate(-16deg); } to { transform: rotate(20deg); } }
+@keyframes pup-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes pup-ear { 0%, 70%, 100% { transform: rotate(18deg); } 78% { transform: rotate(4deg); } 86% { transform: rotate(22deg); } }
+@keyframes pup-tilt { 0%, 35%, 100% { transform: rotate(0); } 45%, 60% { transform: rotate(-8deg); } }
+@keyframes pup-hop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-4deg); } }
+@keyframes pup-pant { from { transform: scaleY(.85); } to { transform: scaleY(1.1); } }
+.pup-peek-in { animation: pup-peek-in .9s var(--ease-spring) .3s backwards; }
+@keyframes pup-peek-in { from { transform: translateY(60%); opacity: 0; } to { transform: none; opacity: 1; } }
+.pup-loader { flex-direction: column; align-items: center; gap: 0; }
+.pup-bounce { animation: pup-bounce .9s ease-in-out infinite; }
+.pup-shadow { display: block; width: 56px; height: 8px; border-radius: 50%; background: var(--cocoa); opacity: .2; animation: pup-shadow .9s ease-in-out infinite; }
+@keyframes pup-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes pup-shadow { 0%, 100% { transform: scaleX(1); opacity: .22; } 50% { transform: scaleX(.7); opacity: .12; } }
+.login-pup { display: flex; justify-content: center; margin: -6px 0 -6px; }
+
+.paw-fx { position: fixed; z-index: 1100; pointer-events: none; color: var(--orange); }
+.paw-fx svg { display: block; width: 100%; height: 100%; }
+.paw-burst { width: 22px; height: 22px; margin: -11px 0 0 -11px; animation: paw-burst .8s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes paw-burst { 0% { opacity: 0; transform: translate(0, 0) scale(.2); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--s, 1)) rotate(var(--r, 0deg)); } }
+.paw-confetti { top: -30px; width: var(--size); height: var(--size); animation: paw-confetti 2s cubic-bezier(.3, .6, .5, 1) both; }
+@keyframes paw-confetti { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 10% { opacity: 1; } 100% { opacity: .9; transform: translate(var(--drift), 105vh) rotate(var(--spin)); } }
+
+.cheer { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px); z-index: 1050; display: flex; justify-content: center; padding: 0 12px; animation: cheer-in .45s var(--ease-spring) both; }
+.cheer.out { animation: cheer-out .3s ease forwards; }
+.cheer-card { display: flex; align-items: center; gap: 12px; background: var(--cocoa); color: #fff; border-radius: 24px; padding: 10px 18px 10px 10px; box-shadow: 0 10px 30px rgba(59, 42, 34, .35); max-width: 520px; }
+.cheer-card b { display: block; font: 800 21px/1.2 var(--display); }
+.cheer-card span { display: block; color: var(--peach); font-weight: 800; font-size: 16px; }
+.cheer.big { inset: 0; bottom: 0; align-items: center; background: rgba(255, 246, 238, .94); animation: cheer-fade .35s ease both; }
+.cheer.big .cheer-card { flex-direction: column; text-align: center; padding: 24px 26px 26px; background: #fff; color: var(--cocoa); border: 4px solid var(--orange); animation: cheer-pop .55s var(--ease-spring) both; }
+.cheer.big .cheer-card b { font-size: 30px; }
+.cheer.big .cheer-card span { color: var(--orange-deep); font-size: 22px; margin-top: 4px; }
+@keyframes cheer-in { from { transform: translateY(120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cheer-out { to { transform: translateY(40%); opacity: 0; } }
+@keyframes cheer-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cheer-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 900px) { .cheer { bottom: 24px; } }
+
+.s-mission { display: flex; align-items: flex-end; gap: 10px; background: var(--peach-soft); border-radius: 18px; padding: 8px 14px 0 8px; margin-bottom: 12px; overflow: hidden; }
+.s-mission p { margin: 0 0 10px; font-size: 16px; font-weight: 800; color: var(--orange-deep); }
+.s-mission .pup { flex: none; }
+.s-impact { background: var(--cocoa); color: #fff; border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; font: 800 18px/1.25 var(--display); }
+.s-bar div { position: relative; transition: width .6s var(--ease-spring); }
+.s-bar-paw { position: absolute; right: -6px; top: -5px; width: 22px; height: 22px; color: var(--orange-deep); animation: paw-walk .6s ease-in-out infinite alternate; }
+.s-bar-paw svg { width: 100%; height: 100%; transform: rotate(90deg); }
+.s-bar { overflow: visible; }
+@keyframes paw-walk { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+.s-progress.all { background: var(--ok-bg); }
+.s-yay { animation: cheer-pop .5s var(--ease-spring) both; }
+.s-cards > * { animation: card-up .4s ease both; }
+.s-cards > *:nth-child(2) { animation-delay: .04s; } .s-cards > *:nth-child(3) { animation-delay: .08s; } .s-cards > *:nth-child(4) { animation-delay: .12s; } .s-cards > *:nth-child(n+5) { animation-delay: .16s; }
+@keyframes card-up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.s-tile.done .s-tile-pic, .s-card.done .s-no, .s-pack.done, .s-done-row > span { animation: cheer-pop .45s var(--ease-spring) both; }
+.s-main:active, .s-btn:active, .s-tile:active { transform: scale(.96); }
+.s-empty .pup { margin: 0 auto; display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .pup *, .pup, .pup-bounce, .pup-shadow, .cheer, .cheer-card, .s-cards > *, .s-bar-paw, .s-yay, .s-tile.done .s-tile-pic, .s-card.done .s-no, .s-pack.done, .s-done-row > span { animation: none !important; }
+  .paw-fx { display: none; }
+}
+.s-lang .s-sound { margin-right: auto; font-size: 20px; padding: 4px 12px; }
