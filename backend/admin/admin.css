@@ -679,3 +679,12 @@ td a[data-edit]:hover { text-decoration: underline; }
   .section-switch { margin-left: calc(max(240px, calc((100vw - 1180px) / 2)) + 32px); }
   .cf-strip { margin-left: max(240px, calc((100vw - 1180px) / 2)); max-width: 1180px; }
 }
+
+/* Community routes: shop stops, drops without food that day, inactive-this-month list */
+.route-list .shop-row { background: #fff4e6; border-radius: 10px; padding-left: 6px; padding-right: 6px; }
+.route-list .drop-row.no-food { opacity: .55; }
+.callout.soft { background: #fff8ef; }
+.shop-card { margin-bottom: 16px; border: 2px solid #f5a35c; }
+details.idle { margin-top: 8px; }
+details.idle summary { cursor: pointer; padding: 6px 0; }
+.drop.shop { border-left: 4px solid #f5a35c; }

@@ -1,0 +1,213 @@
+import { one, query, tx } from './db.js'
+import { bestOrder, isMapsLink, pathKm, pinFromText, resolvePin, km, type Pin } from './geo.js'
+import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, r2, setting } from './communityFood.js'
+import { deliveryRun } from './routes/adminOps.js'
+
+/**
+ * Day plans for the community food routes: which drops have food that day, the home pet food (shop)
+ * deliveries put on each route, and the suggested shortest order from the kitchen.
+ */
+
+export type Kitchen = { mapUrl: string; lat: number | null; lng: number | null }
+export const NO_KITCHEN: Kitchen = { mapUrl: '', lat: null, lng: null }
+export const kitchenPin = (k: Kitchen): Pin | null => (k.lat != null && k.lng != null ? { lat: k.lat, lng: k.lng } : null)
+
+/** Looks up pins for drops whose map link changed (at most `limit` links per call, 4 at a time). */
+export async function ensurePins(spotIds?: string[], limit = 150, resolve = resolvePin) {
+  const todo = await query(
+    `SELECT id, map_url FROM cf_spots WHERE map_url <> '' AND pin_from <> map_url ${spotIds ? 'AND id = ANY($1)' : ''} ORDER BY id LIMIT ${Number(limit)}`,
+    spotIds ? [spotIds] : [],
+  )
+  let found = 0
+  for (let i = 0; i < todo.length; i += 4) {
+    await Promise.all(
+      todo.slice(i, i + 4).map(async (s) => {
+        let pin: Pin | null = null
+        try {
+          pin = isMapsLink(s.map_url) ? await resolve(s.map_url) : pinFromText(s.map_url)
+        } catch {
+          pin = null
+        }
+        if (pin) found++
+        await query('UPDATE cf_spots SET lat = $2, lng = $3, pin_from = $4 WHERE id = $1', [s.id, pin?.lat ?? null, pin?.lng ?? null, s.map_url])
+      }),
+    )
+  }
+  return { checked: todo.length, found }
+}
+
+export async function saveKitchen(mapUrl: string, resolve = resolvePin) {
+  const pin = mapUrl ? (isMapsLink(mapUrl) ? await resolve(mapUrl).catch(() => null) : pinFromText(mapUrl)) : null
+  if (mapUrl && !pin) return null
+  const value: Kitchen = { mapUrl, lat: pin?.lat ?? null, lng: pin?.lng ?? null }
+  await query(`INSERT INTO cf_settings (key, value) VALUES ('kitchen', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(value)])
+  return value
+}
+
+/** Kg each drop has in the month: a drop with none is inactive for that month. */
+export async function monthKg(month: string) {
+  const s = await loadSchedule(monthStart(month), monthEnd(month))
+  const spots = await query('SELECT id FROM cf_spots')
+  const out = new Map<string, number>()
+  for (const { id } of spots) {
+    let n = 0
+    for (let d = new Date(`${monthStart(month)}T00:00:00Z`); d.toISOString().slice(0, 10) <= monthEnd(month); d.setUTCDate(d.getUTCDate() + 1)) n += s.kg(id, d.toISOString().slice(0, 10))
+    out.set(id, r2(n))
+  }
+  return out
+}
+
+export type Stop = {
+  kind: 'spot' | 'shop'
+  /** spot id, or "order:<id>" / "subscription:<id>" for a shop stop */
+  key: string
+  id: string
+  shopKind?: 'order' | 'subscription'
+  name: string
+  area: string
+  routeId: string | null
+  pos: number
+  pin: Pin | null
+  kg?: number
+  /** shop stops: put on this route by the owner (false = nearest route, picked by the app) */
+  placed?: boolean
+  items?: { name: string; quantity: number }[]
+  amountDue?: number
+  totalAmount?: number
+  status?: string
+  phone?: string
+  address?: string
+  mapUrl?: string
+}
+
+/** Everything delivered on a day, route by route, in driving order. */
+export async function dayPlan(date: string) {
+  const [spots, schedule, run, placed, routes] = await Promise.all([
+    loadSpots(),
+    loadSchedule(date, date),
+    deliveryRun(date),
+    query('SELECT * FROM cf_shop_stops WHERE date = $1', [date]),
+    query('SELECT id FROM cf_routes'),
+  ])
+  const routeIds = new Set(routes.map((r) => r.id))
+  const spotStops: Stop[] = spots
+    .map((s) => ({ s, kg: schedule.kg(s.id, date) }))
+    .filter((x) => x.kg > 0)
+    .map(({ s, kg }) => ({
+      kind: 'spot', key: s.id, id: s.id, name: s.name, area: s.area, routeId: s.route_id, pos: s.drop_order, kg,
+      pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, mapUrl: s.map_url,
+    }))
+  const placedBy = new Map(placed.map((p) => [`${p.kind}:${p.ref_id}`, p]))
+  const shopStops: Stop[] = run.groups.flatMap((g) => g.stops).filter((s) => s.status !== 'CANCELLED').map((s) => {
+    const key = `${s.kind}:${s.id}`
+    const row = placedBy.get(key)
+    const a = s.address ?? {}
+    const pin = a.lat != null && a.lng != null ? { lat: Number(a.lat), lng: Number(a.lng) } : null
+    let routeId: string | null = row && (row.route_id === null || routeIds.has(row.route_id)) ? row.route_id : null
+    let pos = row?.sort != null ? Number(row.sort) : NaN
+    const isPlaced = !!row && (row.route_id === null || routeIds.has(row.route_id))
+    if (!isPlaced || Number.isNaN(pos)) {
+      // Nearest community drop with food that day (or any pinned drop) decides the route and the place in it.
+      const near = nearest(pin, spotStops) ?? nearest(pin, spots.filter((x) => x.lat != null).map((x) => ({ routeId: x.route_id, pos: x.drop_order, pin: { lat: x.lat, lng: x.lng } })))
+      if (!isPlaced) routeId = near?.routeId ?? null
+      pos = near && near.routeId === routeId ? near.pos + 0.5 : 9999
+    }
+    return {
+      kind: 'shop', key, id: s.id, shopKind: s.kind, name: s.customer?.name ?? 'Customer', area: s.area || a.city || '', routeId, pos, pin, placed: isPlaced,
+      items: s.items, amountDue: s.amountDue, totalAmount: s.totalAmount, status: s.status, phone: a.phone || s.customer?.phone || '',
+      address: [a.line1, a.line2, a.city, a.pin].filter(Boolean).join(', '),
+      mapUrl: pin ? `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}` : '',
+    } satisfies Stop
+  })
+  const all = [...spotStops, ...shopStops].sort((a, b) => a.pos - b.pos || (a.kind === b.kind ? 0 : a.kind === 'spot' ? -1 : 1))
+  return { date, stops: all, shop: shopStops }
+}
+
+function nearest(pin: Pin | null, list: { routeId: string | null; pos: number; pin: Pin | null }[]) {
+  if (!pin) return null
+  let best: (typeof list)[number] | null = null
+  let bestKm = Infinity
+  for (const x of list) {
+    if (!x.pin) continue
+    const d = km(pin, x.pin)
+    if (d < bestKm) [best, bestKm] = [x, d]
+  }
+  return best
+}
+
+/** Current and suggested order for one route on a day. Drops without a pin keep their place at the end. */
+export async function suggest(routeId: string | null, date: string) {
+  const ids = (await query(`SELECT id FROM cf_spots WHERE route_id IS NOT DISTINCT FROM $1`, [routeId])).map((r) => r.id)
+  if (ids.length) await ensurePins(ids)
+  const [plan, kitchen] = await Promise.all([dayPlan(date), setting('kitchen', NO_KITCHEN)])
+  const start = kitchenPin(kitchen)
+  const now = plan.stops.filter((s) => s.routeId === routeId)
+  const pinned = now.filter((s) => s.pin)
+  const order = bestOrder(start, pinned.map((s) => s.pin!))
+  const better = order.map((i) => pinned[i])
+  const before = r2(pathKm(start, pinned.map((s) => s.pin!)))
+  let after = r2(pathKm(start, better.map((s) => s.pin!)))
+  // Keep the current order when the suggestion is no shorter.
+  const suggested = after < before ? better : pinned
+  if (after >= before) after = before
+  const view = (s: Stop) => ({ kind: s.kind, key: s.key, name: s.name, area: s.area, was: now.indexOf(s) + 1, pin: !!s.pin })
+  return {
+    date,
+    routeId,
+    hasStart: !!start,
+    kmNow: before,
+    kmSuggested: after,
+    stops: [...suggested, ...now.filter((s) => !s.pin)].map(view),
+  }
+}
+
+/**
+ * Saves a route's order for a day: the drops given in `keys` take the route's places in that order,
+ * other drops on the route (no food that day) keep their places; shop stops sit after the drop before them.
+ */
+export async function applyOrder(routeId: string | null, date: string, keys: string[]) {
+  await tx(async (db) => {
+    const spots = await query(`SELECT id FROM cf_spots WHERE route_id IS NOT DISTINCT FROM $1 ORDER BY drop_order, lower(name)`, [routeId], db)
+    const onRoute = new Set(spots.map((s) => s.id))
+    const given = keys.filter((k) => onRoute.has(k))
+    const givenSet = new Set(given)
+    const queue = [...given]
+    const final = spots.map((s) => (givenSet.has(s.id) ? queue.shift()! : s.id))
+    const orderOf = new Map<string, number>()
+    for (const [i, id] of final.entries()) {
+      orderOf.set(id, i + 1)
+      await query('UPDATE cf_spots SET drop_order = $2 WHERE id = $1', [id, i + 1], db)
+    }
+    let last = 0
+    let step = 0
+    for (const k of keys) {
+      if (orderOf.has(k)) {
+        last = orderOf.get(k)!
+        step = 0
+        continue
+      }
+      const [kind, id] = k.split(':')
+      if ((kind !== 'order' && kind !== 'subscription') || !id) continue
+      step++
+      await query(
+        `INSERT INTO cf_shop_stops (date, kind, ref_id, route_id, sort) VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT (date, kind, ref_id) DO UPDATE SET route_id = EXCLUDED.route_id, sort = EXCLUDED.sort, updated_at = now()`,
+        [date, kind, id, routeId, last + step / 100],
+        db,
+      )
+    }
+  })
+}
+
+/** Owner moves a shop stop to another route for the day (it goes to the end of that route). */
+export async function placeShopStop(date: string, kind: 'order' | 'subscription', id: string, routeId: string | null) {
+  if (routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [routeId]))) return false
+  await query(
+    `INSERT INTO cf_shop_stops (date, kind, ref_id, route_id, sort) VALUES ($1,$2,$3,$4,9999)
+     ON CONFLICT (date, kind, ref_id) DO UPDATE SET route_id = EXCLUDED.route_id, sort = 9999, updated_at = now()`,
+    [date, kind, id, routeId],
+  )
+  return true
+}
+
+export const thisMonth = (date: string) => monthOf(date)

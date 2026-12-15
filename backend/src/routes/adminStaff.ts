@@ -19,14 +19,14 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   { method: 'POST', path: /^\/notifications\/read\/?$/, areas: [] },
   { method: 'GET', path: /^\/orders\/?$/, areas: ['orders'] },
   // Delivery staff may only mark on the way / delivered and record money collected (checked in the handler).
-  { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery'] },
+  { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery', 'cf_delivery'] },
   { method: 'PATCH', path: /^\/subscriptions\/[^/]+\/?$/, areas: ['delivery'] },
   // Orders staff make and send invoices (the invoice settings stay owner-only).
   { method: 'GET', path: /^\/orders\/[^/]+\/invoice\/?$/, areas: ['orders'] },
   { method: 'POST', path: /^\/orders\/[^/]+\/invoice(\/sent)?\/?$/, areas: ['orders'] },
   { method: 'GET', path: /^\/kitchen(\.pdf)?\/?$/, areas: ['kitchen'] },
   { method: 'GET', path: /^\/deliveries(\.pdf)?\/?$/, areas: ['delivery'] },
-  { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery'] },
+  { method: 'PUT', path: /^\/subscription-deliveries\/[^/]+\/[^/]+\/?$/, areas: ['delivery', 'cf_delivery'] },
   // Community dog food: production sheet, packing sheet, and a runner's own drops (filtered in the handler).
   { method: 'GET', path: /^\/community\/production(\.pdf)?\/?$/, areas: ['cf_production'] },
   { method: 'POST', path: /^\/community\/production\/lock\/?$/, areas: ['cf_production'] },
