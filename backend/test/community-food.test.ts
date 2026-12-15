@@ -364,5 +364,7 @@ describe('stopping, switching off and "no runner"', () => {
     if (cf.monthStart(cur) < today) assert.equal(s.kg(id.sahil, cf.monthStart(cur)), pastKg)
     const own = (await request(app).get(`/api/admin/community/packing?date=${today}`).set(owner())).body.data
     assert.ok(!own.drops.some((d: any) => d.spotId === id.sahil))
+    const f = (await request(app).get('/api/admin/community/feeders').set(owner())).body.data
+    assert.equal(f.accounts.flatMap((a: any) => a.spots).find((x: any) => x.id === id.sahil).todayKg, 0)
   })
 })

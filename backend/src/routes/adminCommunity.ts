@@ -190,6 +190,8 @@ adminCommunityRouter.get('/community/feeders', async (_req, res) => {
     query('SELECT id, name FROM cf_routes ORDER BY sort, lower(name)'),
     query(`SELECT id, name FROM users WHERE is_active AND (role = 'ADMIN' OR (role = 'STAFF' AND 'cf_delivery' = ANY(staff_access))) ORDER BY lower(name)`),
   ])
+  // Today's kg as production and packing see it: day changes included, switched-off spots and bills at 0.
+  const effective = await loadSchedule(today, today)
   const spotJson = (s: any) => {
     const mine = rules.filter((r) => r.spot_id === s.id)
     const current = mine.filter((r) => r.start_date <= today).map((r) => r.start_date).sort().pop()
@@ -199,7 +201,7 @@ adminCommunityRouter.get('/community/feeders', async (_req, res) => {
       id: s.id, accountId: s.account_id, name: s.name, area: s.area, phone: s.phone, mapUrl: s.map_url, routeId: s.route_id, route: s.route_name,
       dropOrder: s.drop_order, itemId: s.item_id, pricePaise: s.price_paise, packetSizes: (s.packet_sizes ?? []).map(Number), packingNote: s.packing_note,
       notes: s.notes, isActive: s.is_active, schedule: active.map(ruleJson), upcoming: upcoming.map(ruleJson),
-      todayKg: scheduledKg(mine.map((r) => ({ ...r, kg: Number(r.kg), days: (r.days ?? []).map(Number), every_n: Number(r.every_n) })) as Rule[], today),
+      todayKg: effective.kg(s.id, today),
     }
   }
   ok(res, {
