@@ -4,6 +4,7 @@ import { one, query } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
 import { badRequest, noContent, notFound, ok, parse } from '../http.js'
 import { round3, stockLevels } from '../stock.js'
+import { countsAsSaleSql } from '../sqlBits.js'
 import { rupeeCell, sendCsv } from './adminOps.js'
 import { PAY_METHODS } from './adminPurchases.js'
 
@@ -225,12 +226,12 @@ async function summary(from: string, to: string) {
               COUNT(*) FILTER (WHERE o.kind = 'SPONSORSHIP')::int AS sponsorships,
               COALESCE(SUM(o.community_meals) FILTER (WHERE o.kind = 'SPONSORSHIP'), 0)::int AS sponsored_meals,
               COALESCE(SUM(o.total_amount) FILTER (WHERE o.kind = 'SPONSORSHIP'), 0)::bigint AS sponsored_amount
-         FROM orders o WHERE o.status <> 'CANCELLED' AND o.delivery_date BETWEEN $1 AND $2`,
+         FROM orders o WHERE ${countsAsSaleSql('o')} AND o.delivery_date BETWEEN $1 AND $2`,
       [from, to],
     ),
     one(
-      `SELECT COALESCE(SUM(price), 0)::bigint AS total, COUNT(*)::int AS subs FROM subscriptions
-        WHERE status <> 'CANCELLED' AND ${istDay('created_at')} BETWEEN $1 AND $2`,
+      `SELECT COALESCE(SUM(s.price), 0)::bigint AS total, COUNT(*)::int AS subs FROM subscriptions s
+        WHERE ${countsAsSaleSql('s')} AND ${istDay('s.created_at')} BETWEEN $1 AND $2`,
       [from, to],
     ),
     query(
@@ -335,8 +336,8 @@ adminAccountsRouter.get('/accounts/summary', async (req, res) => {
       `SELECT (SELECT COALESCE(SUM(total), 0) FROM purchases WHERE status = 'RECEIVED')::bigint - (SELECT COALESCE(SUM(amount), 0) FROM supplier_payments)::bigint AS owed`,
     ),
     one(
-      `SELECT (SELECT COALESCE(SUM(GREATEST(total_amount - paid_amount, 0)), 0) FROM orders WHERE status <> 'CANCELLED')::bigint
-            + (SELECT COALESCE(SUM(GREATEST(price - paid_amount, 0)), 0) FROM subscriptions WHERE status <> 'CANCELLED')::bigint AS due`,
+      `SELECT (SELECT COALESCE(SUM(GREATEST(o.total_amount - o.paid_amount, 0)), 0) FROM orders o WHERE ${countsAsSaleSql('o')})::bigint
+            + (SELECT COALESCE(SUM(GREATEST(s.price - s.paid_amount, 0)), 0) FROM subscriptions s WHERE ${countsAsSaleSql('s')})::bigint AS due`,
     ),
     stockLevels(),
   ])

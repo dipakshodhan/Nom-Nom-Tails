@@ -32,6 +32,7 @@ import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { addonsSchema, jsonList } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
+import { countsAsSaleSql, customerPhoneSql } from '../sqlBits.js'
 import { pageMeta, productSeoSchema, seoSettings, seoSettingsSchema, slugSchema, uniqueSlug } from '../seo.js'
 
 export const adminRouter = Router()
@@ -90,8 +91,8 @@ adminRouter.get('/stats', async (_req, res) => {
       (SELECT COUNT(*) FROM orders WHERE kind = 'FOOD')::int AS orders,
       (SELECT COUNT(*) FROM orders WHERE status = 'PENDING')::int AS pending_orders,
       (SELECT COUNT(*) FROM orders WHERE delivery_date = (now() AT TIME ZONE 'Asia/Kolkata')::date AND kind = 'FOOD' AND status <> 'CANCELLED')::int AS deliveries_today,
-      ((SELECT COALESCE(SUM(total_amount - community_meals * community_meal_price), 0) FROM orders WHERE status <> 'CANCELLED')
-        - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE o.status <> 'CANCELLED'))::bigint AS revenue,
+      ((SELECT COALESCE(SUM(o.total_amount - o.community_meals * o.community_meal_price), 0) FROM orders o WHERE ${countsAsSaleSql('o')})
+        - (SELECT COALESCE(SUM(cc.amount), 0) FROM campaign_contributions cc JOIN orders o ON o.id = cc.order_id WHERE ${countsAsSaleSql('o')}))::bigint AS revenue,
       (SELECT COUNT(*) FROM subscriptions WHERE status = 'ACTIVE')::int AS active_subscriptions`)
   ok(res, {
     customers: row.customers,
@@ -376,7 +377,7 @@ adminRouter.get('/orders', async (req, res) => {
   if (q.to) where.push(`o.delivery_date <= $${params.push(q.to)}`)
   if (q.search) {
     const n = params.push(`%${q.search.toLowerCase()}%`)
-    where.push(`(lower(u.name) LIKE $${n} OR lower(u.email) LIKE $${n} OR o.id LIKE $${n} OR COALESCE(u.phone,'') LIKE $${n})`)
+    where.push(`(lower(u.name) LIKE $${n} OR lower(u.email) LIKE $${n} OR o.id LIKE $${n} OR COALESCE(u.phone,'') LIKE $${n} OR COALESCE(o.address->>'phone','') LIKE $${n})`)
   }
   const extra = `LIMIT $${params.push(q.limit)} OFFSET $${params.push(q.offset)}`
   ok(res, await orders(where.length ? `WHERE ${where.join(' AND ')}` : '', params, extra))
@@ -412,6 +413,10 @@ adminRouter.patch('/orders/:id', async (req, res) => {
       creditUsed = 0
     }
     const paid = body.paidAmount ?? current.paid_amount
+    // An extra zero typed by mistake would show money that never came in: record at most the order total.
+    if (body.paidAmount !== undefined && body.paidAmount > total && body.paidAmount > current.paid_amount) {
+      throw badRequest(`This order comes to ${rupeesText(total)}. The amount received can't be more than that.`, [{ path: 'paidAmount', message: 'More than the order total' }])
+    }
     const paymentStatus = paid >= total ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
     const sponsorship = current.kind === 'SPONSORSHIP'
@@ -512,6 +517,9 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
     }
     checkStaffPayment(req, current.paid_amount, body.paidAmount)
     const paid = body.paidAmount ?? current.paid_amount
+    if (body.paidAmount !== undefined && body.paidAmount > current.price && body.paidAmount > current.paid_amount) {
+      throw badRequest(`This plan costs ${rupeesText(current.price)}. The amount received can't be more than that.`, [{ path: 'paidAmount', message: 'More than the plan price' }])
+    }
     const method = body.paymentMethod === undefined ? current.payment_method : body.paymentMethod
     const paymentStatus = paid >= current.price ? 'SETTLED' : paid <= 0 ? 'UNSETTLED' : 'PARTIAL'
     // The owner recording the full amount on a new plan starts it, the same as "Paid · start plan".
@@ -627,11 +635,11 @@ adminRouter.delete('/campaigns/:id', async (req, res) => {
 adminRouter.get('/users', async (req, res) => {
   const search = typeof req.query.search === 'string' ? `%${req.query.search.toLowerCase()}%` : null
   const rows = await query(
-    `SELECT u.id, u.name, u.email, u.phone, u.role, u.is_loyalty, u.is_active, u.created_at,
+    `SELECT u.id, u.name, u.email, ${customerPhoneSql('u')} AS phone, u.role, u.is_loyalty, u.is_active, u.created_at,
             (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.kind = 'FOOD')::int AS order_count,
-            (SELECT COALESCE(SUM(total_amount),0) FROM orders o WHERE o.user_id = u.id AND o.status <> 'CANCELLED')::bigint AS total_spent
+            (SELECT COALESCE(SUM(total_amount),0) FROM orders o WHERE o.user_id = u.id AND ${countsAsSaleSql('o')})::bigint AS total_spent
        FROM users u
-      ${search ? 'WHERE lower(u.name) LIKE $1 OR lower(u.email) LIKE $1 OR COALESCE(u.phone, \'\') LIKE $1' : ''}
+      ${search ? `WHERE lower(u.name) LIKE $1 OR lower(u.email) LIKE $1 OR COALESCE(${customerPhoneSql('u')}, '') LIKE $1` : ''}
       ORDER BY u.created_at DESC LIMIT 500`,
     search ? [search] : [],
   )

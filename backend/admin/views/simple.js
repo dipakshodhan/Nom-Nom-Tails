@@ -2,6 +2,8 @@
 // Runners never collect money (Dipak), so these screens show no amounts and record no payments.
 // Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
 import { $, addDays, addressText, api, bindSharePdf, esc, isOwner, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
+import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
+import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
 import { LANGS, dayLabel, foodWord, lang, setLang, t, timeLabel } from './staff-lang.js'
 
@@ -63,8 +65,15 @@ function ticks(scope, date) {
 }
 
 /** English / हिंदी / ಕನ್ನಡ: picking one reloads, so the menu changes language too. */
-const langSwitch = () => `<div class="s-lang" role="group" aria-label="Language">${LANGS.map(([c, label]) => `<button type="button" class="${c === lang() ? 'on' : ''}" data-lang="${c}" lang="${c}">${label}</button>`).join('')}</div>`
+const langSwitch = () => `<div class="s-lang" role="group" aria-label="Language"><button type="button" class="s-sound" id="s-sound" aria-label="Sound" aria-pressed="${soundOn()}">${soundOn() ? '🔊' : '🔇'}</button>${LANGS.map(([c, label]) => `<button type="button" class="${c === lang() ? 'on' : ''}" data-lang="${c}" lang="${c}">${label}</button>`).join('')}</div>`
 function bindLang() {
+  const snd = document.getElementById('s-sound')
+  if (snd) snd.onclick = () => {
+    setSound(!soundOn())
+    snd.textContent = soundOn() ? '🔊' : '🔇'
+    snd.setAttribute('aria-pressed', String(soundOn()))
+    popSound()
+  }
   view().querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => {
     if (b.dataset.lang === lang()) return
     setLang(b.dataset.lang)
@@ -72,8 +81,11 @@ function bindLang() {
   }))
 }
 
-const head = (emoji, title, sub = '') => `${langSwitch()}<div class="s-head"><span class="s-head-emoji" aria-hidden="true">${emoji}</span>
-  <div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${viewSwitch()}</div>`
+let pupShown = false
+/** Page title, and the puppy with a thank-you line: community staff feed streeties, shop staff feed furbabies. */
+const head = (emoji, title, sub = '', mission = 'shop') => `${langSwitch()}<div class="s-head"><span class="s-head-emoji" aria-hidden="true">${emoji}</span>
+  <div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${viewSwitch()}</div>
+  <div class="s-mission">${puppy({ size: 70, peek: true, cls: pupShown ? '' : 'pup-peek-in' })}<p>${esc(t(mission === 'cf' ? 'missionCf' : 'missionShop'))}</p></div>`
 
 /** Two big day buttons instead of a calendar. Another date (owner picked it) shows as a third, selected button. */
 function dayButtons(value, first) {
@@ -83,6 +95,7 @@ function dayButtons(value, first) {
   return `<div class="s-days">${days.map(([d, label]) => `<button type="button" class="${d === value ? 'on' : ''}" data-day="${d}"><b>${esc(label)}</b><span>${esc(dayLabel(d))}</span></button>`).join('')}</div>`
 }
 function bindCommon(setDate, pdf) {
+  pupShown = true
   view().querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => setDate(b.dataset.day)))
   bindLang()
   bindViewSwitch()
@@ -92,11 +105,11 @@ function bindCommon(setDate, pdf) {
 const progress = (done, total, what) => {
   const pct = total ? Math.round((done / total) * 100) : 0
   return `<div class="s-progress ${total && done === total ? 'all' : ''}"><div class="s-progress-text"><b>${done} / ${total}</b><span>${esc(what)}</span>${total && done === total ? `<span class="s-yay">✅ ${esc(t('allDone'))}</span>` : ''}</div>
-    <div class="s-bar"><div style="width:${pct}%"></div></div></div>`
+    <div class="s-bar"><div style="width:${pct}%">${pct > 0 && pct < 100 ? `<i class="s-bar-paw">${pawIcon()}</i>` : ''}</div></div></div>`
 }
 
 const step = (n, emoji, title, note = '') => `<div class="s-step"><span class="s-step-no">${n}</span><h2>${emoji} ${esc(title)}</h2>${note ? `<span class="s-step-note">${esc(note)}</span>` : ''}</div>`
-const emptyBig = (emoji, text) => `<div class="s-empty"><span aria-hidden="true">${emoji}</span><p>${esc(text)}</p></div>`
+const emptyBig = (_emoji, text) => `<div class="s-empty">${puppy({ size: 120 })}<p>${esc(text)}</p></div>`
 const foot = () => `<div class="s-foot"><button class="ghost" id="share-pdf">⬇ <span>${esc(t('sharePdf'))}</span></button></div>`
 
 const mapBtn = (url) => (url ? `<a class="s-btn map" href="${esc(url)}" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>${esc(t('map'))}</a>` : '')
@@ -139,22 +152,21 @@ const askUndo = (name) => bigAsk({
   choices: [{ value: true, label: t('yesUndo'), tone: 'bad' }, { value: null, label: t('goBack') }],
 })
 
-/** Saves, then shows a big green tick for a moment before the page refreshes. */
-async function doSave(fn, msg) {
+/** Saves, then thanks the staff member (the puppy hops in) while the page refreshes. */
+async function doSave(fn, title, sub = '', opts = {}) {
   try {
     await fn()
-    flash(msg)
+    celebrate(title, sub, opts)
     refresh()
   } catch (err) {
     toast(err.message)
   }
 }
-function flash(msg) {
-  const f = document.createElement('div')
-  f.className = 's-flash'
-  f.innerHTML = `<span aria-hidden="true">✅</span><b>${esc(msg)}</b>`
-  document.body.append(f)
-  setTimeout(() => f.remove(), 1400)
+/** A local tick: paws pop from the button; finishing the whole set gets the big thank-you. */
+function tickFx(btn, wasDone, nowAllDone, title) {
+  if (wasDone) return
+  pawBurst(btn)
+  if (nowAllDone) celebrate(title, t('hero'), { big: true })
 }
 
 // ---- Shop kitchen ----
@@ -172,7 +184,7 @@ export function kitchenSimple(k, setDate, pdf) {
   const bags = k.packing.map((p, i) => ({ ...p, id: `b${i}`, batch: k.batches?.find((b) => b.customer === p.customer && (b.kind === 'subscription') === (p.kind === 'subscription')) }))
   const packed = bags.filter((b) => tk.has(b.id)).length
   let n = 0
-  view().innerHTML = `${head('🍲', t('kitchen'), t('kitchenSub'))}
+  view().innerHTML = `${head('🍲', t('kitchen'), t('kitchenSub'), 'shop')}
     ${dayButtons(k.date, 'tomorrow')}
     ${k.allergies.map((a) => `<div class="s-alert"><span aria-hidden="true">⚠️</span><div><b>${esc(t('noFood', { x: a.allergies.join(', ').toUpperCase() }))}</b><span>${esc(t('forPet', { x: `${a.pet} (${a.owner})` }))}</span></div></div>`).join('')}
     ${nothing ? emptyBig('😴', t('nothingCook')) : `
@@ -201,7 +213,14 @@ export function kitchenSimple(k, setDate, pdf) {
       }).join('')}</div>` : ''}`}
     ${foot()}`
   bindCommon(setDate, pdf)
-  view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.tick); kitchenSimple(k, setDate, pdf) }))
+  view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = () => {
+    const id = b.dataset.tick
+    const was = tk.has(id)
+    tk.toggle(id)
+    const set = id.startsWith('b') ? bags.map((x) => x.id) : weighLines.map((x) => x.id)
+    tickFx(b, was, set.every((x) => tk.has(x)), id.startsWith('b') ? t('cheerAllBags') : t('cheerWeighed'))
+    kitchenSimple(k, setDate, pdf)
+  }))
 }
 
 // ---- Shop deliveries ----
@@ -226,7 +245,8 @@ export function deliveriesSimple(d, setDate, pdf) {
         : `<button type="button" class="s-main go" data-go="${s.kind}:${esc(s.id)}">🛵 ${esc(t('startGoing'))}</button>`}
     </div>`
   }
-  view().innerHTML = `${head('🛵', t('deliveries'))}
+  view().innerHTML = `${head('🛵', t('deliveries'), '', 'shop')}
+    ${stops.length ? `<div class="s-impact">🐶 ${esc(t('impactShop', { n: stops.length }))}</div>` : ''}
     ${dayButtons(d.date, 'today')}
     ${shareCard()}
     ${stops.length ? `${progress(done.length, stops.length, t('deliveredCount'))}
@@ -243,12 +263,13 @@ export function deliveriesSimple(d, setDate, pdf) {
     : api(`/admin/subscription-deliveries/${id}/${d.date}`, { method: 'PUT', body: { status } }))
   view().querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
     const { kind, id } = find(b.dataset.go)
-    doSave(() => send(kind, id, 'IN_DELIVERY'), t('customerTold'))
+    doSave(() => send(kind, id, 'IN_DELIVERY'), t('cheerOnWay'), t('customerTold'))
   }))
   view().querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => {
     const { kind, id, s } = find(b.dataset.done)
     if (!(await askGiven('foodGivenTo', s.customer.name))) return
-    doSave(() => send(kind, id, 'DELIVERED'), t('delivered'))
+    const last = left.length === 1
+    doSave(() => send(kind, id, 'DELIVERED'), last ? t('cheerAllShop', { x: stops.length }) : t('cheerShopDelivered', { x: s.customer.name }), last ? t('hero') : '', { big: last })
   }))
   view().querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
     const { kind, id } = find(b.dataset.undo)
@@ -265,7 +286,7 @@ export function productionSimple(p, setDate, pdf) {
   const pots = p.total ? Array.from({ length: p.vessels.count }, (_, i) => i) : []
   const potsDone = pots.filter((i) => tk.has(i)).length
   const pieces = p.items?.reduce((n, i) => n + (i.pieces || 0), 0)
-  view().innerHTML = `${head('🔥', t('cooking'), t('community'))}
+  view().innerHTML = `${head('🔥', t('cooking'), t('community'), 'cf')}
     ${dayButtons(p.date, 'today')}
     ${p.total ? `
       <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b><span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg</span></div>
@@ -289,9 +310,16 @@ export function productionSimple(p, setDate, pdf) {
   bindCommon(setDate, pdf)
   document.getElementById('lock')?.addEventListener('click', async () => {
     if (!(await bigAsk({ emoji: '🔥', title: esc(t('startNowQ')), choices: [{ value: true, emoji: '🔥', label: t('yesStart'), tone: 'ok' }, { value: null, emoji: '↩', label: t('goBack') }] }))) return
-    doSave(() => api('/admin/community/production/lock', { method: 'POST', body: { date: p.date, locked: true } }), t('cookingStartedFlash'))
+    doSave(() => api('/admin/community/production/lock', { method: 'POST', body: { date: p.date, locked: true } }), t('cheerCookStart'))
   })
-  view().querySelectorAll('[data-pot]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.pot); productionSimple(p, setDate, pdf) }))
+  view().querySelectorAll('[data-pot]').forEach((b) => (b.onclick = () => {
+    const was = tk.has(b.dataset.pot)
+    tk.toggle(b.dataset.pot)
+    const all = pots.every((i) => tk.has(i))
+    tickFx(b, was, all, t('cheerAllPots'))
+    if (!was && !all) celebrate(t('cheerPot'), '', { ms: 1400 })
+    productionSimple(p, setDate, pdf)
+  }))
 }
 
 // ---- Community packing & runner deliveries ----
@@ -378,7 +406,8 @@ export function packingSimple(p, setDate, pdf) {
       }).join('')}</div>`
   }
 
-  view().innerHTML = `${head(packing ? '🛍️' : '🛵', packing ? t('packing') : p.mine ? t('myDeliveries') : t('deliveries'), t('community'))}
+  view().innerHTML = `${head(packing ? '🛍️' : '🛵', packing ? t('packing') : p.mine ? t('myDeliveries') : t('deliveries'), t('community'), 'cf')}
+    ${p.drops.length ? `<div class="s-impact">🐾 ${esc(t('impactCf', { kg: kgText(p.drops.reduce((n, d) => n + d.kg, 0)), n: p.drops.length }))}</div>` : ''}
     ${packer ? `<div class="s-modes" role="group"><button type="button" class="${packing ? 'on' : ''}" data-mode="pack"><span aria-hidden="true">🛍️</span>${esc(t('packTab'))}</button><button type="button" class="${packing ? '' : 'on'}" data-mode="deliver"><span aria-hidden="true">🛵</span>${esc(t('deliverTab'))}</button></div>` : ''}
     ${dayButtons(p.date, 'today')}
     ${packing ? '' : shareCard()}
@@ -396,17 +425,24 @@ export function packingSimple(p, setDate, pdf) {
     packingSimple(p, setDate, pdf)
   }))
   view().querySelectorAll('[data-proute]').forEach((b) => (b.onclick = () => { packRoute = b.dataset.proute; packingSimple(p, setDate, pdf) }))
-  view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.pack); packingSimple(p, setDate, pdf) }))
+  view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => {
+    const was = tk.has(b.dataset.pack)
+    tk.toggle(b.dataset.pack)
+    tickFx(b, was, routePacked(packRoute), t('cheerRoutePacked'))
+    packingSimple(p, setDate, pdf)
+  }))
   view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = async () => {
     if (!(await askGiven('foodGivenAt', b.dataset.name, '🍲'))) return
-    doSave(() => api(`/admin/community/deliveries/${b.dataset.tick}/${p.date}`, { method: 'POST', body: { delivered: true } }), t('delivered'))
+    const last = all.filter((x) => !isDone(x)).length === 1
+    doSave(() => api(`/admin/community/deliveries/${b.dataset.tick}/${p.date}`, { method: 'POST', body: { delivered: true } }),
+      last ? t('cheerAllCf', { x: p.drops.length }) : t('cheerCfDelivered', { x: b.dataset.name }), last ? t('hero') : '', { big: last })
   }))
   view().querySelectorAll('[data-shop]').forEach((b) => (b.onclick = async () => {
     const [kind, id] = b.dataset.shop.split('|')
     if (!(await askGiven('foodGivenTo', b.dataset.name))) return
     doSave(() => (kind === 'order'
       ? api(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'DELIVERED' } })
-      : api(`/admin/subscription-deliveries/${id}/${p.date}`, { method: 'PUT', body: { status: 'DELIVERED' } })), t('delivered'))
+      : api(`/admin/subscription-deliveries/${id}/${p.date}`, { method: 'PUT', body: { status: 'DELIVERED' } })), t('cheerShopDelivered', { x: b.dataset.name }))
   }))
   view().querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
     if (!(await askUndo(b.dataset.name))) return
