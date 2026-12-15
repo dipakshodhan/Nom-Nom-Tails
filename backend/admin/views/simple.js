@@ -100,6 +100,9 @@ const foot = () => `<div class="s-foot"><button class="ghost" id="share-pdf">⬇
 
 const mapBtn = (url) => (url ? `<a class="s-btn map" href="${esc(url)}" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>${esc(t('map'))}</a>` : '')
 const callBtn = (phone) => (phoneDigits(phone) ? `<a class="s-btn call" href="${telLink(phone)}"><span aria-hidden="true">📞</span>${esc(t('call'))}</a>` : '')
+/** A new order not paid yet can't go out (the server refuses it); runners don't collect money, so the office sorts it. */
+const unpaidOrder = (kind, status, due) => kind === 'order' && status === 'PENDING' && Number(due) > 0
+const notPaidBox = () => `<div class="s-wait">⏳ ${esc(t('notPaid'))}</div>`
 const doneRow = (name, attrs) => `<div class="s-done-row"><span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
 
 /**
@@ -217,7 +220,7 @@ export function deliveriesSimple(d, setDate, pdf) {
       <div class="s-addr">${s.address ? esc(addressText(s.address)) : `⚠️ ${esc(t('noAddress'))}`}</div>
       ${s.note ? `<div class="s-memo">📝 ${esc(s.note)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(mapsLink(s.address, s.area))}${callBtn(phone)}</div>
-      ${started
+      ${unpaidOrder(s.kind, s.status, s.amountDue) ? notPaidBox() : started
         ? `<button type="button" class="s-main ok" data-done="${s.kind}:${esc(s.id)}">✓ ${esc(t('delivered'))}</button>`
         : `<button type="button" class="s-main go" data-go="${s.kind}:${esc(s.id)}">🛵 ${esc(t('startGoing'))}</button>`}
     </div>`
@@ -337,7 +340,7 @@ export function packingSimple(p, setDate, pdf) {
       return `<div class="s-card shop"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
         <ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>
         <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
-        <button type="button" class="s-main ok" data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}">✓ ${esc(t('delivered'))}</button></div>`
+        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `<button type="button" class="s-main ok" data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}">✓ ${esc(t('delivered'))}</button>`}</div>`
     }
     return `<div class="s-card">
       <div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.area || '')}</span></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>

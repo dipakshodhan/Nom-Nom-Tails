@@ -867,3 +867,4 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-special { background: #fff3c4; border: 3px solid #e5a800; border-radius: 16px; padding: 10px 14px; }
 .s-special small { display: block; font-weight: 800; font-size: 15px; color: var(--warn); letter-spacing: .02em; }
 .s-special b { font-size: 21px; }
+.s-wait { background: #f1ebe6; color: var(--cocoa); border: 3px dashed var(--muted); border-radius: 18px; padding: 14px; font-size: 19px; font-weight: 800; text-align: center; }

@@ -101,6 +101,7 @@ const W = {
   nothingPack: ['Nothing to pack this day.', 'इस दिन कुछ पैक नहीं करना।', 'ಈ ದಿನ ಏನೂ ಪ್ಯಾಕ್ ಮಾಡಬೇಕಿಲ್ಲ.'],
   noRoute: ['No route', 'कोई रूट नहीं', 'ರೂಟ್ ಇಲ್ಲ'],
   production: ['Production', 'खाना बनाना', 'ಅಡುಗೆ'],
+  notPaid: ['Not paid yet. Do not deliver. Ask the office.', 'अभी पैसे नहीं मिले। डिलीवरी न करें। ऑफिस से पूछें।', 'ಇನ್ನೂ ಹಣ ಬಂದಿಲ್ಲ. ಡೆಲಿವರಿ ಮಾಡಬೇಡಿ. ಆಫೀಸ್‌ನಲ್ಲಿ ಕೇಳಿ.'],
   packTab: ['Packing', 'पैकिंग', 'ಪ್ಯಾಕಿಂಗ್'],
   pickRoute: ['Pack one route at a time', 'एक बार में एक रूट पैक करें', 'ಒಂದು ಸಲಕ್ಕೆ ಒಂದು ರೂಟ್ ಪ್ಯಾಕ್ ಮಾಡಿ'],
   specialPacking: ['Special packing', 'खास पैकिंग', 'ವಿಶೇಷ ಪ್ಯಾಕಿಂಗ್'],
