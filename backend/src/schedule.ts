@@ -1,5 +1,6 @@
 import { query, type Queryable } from './db.js'
 import { weekdayOf } from './dates.js'
+import { customerPhoneSql } from './sqlBits.js'
 
 /**
  * Subscriptions that deliver on this date: active on their weekday (or every day for sized dishes), within their dates, not skipped
@@ -7,7 +8,7 @@ import { weekdayOf } from './dates.js'
  */
 export async function subscriptionDeliveriesOn(date: string, db?: Queryable) {
   return query(
-    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, u.phone AS user_phone
+    `SELECT s.*, COALESCE(s.plan_name, m.name) AS meal_plan_name, u.name AS user_name, u.email AS user_email, ${customerPhoneSql('u')} AS user_phone
        FROM subscriptions s LEFT JOIN meal_plans m ON m.id = s.meal_plan_id JOIN users u ON u.id = s.user_id
       WHERE s.status IN ('ACTIVE', 'PAUSED') AND (s.delivery_day = $2 OR s.delivery_day = 'DAILY') AND s.start_date <= $1 AND s.end_date >= $1
         AND NOT ($1::date = ANY (s.skipped_dates))

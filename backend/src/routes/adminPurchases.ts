@@ -406,9 +406,21 @@ adminPurchasesRouter.post('/supplier-payments', async (req, res) => {
   )
   if (!(await one('SELECT 1 FROM suppliers WHERE id = $1', [b.supplierId]))) throw notFound('Supplier not found')
   if (b.purchaseId) {
-    const bill = await one('SELECT supplier_id, status FROM purchases WHERE id = $1', [b.purchaseId])
+    const bill = await one(
+      `SELECT p.supplier_id, p.status, p.total, COALESCE((SELECT SUM(sp.amount) FROM supplier_payments sp WHERE sp.purchase_id = p.id), 0)::bigint AS paid
+         FROM purchases p WHERE p.id = $1`,
+      [b.purchaseId],
+    )
     if (!bill || bill.supplier_id !== b.supplierId) throw badRequest('That bill belongs to a different supplier.')
     if (bill.status !== 'RECEIVED') throw badRequest('Record the bill as received before paying it. To pay in advance, pay on account.')
+    // A typo (an extra zero) would put money in the books that never left: a bill is paid at most in full.
+    const due = Math.max(0, Number(bill.total) - Number(bill.paid))
+    if (b.amount > due) {
+      throw badRequest(
+        due === 0 ? 'This bill is already paid in full. To pay in advance, pay on account.' : `Only ₹${(due / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })} is still due on this bill. To pay more in advance, pay on account.`,
+        [{ path: 'amount', message: 'More than the bill' }],
+      )
+    }
   }
   const row = await one(
     `INSERT INTO supplier_payments (supplier_id, purchase_id, amount, paid_on, method, reference, note, created_by)

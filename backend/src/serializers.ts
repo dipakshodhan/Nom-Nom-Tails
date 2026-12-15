@@ -133,7 +133,7 @@ export function timeSlot(r: any) {
 /** Orders in the shape the app expects, with lines as { dish | product, quantity }. */
 export async function orders(where: string, params: unknown[] = [], extra = '', db?: Queryable) {
   const rows = await query(
-    `SELECT o.*, u.name AS user_name, u.email AS user_email, u.phone AS user_phone, inv.number AS invoice_number, inv.token AS invoice_token
+    `SELECT o.*, u.name AS user_name, u.email AS user_email, COALESCE(NULLIF(u.phone, ''), o.address->>'phone') AS user_phone, inv.number AS invoice_number, inv.token AS invoice_token
        FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN invoices inv ON inv.order_id = o.id ${where}
       ORDER BY o.created_at DESC ${extra}`,
     params,

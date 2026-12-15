@@ -309,6 +309,13 @@ describe('running the business', () => {
   })
 
   test('sales dashboard totals revenue, top dishes, repeat customers and areas', async () => {
+    // Only confirmed or paid orders are sales: an unpaid new booking isn't counted yet.
+    const before = (await request(app).get('/api/admin/sales?days=7').set(auth(admin))).body.data
+    assert.equal(before.totals.buyers, 2) // Kiran paid one order, Leela's was free
+    const open = (await request(app).get('/api/admin/orders?status=PENDING&limit=500').set(auth(admin))).body.data
+    for (const o of open) {
+      if (o.settlement.paidAmount === 0) await request(app).patch(`/api/admin/orders/${o.id}`).set(auth(admin)).send({ paidAmount: o.settlement.totalAmount })
+    }
     const s = (await request(app).get('/api/admin/sales?days=7').set(auth(admin))).body.data
     assert.equal(s.daily.length, 7)
     assert.ok(s.totals.revenue > 0)

@@ -186,7 +186,18 @@ adminStockRouter.post('/stock/moves', async (req, res) => {
     if (change === 0) return ok(res, { changed: false })
   } else {
     if (!(change > 0)) throw badRequest('Enter an amount above zero.', [{ path: 'qty', message: 'Enter an amount' }])
-    if (b.kind === 'WASTAGE' || b.kind === 'REMOVE') change = -change
+    if (b.kind === 'WASTAGE' || b.kind === 'REMOVE') {
+      const have = round3(Number((await one('SELECT COALESCE(SUM(qty), 0) AS q FROM stock_moves WHERE stock_item_id = $1 AND moved_on <= $2', [item.id, on]))?.q ?? 0))
+      if (change > have) {
+        throw badRequest(
+          have > 0
+            ? `Only ${have} ${item.unit} is in stock on that day. If the shelf has a different amount, use "Count" to set what is really there.`
+            : `The app shows no stock of this on that day. Use "Count" to set what is really there.`,
+          [{ path: 'qty', message: 'More than in stock' }],
+        )
+      }
+      change = -change
+    }
     if (b.kind === 'ADD' || b.kind === 'REMOVE') kind = 'ADJUST'
   }
   const row = await one(
