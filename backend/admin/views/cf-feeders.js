@@ -7,8 +7,10 @@ let showOff = false
 
 export async function cfFeeders() {
   const f = await api('/admin/community/feeders')
-  const q = search.trim().toLowerCase()
-  const list = f.accounts.filter((a) => (showOff || a.isActive) && (!q || `${a.name} ${a.phone} ${a.spots.map((s) => `${s.name} ${s.area}`).join(' ')}`.toLowerCase().includes(q)))
+  const shown = () => {
+    const q = search.trim().toLowerCase()
+    return f.accounts.filter((a) => (showOff || a.isActive) && (!q || `${a.name} ${a.phone} ${a.spots.map((s) => `${s.name} ${s.area}`).join(' ')}`.toLowerCase().includes(q)))
+  }
   const itemName = (id) => f.items.find((i) => i.id === id)?.shortName ?? ''
   const spotHtml = (s) => `<div class="spot"><div class="spot-head"><div><b>${esc(s.name)}</b> ${s.isActive ? '' : '<span class="pill off">Off</span>'}
       <div class="muted">${esc([itemName(s.itemId), `${money(s.pricePaise)}/kg`, s.route || 'No route', s.area].filter(Boolean).join(' · '))}</div></div>
@@ -20,8 +22,15 @@ export async function cfFeeders() {
   view().innerHTML = `${pageHead('Customers', 'Each bill can have one or more feeding spots. Each spot is its own drop with its own item, price, route and schedule.',
     `<button class="ghost" id="import">${icon('download')} Import from sheet</button><button class="primary" id="add">${icon('plus')} Add customer</button>`)}
     <div class="toolbar"><input id="q" placeholder="Search name, phone or area" value="${esc(search)}"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> Show switched-off</label>
-      <span class="muted">${plural(list.length, 'bill')} · ${plural(list.reduce((n, a) => n + a.spots.length, 0), 'spot')}</span></div>
-    ${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px">
+      <span class="muted" id="fcount"></span></div>
+    <div id="flist"></div>`
+  // Only the cards are redrawn while searching, so the search box (and the phone keyboard) stays put.
+  const all = f.accounts.flatMap((a) => a.spots)
+  const list$ = document.getElementById('flist')
+  const drawList = () => {
+    const list = shown()
+    document.getElementById('fcount').innerHTML = `${plural(list.length, 'bill')} · ${plural(list.reduce((n, a) => n + a.spots.length, 0), 'spot')}`
+    list$.innerHTML = `${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px">
       <div class="spot-head"><div><h2>${esc(a.name)} ${a.isActive ? '' : '<span class="pill off">Off</span>'}</h2>
         <span class="muted">${esc([a.phone, a.spots.length > 1 ? `${a.spots.length} spots on one bill` : '', a.deliveryChargePaise ? `${money(a.deliveryChargePaise)}/day delivery` : '', a.gstPct ? `${a.gstPct}% GST` : ''].filter(Boolean).join(' · '))}</span></div>
         <div class="item-actions"><button class="small ghost" data-acc="${esc(a.id)}">Edit bill</button></div></div>
@@ -29,16 +38,17 @@ export async function cfFeeders() {
       ${a.spots.map(spotHtml).join('')}
       <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button>${a.phone ? contactButtons(a.phone) : ''}</div>
     </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', '🐕')}`
+    list$.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => spotForm(f, all.find((s) => s.id === b.dataset.spot))))
+    list$.querySelectorAll('[data-addspot]').forEach((b) => (b.onclick = () => spotForm(f, null, b.dataset.addspot)))
+    list$.querySelectorAll('[data-sched]').forEach((b) => (b.onclick = () => scheduleForm(all.find((s) => s.id === b.dataset.sched))))
+    list$.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accountForm(f.accounts.find((a) => a.id === b.dataset.acc))))
+  }
+  drawList()
   const q$ = document.getElementById('q')
-  q$.oninput = () => { search = q$.value; clearTimeout(cfFeeders.t); cfFeeders.t = setTimeout(() => { refresh(); setTimeout(() => { const el = document.getElementById('q'); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length) }) }, 350) }
-  document.getElementById('off').onchange = (e) => { showOff = e.target.checked; refresh() }
+  q$.oninput = () => { search = q$.value; drawList() }
+  document.getElementById('off').onchange = (e) => { showOff = e.target.checked; drawList() }
   document.getElementById('add').onclick = () => spotForm(f, null, null)
   document.getElementById('import').onclick = () => importDialog()
-  const all = f.accounts.flatMap((a) => a.spots)
-  view().querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => spotForm(f, all.find((s) => s.id === b.dataset.spot))))
-  view().querySelectorAll('[data-addspot]').forEach((b) => (b.onclick = () => spotForm(f, null, b.dataset.addspot)))
-  view().querySelectorAll('[data-sched]').forEach((b) => (b.onclick = () => scheduleForm(all.find((s) => s.id === b.dataset.sched))))
-  view().querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accountForm(f.accounts.find((a) => a.id === b.dataset.acc))))
 }
 
 async function accountForm(a) {
