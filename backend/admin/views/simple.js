@@ -1,6 +1,7 @@
 // Simple staff screens: big text, pictures, one clear button per job.
+// Runners never collect money (Dipak), so these screens show no amounts and record no payments.
 // Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
-import { $, addDays, addressText, api, bindSharePdf, esc, fmtDay, fmtTime, isOwner, mapsLink, phoneDigits, refresh, rupees, telLink, toast, todayIST, view } from '../lib.js'
+import { $, addDays, addressText, api, bindSharePdf, esc, fmtDay, fmtTime, isOwner, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
 
 const PREVIEW_KEY = 'nnt_staff_view'
 /** Staff always; the owner only while previewing the staff view. */
@@ -120,22 +121,6 @@ function flash(msg) {
   setTimeout(() => f.remove(), 1400)
 }
 
-/** "Did you get the money?" for a delivery with money due. Returns the body to send, or null if they backed out. */
-async function deliveredWithMoney(due, total) {
-  const pick = await bigAsk({
-    emoji: '💰',
-    title: `Did you get <span class="s-money">${esc(rupees(due))}</span>?`,
-    choices: [
-      { value: 'CASH', emoji: '💵', label: 'Yes, cash', tone: 'ok' },
-      { value: 'UPI', emoji: '📱', label: 'Yes, UPI / GPay', tone: 'ok' },
-      { value: 'NONE', emoji: '🚫', label: 'No money given', tone: 'bad' },
-      { value: null, emoji: '↩', label: 'Go back', tone: 'plain' },
-    ],
-  })
-  if (!pick) return null
-  return pick === 'NONE' ? { status: 'DELIVERED' } : { status: 'DELIVERED', paidAmount: total, paymentMethod: pick }
-}
-
 // ---- Shop kitchen ----
 
 /** k: /admin/kitchen. setDate(d) loads another day. */
@@ -199,7 +184,6 @@ export function deliveriesSimple(d, setDate, pdf) {
       <div class="s-card-top"><span class="s-no">${i + 1}</span><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</span></div>
         ${s.kind === 'subscription' ? '<span class="s-tag plan">PLAN</span>' : ''}</div>
       <ul class="s-items">${s.items.map((it) => `<li><b>${it.quantity} ×</b> ${esc(it.name)}</li>`).join('')}</ul>
-      ${s.amountDue ? `<div class="s-collect"><span aria-hidden="true">💰</span><div><small>TAKE MONEY</small><b>${esc(rupees(s.amountDue))}</b></div></div>` : '<div class="s-paid">✅ Already paid. No money.</div>'}
       <div class="s-addr">${s.address ? esc(addressText(s.address)) : '⚠️ No address. Call the customer.'}</div>
       ${s.note ? `<div class="s-memo">📝 ${esc(s.note)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(mapsLink(s.address, s.area))}${callBtn(phone)}</div>
@@ -211,7 +195,6 @@ export function deliveriesSimple(d, setDate, pdf) {
   view().innerHTML = `${head('🛵', 'Deliveries')}
     ${dayButtons(d.date, 'today')}
     ${stops.length ? `${progress(done.length, stops.length, 'delivered')}
-      ${d.totals.toCollect ? `<div class="s-collect total"><span aria-hidden="true">💰</span><div><small>MONEY TO TAKE TODAY</small><b>${esc(rupees(d.totals.toCollect))}</b></div></div>` : ''}
       <div class="s-cards">${left.map(card).join('')}</div>
       ${done.length ? `<h3 class="s-sub">✅ Done</h3><div class="s-done-list">${done.map((s) => `<div class="s-done-row"><span>✅ ${esc(s.customer.name)}</span><button type="button" class="s-undo" data-undo="${s.kind}:${s.id}">↩ Undo</button></div>`).join('')}</div>` : ''}`
       : emptyBig('😴', 'No deliveries this day.')}
@@ -221,7 +204,7 @@ export function deliveriesSimple(d, setDate, pdf) {
   bindSharePdf('share-pdf', ...pdf)
   const find = (key) => { const [kind, id] = key.split(':'); return { kind, id, s: stops.find((x) => x.id === id && x.kind === kind) } }
   const send = (kind, id, body) => (kind === 'order'
-    ? api(`/admin/orders/${id}`, { method: 'PATCH', body })
+    ? api(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'DELIVERED' } })
     : api(`/admin/subscription-deliveries/${id}/${d.date}`, { method: 'PUT', body: { status: body.status } }))
   view().querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
     const { kind, id } = find(b.dataset.go)
@@ -229,12 +212,8 @@ export function deliveriesSimple(d, setDate, pdf) {
   }))
   view().querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => {
     const { kind, id, s } = find(b.dataset.done)
-    let body = { status: 'DELIVERED' }
-    if (kind === 'order' && s.amountDue) {
-      body = await deliveredWithMoney(s.amountDue, s.totalAmount)
-      if (!body) return
-    } else if (!(await bigAsk({ emoji: '📦', title: `Food given to <b>${esc(s.customer.name)}</b>?`, choices: [{ value: true, emoji: '✓', label: 'Yes, given', tone: 'ok' }, { value: null, emoji: '↩', label: 'Go back' }] }))) return
-    doSave(() => send(kind, id, body), 'Delivered')
+    if (!(await bigAsk({ emoji: '📦', title: `Food given to <b>${esc(s.customer.name)}</b>?`, choices: [{ value: true, emoji: '✓', label: 'Yes, given', tone: 'ok' }, { value: null, emoji: '↩', label: 'Go back' }] }))) return
+    doSave(() => send(kind, id, { status: 'DELIVERED' }), 'Delivered')
   }))
   view().querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
     const { kind, id, s } = find(b.dataset.undo)
@@ -309,9 +288,8 @@ export function packingSimple(p, setDate, pdf) {
     if (x.shop) {
       return `<div class="s-card shop"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">HOME ORDER</span></div>
         <ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>
-        ${d.amountDue ? `<div class="s-collect"><span aria-hidden="true">💰</span><div><small>TAKE MONEY</small><b>${esc(rupees(d.amountDue))}</b></div></div>` : '<div class="s-paid">✅ Already paid. No money.</div>'}
         <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
-        <button type="button" class="s-main ok" data-shop="${esc(d.kind)}|${esc(d.id)}|${d.amountDue}|${d.totalAmount}" data-name="${esc(d.name)}">✓ Delivered</button></div>`
+        <button type="button" class="s-main ok" data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}">✓ Delivered</button></div>`
     }
     const packed = tk.has(d.spotId)
     return `<div class="s-card">
@@ -356,14 +334,10 @@ export function packingSimple(p, setDate, pdf) {
     doSave(() => api(`/admin/community/deliveries/${b.dataset.tick}/${p.date}`, { method: 'POST', body: { delivered: true } }), 'Delivered')
   }))
   view().querySelectorAll('[data-shop]').forEach((b) => (b.onclick = async () => {
-    const [kind, id, due, total] = b.dataset.shop.split('|')
-    let body = { status: 'DELIVERED' }
-    if (kind === 'order' && Number(due) > 0) {
-      body = await deliveredWithMoney(Number(due), Number(total))
-      if (!body) return
-    } else if (!(await bigAsk({ emoji: '📦', title: `Food given to <b>${esc(b.dataset.name)}</b>?`, choices: [{ value: true, emoji: '✓', label: 'Yes, given', tone: 'ok' }, { value: null, emoji: '↩', label: 'Go back' }] }))) return
+    const [kind, id] = b.dataset.shop.split('|')
+    if (!(await bigAsk({ emoji: '📦', title: `Food given to <b>${esc(b.dataset.name)}</b>?`, choices: [{ value: true, emoji: '✓', label: 'Yes, given', tone: 'ok' }, { value: null, emoji: '↩', label: 'Go back' }] }))) return
     doSave(() => (kind === 'order'
-      ? api(`/admin/orders/${id}`, { method: 'PATCH', body })
+      ? api(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'DELIVERED' } })
       : api(`/admin/subscription-deliveries/${id}/${p.date}`, { method: 'PUT', body: { status: 'DELIVERED' } })), 'Delivered')
   }))
   view().querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
