@@ -2,12 +2,13 @@
 // Runner side: one big "Share my location" card on the delivery screens. Once on, the phone sends where it is
 // while the admin app is open (a web app can't send from the background), and keeps doing so on every visit.
 // Owner side: the "Runners" page, a street map with each runner's last spot, today's trail and ticked drops.
-import { api, canOpen, esc, isOwner, pageHead, phoneDigits, telLink, todayIST, view } from '../lib.js'
+import { api, canOpen, esc, getMe, isOwner, pageHead, phoneDigits, telLink, todayIST, view } from '../lib.js'
 import { lang } from './staff-lang.js'
 
 // ---------------- Runner's phone ----------------
 
-const ON_KEY = 'nnt_loc_on'
+/** The opt-in is per login, so another runner signing in on the same phone is asked again. */
+const onKey = () => `nnt_loc_on_${getMe().id || ''}`
 const SEND_EVERY_MS = 45_000
 const MOVE_M = 75
 
@@ -35,8 +36,8 @@ const T = (k, x) => {
 
 /** A login that runs deliveries (shop or community). The owner only previews the card. */
 const isRunner = () => !isOwner() && (canOpen('delivery') || canOpen('cf_delivery'))
-const wantsOn = () => { try { return localStorage.getItem(ON_KEY) === '1' } catch { return false } }
-const setWant = (on) => { try { localStorage.setItem(ON_KEY, on ? '1' : '0') } catch {} }
+const wantsOn = () => { try { return localStorage.getItem(onKey()) === '1' } catch { return false } }
+const setWant = (on) => { try { localStorage.setItem(onKey(), on ? '1' : '0') } catch {} }
 
 const live = { watch: null, timer: null, fix: null, sentAt: 0, sentFix: null, state: 'off' } // state: off | finding | on | blocked | nogps
 
@@ -91,6 +92,14 @@ function stopWatch() {
   live.timer = null
 }
 
+/** On sign-out: stop sending, so the next login on this phone never sends this runner's spot (or theirs without asking). */
+export function stopSharing() {
+  stopWatch()
+  live.fix = null
+  live.sentAt = 0
+  live.sentFix = null
+  live.state = 'off'
+}
 /** On sign-in: a runner who switched sharing on before carries on without being asked again. */
 export function resumeSharing() {
   if (isRunner() && wantsOn()) startWatch()
@@ -219,8 +228,11 @@ function runnerCard(r) {
     off: `<span class="rm-badge off">Stopped sharing · last seen ${ago(p?.minutesAgo ?? 0)}</span>`,
     never: `<span class="rm-badge off">Not shared yet</span>`,
   }[r.status]
+  // Only a live pin is "right now"; an older one is sent as the last known spot with its time.
   const custText = p
-    ? `Hi! Our runner ${r.name.split(' ')[0]} is here right now (${timeText(p.at)}): ${mapsUrl(p)}${last ? `\nLast delivery: ${timeText(last.at)}.` : ''}`
+    ? `${r.status === 'live'
+      ? `Hi! Our runner ${r.name.split(' ')[0]} is here right now (${timeText(p.at)})`
+      : `Hi! Our runner ${r.name.split(' ')[0]} was last seen here at ${timeText(p.at)} (${ago(p.minutesAgo)})`}: ${mapsUrl(p)}${last ? `\nLast delivery: ${timeText(last.at)}.` : ''}`
     : ''
   return `<div class="card rm-runner" style="--c:${r.color}">
     <div class="rm-head"><span class="rm-dot">${esc(r.name.trim().charAt(0).toUpperCase())}</span><div><h3>${esc(r.name)}</h3>${badge}</div></div>
@@ -233,7 +245,7 @@ function runnerCard(r) {
     <div class="rm-actions">
       ${p ? `<a class="btn ghost small" href="${mapsUrl(p)}" target="_blank" rel="noopener">🧭 Google Maps</a>` : ''}
       ${phoneDigits(r.phone) ? `<a class="btn ghost small" href="${telLink(r.phone)}">📞 Call ${esc(r.name.split(' ')[0])}</a>` : ''}
-      ${p ? `<a class="btn ghost small" href="https://wa.me/?text=${encodeURIComponent(custText)}" target="_blank" rel="noopener">💬 Send to customer</a>` : ''}
+      ${p ? `<a class="btn ghost small" href="https://wa.me/?text=${encodeURIComponent(custText)}" target="_blank" rel="noopener">💬 ${r.status === 'live' ? 'Send to customer' : 'Send last spot to customer'}</a>` : ''}
     </div>
   </div>`
 }
