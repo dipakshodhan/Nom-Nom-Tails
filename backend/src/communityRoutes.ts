@@ -1,5 +1,5 @@
 import { one, query, tx } from './db.js'
-import { bestOrder, isMapsLink, pathKm, pinFromText, resolvePin, km, type Pin } from './geo.js'
+import { bestTrips, isMapsLink, pinFromText, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
 import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, r2, setting } from './communityFood.js'
 import { deliveryRun } from './routes/adminOps.js'
 
@@ -8,8 +8,10 @@ import { deliveryRun } from './routes/adminOps.js'
  * deliveries put on each route, and the suggested shortest order from the kitchen.
  */
 
-export type Kitchen = { mapUrl: string; lat: number | null; lng: number | null }
-export const NO_KITCHEN: Kitchen = { mapUrl: '', lat: null, lng: null }
+/** Kitchen pin (start of every run) and how many kg of food the scooter carries per trip. */
+export type Kitchen = { mapUrl: string; lat: number | null; lng: number | null; capacityKg: number }
+export const DEFAULT_CAPACITY_KG = 120
+export const NO_KITCHEN: Kitchen = { mapUrl: '', lat: null, lng: null, capacityKg: DEFAULT_CAPACITY_KG }
 export const kitchenPin = (k: Kitchen): Pin | null => (k.lat != null && k.lng != null ? { lat: k.lat, lng: k.lng } : null)
 
 /** Looks up pins for drops whose map link changed (at most `limit` links per call, 4 at a time). */
@@ -36,13 +38,19 @@ export async function ensurePins(spotIds?: string[], limit = 150, resolve = reso
   return { checked: todo.length, found }
 }
 
-export async function saveKitchen(mapUrl: string, resolve = resolvePin) {
-  const pin = mapUrl ? (isMapsLink(mapUrl) ? await resolve(mapUrl).catch(() => null) : pinFromText(mapUrl)) : null
+export async function saveKitchen(mapUrl: string, capacityKg?: number, resolve = resolvePin) {
+  const was = await setting('kitchen', NO_KITCHEN)
+  // Same link as before: keep the pin already read.
+  const pin = !mapUrl ? null : mapUrl === was.mapUrl && kitchenPin(was) ? kitchenPin(was) : isMapsLink(mapUrl) ? await resolve(mapUrl).catch(() => null) : pinFromText(mapUrl)
   if (mapUrl && !pin) return null
-  const value: Kitchen = { mapUrl, lat: pin?.lat ?? null, lng: pin?.lng ?? null }
+  const value: Kitchen = { mapUrl, lat: pin?.lat ?? null, lng: pin?.lng ?? null, capacityKg: capacityKg ?? was.capacityKg }
   await query(`INSERT INTO cf_settings (key, value) VALUES ('kitchen', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(value)])
   return value
 }
+
+/** Trip number of each stop when one scooter drives them in this order (reloading at the kitchen). */
+export const tripsFor = (start: Pin | null, stops: { pin: Pin | null; kg?: number }[], capacityKg: number) =>
+  splitTrips(start, stops.map((x) => ({ pin: x.pin, kg: x.kg ?? 0 })), capacityKg)
 
 /** Kg each drop has in the month: a drop with none is inactive for that month. */
 export async function monthKg(month: string) {
@@ -135,29 +143,42 @@ function nearest(pin: Pin | null, list: { routeId: string | null; pos: number; p
   return best
 }
 
-/** Current and suggested order for one route on a day. Drops without a pin keep their place at the end. */
+/**
+ * Current and suggested order for one route on a day, split into scooter trips of at most the
+ * kitchen's capacity (back to the kitchen to reload in between). Drops without a pin go at the end.
+ */
 export async function suggest(routeId: string | null, date: string) {
   const ids = (await query(`SELECT id FROM cf_spots WHERE route_id IS NOT DISTINCT FROM $1`, [routeId])).map((r) => r.id)
   if (ids.length) await ensurePins(ids)
   const [plan, kitchen] = await Promise.all([dayPlan(date), setting('kitchen', NO_KITCHEN)])
   const start = kitchenPin(kitchen)
+  const cap = Number(kitchen.capacityKg) > 0 ? Number(kitchen.capacityKg) : DEFAULT_CAPACITY_KG
+  const load = (s: Stop) => ({ pin: s.pin, kg: s.kg ?? 0 })
   const now = plan.stops.filter((s) => s.routeId === routeId)
+  const nowTrips = tripsFor(start, now, cap)
+  const before = r2(tripsKm(start, now.map(load), nowTrips))
   const pinned = now.filter((s) => s.pin)
-  const order = bestOrder(start, pinned.map((s) => s.pin!))
-  const better = order.map((i) => pinned[i])
-  const before = r2(pathKm(start, pinned.map((s) => s.pin!)))
-  let after = r2(pathKm(start, better.map((s) => s.pin!)))
+  const best = bestTrips(start, pinned.map(load), cap, pinned.map((_, i) => i))
+  const better = [...best.order.map((i) => pinned[i]), ...now.filter((s) => !s.pin)]
+  const betterTrips = tripsFor(start, better, cap)
+  const after = r2(tripsKm(start, better.map(load), betterTrips))
   // Keep the current order when the suggestion is no shorter.
-  const suggested = after < before ? better : pinned
-  if (after >= before) after = before
-  const view = (s: Stop) => ({ kind: s.kind, key: s.key, name: s.name, area: s.area, was: now.indexOf(s) + 1, pin: !!s.pin })
+  const keep = after >= before
+  const list = keep ? now : better
+  const trip = keep ? nowTrips : betterTrips
+  const tripCount = Math.max(0, ...trip)
+  const view = (s: Stop, i: number) => ({ kind: s.kind, key: s.key, name: s.name, area: s.area, kg: s.kg ?? 0, trip: trip[i], was: now.indexOf(s) + 1, pin: !!s.pin })
   return {
     date,
     routeId,
     hasStart: !!start,
+    capacityKg: cap,
+    totalKg: r2(now.reduce((n, s) => n + (s.kg ?? 0), 0)),
+    trips: Array.from({ length: tripCount }, (_, t) => ({ trip: t + 1, kg: r2(list.reduce((n, s, i) => n + (trip[i] === t + 1 ? s.kg ?? 0 : 0), 0)) })),
+    tripsNow: Math.max(0, ...nowTrips),
     kmNow: before,
-    kmSuggested: after,
-    stops: [...suggested, ...now.filter((s) => !s.pin)].map(view),
+    kmSuggested: keep ? before : after,
+    stops: list.map(view),
   }
 }
 

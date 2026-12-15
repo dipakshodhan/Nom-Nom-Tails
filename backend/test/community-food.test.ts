@@ -437,6 +437,16 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     const order = geo.bestOrder(start, zig)
     assert.deepEqual(order, [1, 3, 2, 0])
     assert.ok(geo.pathKm(start, order.map((i) => zig[i])) < geo.pathKm(start, zig))
+    // Scooter trips: 150 kg on a 120 kg scooter needs two trips; dropping the near one first and
+    // reloading is shorter than carrying the first two out together.
+    const line = [{ pin: { lat: 13.01, lng: 77.6 }, kg: 50 }, { pin: { lat: 13.02, lng: 77.6 }, kg: 50 }, { pin: { lat: 13.03, lng: 77.6 }, kg: 50 }]
+    assert.deepEqual(geo.splitTrips(start, line, 120), [1, 2, 2])
+    assert.deepEqual(geo.splitTrips(start, line, 200), [1, 1, 1])
+    // A drop heavier than the scooter gets a trip of its own.
+    assert.deepEqual(geo.splitTrips(start, [{ pin: line[0].pin, kg: 150 }, line[1]], 120), [1, 2])
+    const t = geo.bestTrips(start, [line[2], line[0], line[1]], 120)
+    assert.deepEqual(t.order.map((i) => [line[2], line[0], line[1]][i].pin.lat), [13.01, 13.02, 13.03])
+    assert.equal(Math.max(...t.trip), 2)
   })
 
   test('suggest uses only drops with food that day; applying keeps the other drops in their places; shop orders join the nearest route', async () => {
@@ -500,6 +510,22 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.equal(moved.routeId, rb)
     assert.equal(moved.placed, true)
     assert.ok(other)
+    // A small scooter (4 kg a trip) splits Plan A's 6 kg into two trips with a reload in between.
+    const k4 = await request(app).put('/api/admin/community/kitchen').set(owner()).send({ mapUrl: 'https://maps.google.com/?q=13.0,77.6', capacityKg: 4 })
+    assert.equal(k4.body.data.capacityKg, 4)
+    assert.equal(k4.body.data.set, true)
+    const small = (await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).body.data
+    assert.equal(small.capacityKg, 4)
+    assert.equal(small.totalKg, 6)
+    assert.equal(small.trips.length, 2)
+    assert.ok(small.trips.every((x: any) => x.kg <= 4))
+    assert.ok(small.kmSuggested > again.kmSuggested) // the reload is counted
+    const packed = (await request(app).get(`/api/admin/community/packing?date=${day}`).set(owner())).body.data
+    assert.equal(packed.capacityKg, 4)
+    const planA = packed.drops.filter((x: any) => x.routeId === ra)
+    assert.equal(Math.max(...planA.map((x: any) => x.trip)), 2)
+    for (const tr of [1, 2]) assert.ok(planA.filter((x: any) => x.trip === tr).reduce((n: number, x: any) => n + x.kg, 0) <= 4)
+    assert.equal((await request(app).get(`/api/admin/community/packing.pdf?date=${day}`).set(owner())).status, 200)
     // Staff can't plan routes.
     assert.equal((await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(auth(t.prem))).status, 403)
   })

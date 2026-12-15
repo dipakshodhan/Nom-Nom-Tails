@@ -133,3 +133,93 @@ export function bestOrder(start: Pin | null, stops: Pin[]): number[] {
   }
   return order
 }
+
+export type Load = { pin: Pin | null; kg: number }
+const legKm = (a: Pin | null, b: Pin | null) => (a && b ? km(a, b) : 0)
+
+/** Km of one trip: from the start through the stops, back to the start unless it is the day's last trip. */
+function tripKm(start: Pin | null, stops: Load[], back: boolean) {
+  let total = 0
+  let at = start
+  for (const s of stops) {
+    if (at && s.pin) total += km(at, s.pin)
+    if (s.pin) at = s.pin
+  }
+  return total + (back ? legKm(at, start) : 0)
+}
+
+/**
+ * Splits stops (kept in this order) into trips that each carry at most `capacity` kg, going back to
+ * the start to reload in between. Picks the split with the fewest km (a stop heavier than the
+ * scooter gets a trip of its own). Returns the trip number (1, 2, …) of each stop.
+ */
+export function splitTrips(start: Pin | null, stops: Load[], capacity: number): number[] {
+  const n = stops.length
+  if (!n) return []
+  const cost = new Array<number>(n + 1).fill(Infinity)
+  const trips = new Array<number>(n + 1).fill(Infinity)
+  const from = new Array<number>(n + 1).fill(0)
+  cost[0] = 0
+  trips[0] = 0
+  for (let j = 1; j <= n; j++) {
+    let load = 0
+    for (let i = j - 1; i >= 0; i--) {
+      load += stops[i].kg
+      if (load > capacity + 1e-9 && i < j - 1) break
+      const c = cost[i] + tripKm(start, stops.slice(i, j), j < n)
+      const t = trips[i] + 1
+      // fewer km wins; on a tie, fewer trips
+      if (c < cost[j] - 1e-9 || (Math.abs(c - cost[j]) <= 1e-9 && t < trips[j])) [cost[j], trips[j], from[j]] = [c, t, i]
+    }
+  }
+  const out = new Array<number>(n)
+  const cuts: number[] = []
+  for (let j = n; j > 0; j = from[j]) cuts.unshift(from[j])
+  cuts.push(n)
+  for (let t = 0; t < cuts.length - 1; t++) for (let k = cuts[t]; k < cuts[t + 1]; k++) out[k] = t + 1
+  return out
+}
+
+/** Total km of the stops in this order, split into trips as given (reloading at the start in between). */
+export function tripsKm(start: Pin | null, stops: Load[], trip: number[]) {
+  let total = 0
+  const last = Math.max(0, ...trip)
+  for (let t = 1; t <= last; t++) total += tripKm(start, stops.filter((_, i) => trip[i] === t), t < last)
+  return total
+}
+
+/**
+ * Shortest-looking order when the scooter can carry only `capacity` kg a trip: tries the plain best
+ * order, the current order and a sweep around the start, splits each into trips, tidies each trip,
+ * and keeps the shortest. Returns indexes into `stops` and each one's trip number.
+ */
+export function bestTrips(start: Pin | null, stops: Load[], capacity: number, current?: number[]) {
+  const n = stops.length
+  const idx = stops.map((_, i) => i)
+  const pins = (list: number[]) => list.map((i) => stops[i].pin!)
+  const candidates: number[][] = [bestOrder(start, pins(idx)).map((k) => idx[k]), current ?? idx]
+  if (start) {
+    const angle = (i: number) => Math.atan2(stops[i].pin!.lat - start.lat, stops[i].pin!.lng - start.lng)
+    const sweep = [...idx].sort((a, b) => angle(a) - angle(b))
+    // try the sweep starting at every stop so a trip never has to cross the start
+    for (let k = 0; k < n; k++) candidates.push([...sweep.slice(k), ...sweep.slice(0, k)])
+  }
+  let best = { order: candidates[0], trip: [] as number[], km: Infinity }
+  for (const cand of candidates) {
+    const trip = splitTrips(start, cand.map((i) => stops[i]), capacity)
+    // tidy each trip on its own
+    const order: number[] = []
+    const tidyTrip: number[] = []
+    const last = Math.max(0, ...trip)
+    for (let t = 1; t <= last; t++) {
+      const inTrip = cand.filter((_, k) => trip[k] === t)
+      const tidy = bestOrder(start, pins(inTrip)).map((k) => inTrip[k])
+      const pick = tripKm(start, tidy.map((i) => stops[i]), t < last) < tripKm(start, inTrip.map((i) => stops[i]), t < last) ? tidy : inTrip
+      order.push(...pick)
+      tidyTrip.push(...pick.map(() => t))
+    }
+    const total = tripsKm(start, order.map((i) => stops[i]), tidyTrip)
+    if (total < best.km - 1e-9) best = { order, trip: tidyTrip, km: total }
+  }
+  return best
+}

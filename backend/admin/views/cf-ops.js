@@ -90,9 +90,16 @@ export async function cfPacking() {
     const shopHere = shopShown.filter((d) => (d.routeId ?? 'none') === id)
     const both = [...list.map((d) => ({ d, pos: d.dropOrder, shop: false })), ...shopHere.map((d) => ({ d, pos: d.pos, shop: true }))].sort((a, b) => a.pos - b.pos || (a.shop ? 1 : -1))
     const runners = [...new Set([...list, ...shopHere].map((d) => d.runner).filter(Boolean))]
-    return `<div class="route-head"><h2>${esc(name)} <span class="muted" style="font-size:14px">${doneCount([...list, ...shopHere])}/${list.length + shopHere.length} delivered · ${kg(list.reduce((n, d) => n + d.kg, 0))}${!p.mine && runners.length ? ` · ${esc(runners.join(', '))}` : ''}</span></h2>
+    const multiTrip = [...list, ...shopHere].some((d) => (d.trip ?? 1) > 1)
+    return `<div class="route-head"><h2>${esc(name)} <span class="muted" style="font-size:14px">${doneCount([...list, ...shopHere])}/${list.length + shopHere.length} delivered · ${kg(list.reduce((n, d) => n + d.kg, 0))}${multiTrip ? ` · scooter ${kg(p.capacityKg)} a trip` : ''}${!p.mine && runners.length ? ` · ${esc(runners.join(', '))}` : ''}</span></h2>
       ${assigning ? runnerSelect(`data-route-runner="${esc(id)}" aria-label="Runner for the whole route"`, '').replace('No runner', 'Give whole route to…') : ''}</div>
-      <div class="drops">${both.map((x, i) => (x.shop ? shopCard(x.d, i + 1) : card(x.d, i + 1))).join('')}</div>`
+      <div class="drops">${both.map((x, i) => {
+        // Scooter trips: a header where a runner's next trip starts (reload at the kitchen in between).
+        const tripKey = (y) => `${y.d.runnerId ?? ''}|${y.d.trip ?? 1}`
+        const head = multiTrip && (i === 0 || tripKey(both[i - 1]) !== tripKey(x))
+          ? `<div class="trip-head">${i > 0 && both[i - 1].d.runnerId === x.d.runnerId ? `${icon('pin')} Back to kitchen, reload · ` : ''}<b>Trip ${x.d.trip ?? 1}</b>${runners.length > 1 && x.d.runner ? ` · ${esc(x.d.runner)}` : ''} · ${kg(both.filter((y) => tripKey(y) === tripKey(x)).reduce((n, y) => n + (y.d.kg ?? 0), 0))}</div>` : ''
+        return head + (x.shop ? shopCard(x.d, i + 1) : card(x.d, i + 1))
+      }).join('')}</div>`
   }).join('')
   const totalKg = shown.reduce((n, d) => n + d.kg, 0)
   view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each customer, and who delivers it.', sharePdfButton('share-pdf'))}
