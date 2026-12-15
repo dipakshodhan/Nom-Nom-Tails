@@ -350,3 +350,61 @@ export async function renderDeliveryPdf(d: Deliveries): Promise<Buffer> {
   }
   return s.finish()
 }
+
+// ---- Community dog food ----
+
+type CfProduction = Awaited<ReturnType<typeof import('./communityFood.js').production>>
+type CfPacking = Awaited<ReturnType<typeof import('./communityFood.js').packing>>
+const qtyText = (q: number, unit: string) => `${q.toLocaleString('en-IN', { maximumFractionDigits: unit === 'tbsp' ? 1 : 2 })} ${unit}`
+const kgText = (n: number) => `${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg`
+
+/** Community food production sheet: kg per item, recipe per vessel and the whole day's ingredients. */
+export async function renderCfProductionPdf(p: CfProduction): Promise<Buffer> {
+  const s = await startSheet('Community food production', p.date, `${kgText(p.total)} to cook · ${plural(p.drops, 'drop')} · ${plural(p.vessels.count, 'vessel')} of ${kgText(p.vessels.kgEach)}`)
+  if (!p.items.length) s.para('Nothing to cook for this day.', { size: 11 })
+  else {
+    s.heading('By item')
+    s.table(
+      [{ label: 'Item', width: 5 }, { label: 'Kg', width: 2, align: 'right' }, { label: 'Chicken pieces', width: 2, align: 'right' }],
+      [...p.items.map((i) => [{ main: i.name, sub: i.chickenNote }, kgText(i.kg), i.pieces == null ? '—' : String(i.pieces)]), [{ main: 'Total' }, { main: kgText(p.total) }, '']],
+    )
+    s.heading(`Recipe for each vessel`, `${plural(p.vessels.count, 'vessel')} × ${kgText(p.vessels.kgEach)}`)
+    s.table([{ label: 'Ingredient', width: 5 }, { label: 'Per vessel', width: 3, align: 'right' }, { label: 'Done', width: 1, align: 'center' }], p.vessels.lines.map((l) => [l.name, { main: qtyText(l.qty, l.unit) }, { box: true }]))
+    s.heading('Whole day total')
+    s.table([{ label: 'Ingredient', width: 5 }, { label: 'Total', width: 3, align: 'right' }], p.dayTotal.map((l) => [l.name, qtyText(l.qty, l.unit)]))
+    if (p.lateChanges.length) {
+      s.heading('Changed after production was locked')
+      s.table([{ label: 'Feeder', width: 3 }, { label: 'Change', width: 6 }], p.lateChanges.map((c) => [c.spot, c.summary]))
+    }
+  }
+  return s.finish()
+}
+
+/** Community food packing and delivery sheet, route by route. */
+export async function renderCfPackingPdf(p: CfPacking): Promise<Buffer> {
+  const kg = p.drops.reduce((n, d) => n + d.kg, 0)
+  const s = await startSheet('Community food packing', p.date, `${plural(p.drops.length, 'drop')} · ${kgText(Math.round(kg * 100) / 100)}`)
+  if (!p.drops.length) s.para('No drops for this day.', { size: 11 })
+  const routes = [...new Set(p.drops.map((d) => d.route))]
+  for (const r of routes) {
+    const drops = p.drops.filter((d) => d.route === r)
+    const runners = [...new Set(drops.map((d) => d.runner).filter(Boolean))]
+    s.heading(r, `${plural(drops.length, 'drop')} · ${kgText(Math.round(drops.reduce((n, d) => n + d.kg, 0) * 100) / 100)}${runners.length ? ` · ${runners.join(', ')}` : ''}`)
+    s.table(
+      [{ label: '#', width: 0.6 }, { label: 'Feeder', width: 3.4 }, { label: 'Item', width: 1.6 }, { label: 'Kg', width: 1, align: 'right' }, { label: 'Pack', width: 3.4 }, { label: 'Done', width: 0.9, align: 'center' }],
+      drops.map((d, i) => [
+        String(i + 1),
+        { main: d.name, sub: [d.area, d.phone].filter(Boolean).join(' · '), link: d.mapUrl ? { text: 'Map', url: d.mapUrl } : undefined },
+        d.item,
+        { main: kgText(d.kg) },
+        {
+          main: d.packets ? [...d.packets.parts.map((x) => `${x.count} × ${x.size} kg`), d.packets.loose ? `${d.packets.loose} kg loose` : ''].filter(Boolean).join(' + ') : 'Loose',
+          sub: [d.pieces != null ? `${d.pieces} chicken pieces` : '', d.packingNote, d.late.length ? `Changed late: ${d.late.join('; ')}` : ''].filter(Boolean).join(' · ') || undefined,
+          bold: false,
+        },
+        d.deliveredAt ? '✓' : { box: true },
+      ]),
+    )
+  }
+  return s.finish()
+}

@@ -1,11 +1,14 @@
 // Staff logins: only the super admin sees this page. They add owners (everything except this page)
-// and staff (only Orders, Kitchen and/or Delivery), and can change, switch off or remove any login but their own.
+// and staff (only Orders, Kitchen, Delivery and/or the community food production, packing and runner sheets), and can change, switch off or remove any login but their own.
 import { api, empty, esc, getMe, icon, openForm, pageHead, refresh, save, toast, view } from '../lib.js'
 
 const AREAS = [
   { value: 'orders', label: 'Orders', note: 'see and update orders, notes and payments' },
   { value: 'kitchen', label: 'Kitchen', note: 'kitchen sheet and recipe cards' },
   { value: 'delivery', label: 'Delivery', note: 'delivery run: on the way, delivered, money collected' },
+  { value: 'cf_production', label: 'Community food production', note: 'production sheet and vessel recipe' },
+  { value: 'cf_packing', label: 'Community food packing', note: 'packing sheet for every route, tick deliveries' },
+  { value: 'cf_delivery', label: 'Community food delivery runner', note: 'only the drops you give them, tick delivered' },
 ]
 const areaLabel = (a) => AREAS.find((x) => x.value === a)?.label ?? a
 const areaOptions = AREAS.map((a) => ({ value: a.value, label: `${a.label}: ${a.note}` }))

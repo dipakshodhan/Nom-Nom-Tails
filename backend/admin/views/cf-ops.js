@@ -1,0 +1,107 @@
+// Community food: the production sheet (kitchen) and the packing & delivery sheet (packers, runners).
+import { api, ask, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, fmtDay, fmtTime, icon, isOwner, pageHead, plural, refresh, save, sharePdfButton, stat, todayIST, view } from '../lib.js'
+import { kg, qty } from './cf-lib.js'
+
+let prodDate = ''
+let packDate = ''
+let routeFilter = 'all'
+let assigning = false
+
+export async function cfProduction() {
+  prodDate ||= todayIST()
+  const p = await api(`/admin/community/production?date=${prodDate}`)
+  const lockBtn = p.locked
+    ? isOwner() ? `<button class="ghost" id="unlock">Unlock production</button>` : ''
+    : `<button class="primary" id="lock" style="width:100%">Lock ${esc(fmtDay(p.date))} production</button>`
+  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks for one day. All items cook together, split into the vessels.', sharePdfButton('share-pdf'))}
+    ${datePicker('pdate', p.date)}
+    ${p.total ? `<div class="stats">
+      ${stat('Total to cook', kg(p.total), plural(p.drops, 'drop'), 'hot')}
+      ${stat('Vessels', `${p.vessels.count} × ${num1(p.vessels.kgEach)} kg`, `of ${p.vessels.capacityKg} kg each`)}
+    </div>
+    ${p.lateChanges.length ? `<div class="callout warn">${icon('alert')}<div><b>${plural(p.lateChanges.length, 'change')} after production was locked:</b> ${p.lateChanges.map((c) => `${esc(c.spot)} ${esc(c.summary)}`).join('; ')}. Totals below include ${p.lateChanges.length === 1 ? 'it' : 'them'}.</div></div>` : ''}
+    <div class="card"><h2>By item</h2><div class="table-wrap"><table class="rows"><thead><tr><th>Item</th><th class="num">Kg</th><th class="num">Chicken pieces</th></tr></thead><tbody>
+      ${p.items.map((i) => `<tr><td><b>${esc(i.name)}</b><div class="muted">${esc(i.chickenNote)}</div></td><td class="num"><b>${num1(i.kg)}</b></td><td class="num">${i.pieces == null ? '<span class="muted">—</span>' : num1(i.pieces)}</td></tr>`).join('')}
+      <tr><td><b>Total</b></td><td class="num"><b>${num1(p.total)}</b></td><td class="num"><b>${p.items.some((i) => i.pieces != null) ? num1(p.items.reduce((n, i) => n + (i.pieces || 0), 0)) : ''}</b></td></tr>
+    </tbody></table></div>
+    ${p.items.some((i) => i.pieces == null) && isOwner() ? '<p class="muted" style="margin:8px 0 0">Set chicken pieces per kg for each item under Recipes &amp; costs to see piece counts.</p>' : ''}</div>
+    <div class="section-title"><h2>Recipe per vessel</h2><span class="muted">Whole day ÷ ${p.vessels.count}</span></div>
+    <div class="vessels">${Array.from({ length: p.vessels.count }, (_, n) => `<div class="vessel"><h3><span>Vessel ${n + 1}</span><span>${num1(p.vessels.kgEach)} kg</span></h3>
+      <span class="muted">of ${p.vessels.capacityKg} kg</span><div class="cap"><div style="width:${Math.min(100, Math.round((p.vessels.kgEach / p.vessels.capacityKg) * 100))}%"></div></div>
+      <table class="rows">${p.vessels.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num"><b>${qty(l.qty, l.unit)}</b></td></tr>`).join('')}</table></div>`).join('')}</div>
+    <div class="grid-2" style="margin-top:14px">
+      <div class="card"><h2>Whole day total</h2><table class="rows">${p.dayTotal.map((l) => `<tr><td>${esc(l.name)}</td><td class="num"><b>${qty(l.qty, l.unit)}</b></td></tr>`).join('')}</table></div>
+      <div class="card"><h2>${p.locked ? 'Production locked' : 'Lock production'}</h2>
+        <p class="muted">${p.locked ? `Locked ${esc(fmtTime(p.locked.at))}${p.locked.by ? ` by ${esc(p.locked.by)}` : ''}. Changes after this show as late on the packing sheet.` : 'Lock when cooking starts. Later calendar changes still save, but show as late on the packing sheet.'}</p>
+        <div style="margin-top:10px">${lockBtn}</div></div>
+    </div>
+    <details class="card" style="margin-top:14px"><summary><b>Recipe by item</b> <span class="muted">(for checking)</span></summary>
+      ${p.items.map((i) => `<h3 style="margin-top:12px">${esc(i.name)} · ${num1(i.kg)} kg</h3><table class="rows">${i.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${qty(l.qty, l.unit)}</td></tr>`).join('')}</table>`).join('')}
+    </details>`
+    : empty('Nothing to cook for this day.', '🍲')}`
+  bindDatePicker('pdate', p.date, (d) => { prodDate = d; refresh() })
+  bindSharePdf('share-pdf', `/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`)
+  const lock = (locked) => save(() => api('/admin/community/production/lock', { method: 'POST', body: { date: p.date, locked } }), locked ? 'Production locked' : 'Unlocked')
+  document.getElementById('lock')?.addEventListener('click', () => lock(true))
+  document.getElementById('unlock')?.addEventListener('click', () => lock(false))
+}
+
+const num1 = (n) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+const packText = (d) => {
+  const parts = d.packets ? [...d.packets.parts.map((x) => `${x.count} × ${num1(x.size)} kg`), d.packets.loose ? `${num1(d.packets.loose)} kg loose` : ''].filter(Boolean).join(' + ') : ''
+  return parts || 'Loose'
+}
+
+export async function cfPacking() {
+  packDate ||= todayIST()
+  const p = await api(`/admin/community/packing?date=${packDate}`)
+  const routes = [...new Map(p.drops.map((d) => [d.routeId ?? 'none', d.route])).entries()]
+  if (routeFilter !== 'all' && !routes.some(([id]) => id === routeFilter)) routeFilter = 'all'
+  const shown = p.drops.filter((d) => routeFilter === 'all' || (d.routeId ?? 'none') === routeFilter)
+  const doneCount = (list) => list.filter((d) => d.deliveredAt).length
+  const runnerSelect = (attrs, value) => `<select ${attrs}><option value="">No runner</option>${p.runners.map((r) => `<option value="${esc(r.id)}" ${r.id === value ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`
+  const card = (d, n) => `<div class="drop ${d.deliveredAt ? 'done' : ''}">
+      <div class="no">${d.deliveredAt ? icon('check') : n}</div>
+      <div><h3>${esc(d.name)}</h3><span class="muted">${esc([d.area, d.itemName].filter(Boolean).join(' · '))}${p.mine ? '' : d.runner ? ` · ${esc(d.runner)}` : ''}</span>
+        <div class="pack"><b>Pack:</b> ${esc(packText(d))}${d.packingNote ? ` · ${esc(d.packingNote)}` : ''}${d.pieces != null ? `<br><b>Chicken:</b> ${num1(d.pieces)} pieces` : ''}${d.notes ? `<br><span class="muted">${esc(d.notes)}</span>` : ''}</div>
+        ${d.late.length ? `<div class="late">Changed after lock: ${esc(d.late.join('; '))}</div>` : ''}</div>
+      <div class="kgbig">${num1(d.kg)}<small> kg</small></div>
+      <div class="acts">
+        <button class="small ${d.deliveredAt ? 'ok' : 'ghost'}" data-tick="${esc(d.spotId)}" data-on="${d.deliveredAt ? 0 : 1}">${icon('check')} ${d.deliveredAt ? `Delivered ${esc(new Date(d.deliveredAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }))}` : 'Mark delivered'}</button>
+        ${d.mapUrl ? `<a class="btn small ghost" href="${esc(d.mapUrl)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
+        ${d.phone ? contactButtons(d.phone) : ''}
+        ${assigning ? runnerSelect(`data-runner="${esc(d.spotId)}" aria-label="Runner for ${esc(d.name)}"`, d.runnerId) : ''}
+      </div></div>`
+  const groups = routes.filter(([id]) => routeFilter === 'all' || id === routeFilter).map(([id, name]) => {
+    const list = shown.filter((d) => (d.routeId ?? 'none') === id)
+    const runners = [...new Set(list.map((d) => d.runner).filter(Boolean))]
+    return `<div class="route-head"><h2>${esc(name)} <span class="muted" style="font-size:14px">${doneCount(list)}/${list.length} delivered · ${kg(list.reduce((n, d) => n + d.kg, 0))}${!p.mine && runners.length ? ` · ${esc(runners.join(', '))}` : ''}</span></h2>
+      ${assigning ? runnerSelect(`data-route-runner="${esc(id)}" aria-label="Runner for the whole route"`, '').replace('No runner', 'Give whole route to…') : ''}</div>
+      <div class="drops">${list.map((d, i) => card(d, i + 1)).join('')}</div>`
+  }).join('')
+  const totalKg = shown.reduce((n, d) => n + d.kg, 0)
+  view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each feeder, and who delivers it.', sharePdfButton('share-pdf'))}
+    ${datePicker('kdate', p.date)}
+    ${p.drops.length ? `${routes.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${routeFilter === 'all' ? 'on' : ''}" data-route="all">All <b>${doneCount(p.drops)}/${p.drops.length}</b></button>${routes.map(([id, name]) => {
+      const list = p.drops.filter((d) => (d.routeId ?? 'none') === id)
+      return `<button class="chip ${routeFilter === id ? 'on' : ''}" data-route="${esc(id)}">${esc(name)} <b>${doneCount(list)}/${list.length}</b></button>`
+    }).join('')}</div>` : ''}
+    <div class="stats">${stat(routeFilter === 'all' ? 'To pack' : routes.find(([id]) => id === routeFilter)?.[1] ?? '', kg(totalKg), plural(shown.length, 'drop'), 'hot')}${stat('Delivered', `${doneCount(shown)} of ${shown.length}`, kg(shown.filter((d) => d.deliveredAt).reduce((n, d) => n + d.kg, 0)) + ' handed over')}</div>
+    ${p.canAssign ? `<div class="toolbar"><button class="small ${assigning ? '' : 'ghost'}" id="assign">${assigning ? 'Done choosing runners' : 'Choose runners'}</button>${assigning ? '<span class="muted">Runners only see the drops you give them. Routes keep their usual runner unless you change it here for the day.</span>' : ''}</div>` : ''}
+    ${groups}` : empty(p.mine ? 'No drops given to you for this day.' : 'No drops for this day.', '🚚')}`
+  bindDatePicker('kdate', p.date, (d) => { packDate = d; refresh() })
+  bindSharePdf('share-pdf', `/admin/community/packing.pdf?date=${p.date}${routeFilter !== 'all' ? `&route=${encodeURIComponent(routeFilter)}` : ''}`, `community-packing-${p.date}.pdf`, `Packing ${p.date}`)
+  view().querySelectorAll('[data-route]').forEach((b) => (b.onclick = () => { routeFilter = b.dataset.route; refresh() }))
+  document.getElementById('assign')?.addEventListener('click', () => { assigning = !assigning; refresh() })
+  view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = async () => {
+    const on = b.dataset.on === '1'
+    if (!on && !ask('Mark this drop as not delivered?')) return
+    await save(() => api(`/admin/community/deliveries/${b.dataset.tick}/${p.date}`, { method: 'POST', body: { delivered: on } }), on ? 'Marked delivered' : 'Marked not delivered')
+  }))
+  const setRunner = (spotIds, runnerId) => save(() => api('/admin/community/deliveries/runner', { method: 'PUT', body: { date: p.date, spotIds, runnerId: runnerId || null } }), 'Runner saved')
+  view().querySelectorAll('[data-runner]').forEach((s) => (s.onchange = () => setRunner([s.dataset.runner], s.value)))
+  view().querySelectorAll('[data-route-runner]').forEach((s) => (s.onchange = () => {
+    if (!s.value) return
+    setRunner(p.drops.filter((d) => (d.routeId ?? 'none') === s.dataset.routeRunner).map((d) => d.spotId), s.value)
+  }))
+}
