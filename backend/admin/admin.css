@@ -839,3 +839,19 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-flash b { font: 800 34px/1.1 var(--display); }
 @keyframes s-flash { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .s-flash { animation-duration: .8s; } }
+.s-lang { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 6px; }
+.s-lang button { min-height: 40px; padding: 6px 14px; border-radius: 99px; background: #fff; color: var(--cocoa); border: 2px solid var(--line); font-size: 16px; }
+.s-lang button.on { background: var(--orange); border-color: var(--orange); color: var(--cocoa); }
+.s-lang button:hover { background: var(--peach-soft); }
+.s-lang button.on:hover { background: var(--orange); }
+.s-local { display: block; font-size: .85em; font-weight: 800; color: var(--orange-deep); }
+.s-recipe-row .s-local { display: inline; margin-left: 6px; }
+.s-small .s-local { display: inline; margin-left: 4px; }
+.s-modes { display: flex; gap: 8px; background: #fff; padding: 6px; border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 12px; }
+.s-modes button { flex: 1; min-height: 64px; border-radius: 16px; background: transparent; color: var(--muted); font: 800 22px/1 var(--display); gap: 8px; }
+.s-modes button span { font-size: 28px; }
+.s-modes button.on { background: var(--cocoa); color: #fff; }
+.s-modes button:hover { background: var(--peach-soft); }
+.s-modes button.on:hover { background: var(--cocoa); }
+.s-shop-row { grid-column: 1 / -1; background: #fffaf5; border: 2px dashed var(--orange); border-radius: 16px; padding: 10px 14px; font-size: 17px; }
+.s-shop-row small { display: block; color: var(--muted); font-weight: 700; font-size: 14px; }
