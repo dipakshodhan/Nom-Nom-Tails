@@ -413,3 +413,94 @@ describe('stopping, switching off and "no runner"', () => {
     assert.equal((await request(app).delete(`/api/admin/community/spots/${made.body.data.id}`).set(owner())).status, 409)
   })
 })
+
+describe('route planning: pins, best order, shop deliveries, inactive months', () => {
+  test('map links give pins; only Google Maps hosts are followed; short links are followed to the place', async () => {
+    const geo = await import('../src/geo.js')
+    assert.deepEqual(geo.pinFromText('https://www.google.com/maps/place/Hebbal/@13.0358,77.597,17z/data=!3d13.0361!4d77.5972'), { lat: 13.0361, lng: 77.5972 })
+    assert.deepEqual(geo.pinFromText('https://maps.google.com/?q=12.97,77.59'), { lat: 12.97, lng: 77.59 })
+    assert.deepEqual(geo.pinFromText('https://www.google.com/maps/search/13.01,+77.6'), { lat: 13.01, lng: 77.6 })
+    assert.equal(geo.pinFromText('https://maps.app.goo.gl/abc'), null)
+    assert.equal(geo.isMapsLink('https://evil.example/maps'), false)
+    assert.equal(geo.isMapsLink('http://maps.app.goo.gl/x'), false)
+    const seen: string[] = []
+    const fake = async (url: string) => {
+      seen.push(url)
+      return new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/X/@13.05,77.6,17z' } })
+    }
+    assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/abc', fake as any), { lat: 13.05, lng: 77.6 })
+    assert.equal(await geo.resolvePin('https://evil.example/abc', fake as any), null)
+    assert.equal(seen.length, 1)
+    // Best order beats a zig-zag.
+    const start = { lat: 13.0, lng: 77.6 }
+    const zig = [{ lat: 13.04, lng: 77.6 }, { lat: 13.01, lng: 77.6 }, { lat: 13.03, lng: 77.6 }, { lat: 13.02, lng: 77.6 }]
+    const order = geo.bestOrder(start, zig)
+    assert.deepEqual(order, [1, 3, 2, 0])
+    assert.ok(geo.pathKm(start, order.map((i) => zig[i])) < geo.pathKm(start, zig))
+  })
+
+  test('suggest uses only drops with food that day; applying keeps the other drops in their places; shop orders join the nearest route', async () => {
+    const day = addDays(today, 2)
+    const ra = (await request(app).post('/api/admin/community/routes').set(owner()).send({ name: 'Plan A', defaultRunnerId: id.prem })).body.data.id
+    const rb = (await request(app).post('/api/admin/community/routes').set(owner()).send({ name: 'Plan B' })).body.data.id
+    const mk = async (name: string, lat: number, routeId: string, rules: any[]) => {
+      const r = await request(app).post('/api/admin/community/spots').set(owner()).send({
+        name, area: 'Hebbal', routeId, itemId: id.classic, pricePaise: 3500, mapUrl: `https://www.google.com/maps/place/${encodeURIComponent(name)}/@${lat},77.6,17z`,
+        schedule: { startDate: today, rules },
+      })
+      assert.equal(r.status, 201, JSON.stringify(r.body))
+      return r.body.data.id as string
+    }
+    const far = await mk('Far', 13.04, ra, [{ kind: 'DAILY', kg: 2 }])
+    const none = await mk('Nothing today', 13.02, ra, [])
+    const near = await mk('Near', 13.01, ra, [{ kind: 'DAILY', kg: 3 }])
+    const mid = await mk('Mid', 13.03, ra, [{ kind: 'DAILY', kg: 1 }])
+    const other = await mk('Other road', 12.5, rb, [{ kind: 'DAILY', kg: 1 }])
+    await request(app).put('/api/admin/community/kitchen').set(owner()).send({ mapUrl: 'https://maps.google.com/?q=13.0,77.6' }).expect(200)
+    const pins = (await request(app).post('/api/admin/community/pins').set(owner())).body.data
+    assert.equal(pins.found, 5)
+    // A shop order for the day near "Mid": it goes on Plan A, right after Mid.
+    const u = (await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Shop Buyer', 'buyer@example.com', 'x', 'CUSTOMER') RETURNING id`)).rows[0].id
+    const order = (await pool.query(
+      `INSERT INTO orders (user_id, delivery_date, address, total_amount, paid_amount, payment_status, status) VALUES ($1, $2, $3, 25000, 0, 'UNSETTLED', 'CONFIRMED') RETURNING id`,
+      [u, day, { line1: '1 Main Rd', city: 'Bengaluru', pin: '560024', phone: '9000000002', lat: 13.031, lng: 77.6 }],
+    )).rows[0].id
+
+    const r = (await request(app).get(`/api/admin/community/routes?date=${day}`).set(owner())).body.data
+    assert.equal(r.kitchen.set, true)
+    const shop = r.shop.find((x: any) => x.id === order)
+    assert.equal(shop.routeId, ra)
+    assert.equal(shop.placed, false)
+    assert.equal(r.spots.find((s: any) => s.id === none).monthKg, 0) // inactive this month
+    assert.equal(r.spots.find((s: any) => s.id === far).pinned, true)
+
+    const s = (await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).body.data
+    assert.deepEqual(s.stops.map((x: any) => x.name), ['Near', 'Mid', 'Shop Buyer', 'Far'])
+    assert.ok(s.kmSuggested < s.kmNow)
+    await request(app).put(`/api/admin/community/routes/${ra}/order`).set(owner()).send({ date: day, keys: s.stops.map((x: any) => x.key) }).expect(204)
+    const order2 = (await pool.query('SELECT name FROM cf_spots WHERE route_id = $1 ORDER BY drop_order', [ra])).rows.map((x) => x.name)
+    assert.deepEqual(order2, ['Near', 'Nothing today', 'Mid', 'Far']) // "Nothing today" kept its place
+    const again = (await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).body.data
+    assert.equal(again.kmSuggested, again.kmNow)
+    assert.deepEqual(again.stops.map((x: any) => x.was), [1, 2, 3, 4])
+
+    // The runner of Plan A sees the shop stop and can mark it delivered, collecting the cash.
+    const mine = (await request(app).get(`/api/admin/community/packing?date=${day}`).set(auth(t.prem))).body.data
+    const stop = mine.shop.find((x: any) => x.id === order)
+    assert.ok(stop, 'shop stop on the runner list')
+    assert.equal(stop.amountDue, 25000)
+    assert.equal((await request(app).get(`/api/admin/community/packing?date=${day}`).set(auth(t.yuvraj))).body.data.shop.length, 0)
+    const done = await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'DELIVERED', paidAmount: 25000, paymentMethod: 'CASH' })
+    assert.equal(done.status, 200, JSON.stringify(done.body))
+    assert.equal((await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'CANCELLED' })).status, 403)
+
+    // The owner moves the shop stop to Plan B.
+    await request(app).put('/api/admin/community/shop-stops').set(owner()).send({ date: day, kind: 'order', id: order, routeId: rb }).expect(204)
+    const moved = (await request(app).get(`/api/admin/community/routes?date=${day}`).set(owner())).body.data.shop.find((x: any) => x.id === order)
+    assert.equal(moved.routeId, rb)
+    assert.equal(moved.placed, true)
+    assert.ok(other)
+    // Staff can't plan routes.
+    assert.equal((await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(auth(t.prem))).status, 403)
+  })
+})

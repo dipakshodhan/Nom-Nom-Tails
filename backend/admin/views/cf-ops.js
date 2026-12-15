@@ -1,5 +1,5 @@
 // Community food: the production sheet (kitchen) and the packing & delivery sheet (packers, runners).
-import { api, ask, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, fmtDay, fmtTime, icon, isOwner, pageHead, plural, refresh, save, sharePdfButton, stat, todayIST, view } from '../lib.js'
+import { api, ask, bindDatePicker, rupees, bindSharePdf, contactButtons, datePicker, empty, esc, fmtDay, fmtTime, icon, isOwner, pageHead, plural, refresh, save, sharePdfButton, stat, todayIST, view } from '../lib.js'
 import { kg, qty } from './cf-lib.js'
 
 let prodDate = ''
@@ -55,10 +55,23 @@ const packText = (d) => {
 export async function cfPacking() {
   packDate ||= todayIST()
   const p = await api(`/admin/community/packing?date=${packDate}`)
-  const routes = [...new Map(p.drops.map((d) => [d.routeId ?? 'none', d.route])).entries()]
+  const shopAll = p.shop ?? []
+  const routes = [...new Map([...p.drops, ...shopAll].map((d) => [d.routeId ?? 'none', d.route])).entries()]
   if (routeFilter !== 'all' && !routes.some(([id]) => id === routeFilter)) routeFilter = 'all'
   const shown = p.drops.filter((d) => routeFilter === 'all' || (d.routeId ?? 'none') === routeFilter)
-  const doneCount = (list) => list.filter((d) => d.deliveredAt).length
+  const shopShown = shopAll.filter((d) => routeFilter === 'all' || (d.routeId ?? 'none') === routeFilter)
+  const doneCount = (list) => list.filter((d) => d.deliveredAt || d.delivered).length
+  // Home pet food (shop) delivery riding on this route: hand over the order, collect any money due.
+  const shopCard = (d, n) => `<div class="drop shop ${d.delivered ? 'done' : ''}">
+      <div class="no">${d.delivered ? icon('check') : n}</div>
+      <div><h3>${esc(d.name)} <span class="pill orange">Shop</span></h3><span class="muted">${esc(d.address || d.area)}${p.mine ? '' : d.runner ? ` · ${esc(d.runner)}` : ''}</span>
+        <div class="pack"><b>Hand over:</b> ${esc(d.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}`).join(', '))}${d.amountDue ? `<br><b>Collect:</b> ${rupees(d.amountDue)}` : '<br><span class="muted">Paid</span>'}</div></div>
+      <div class="kgbig">${d.amountDue ? `<small>₹</small>${Math.round(d.amountDue / 100)}` : ''}</div>
+      <div class="acts">
+        ${d.delivered ? `<button class="small ok" disabled>${icon('check')} Delivered</button>` : `<button class="small ghost" data-shopdone="${esc(d.kind)}|${esc(d.id)}|${d.amountDue}|${d.totalAmount}">${icon('check')} Delivered</button>`}
+        ${d.mapUrl ? `<a class="btn small ghost" href="${esc(d.mapUrl)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
+        ${d.phone ? contactButtons(d.phone) : ''}
+      </div></div>`
   const runnerSelect = (attrs, value) => `<select ${attrs}><option value="">No runner</option>${p.runners.map((r) => `<option value="${esc(r.id)}" ${r.id === value ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>`
   const card = (d, n) => `<div class="drop ${d.deliveredAt ? 'done' : ''}">
       <div class="no">${d.deliveredAt ? icon('check') : n}</div>
@@ -74,15 +87,17 @@ export async function cfPacking() {
       </div></div>`
   const groups = routes.filter(([id]) => routeFilter === 'all' || id === routeFilter).map(([id, name]) => {
     const list = shown.filter((d) => (d.routeId ?? 'none') === id)
-    const runners = [...new Set(list.map((d) => d.runner).filter(Boolean))]
-    return `<div class="route-head"><h2>${esc(name)} <span class="muted" style="font-size:14px">${doneCount(list)}/${list.length} delivered · ${kg(list.reduce((n, d) => n + d.kg, 0))}${!p.mine && runners.length ? ` · ${esc(runners.join(', '))}` : ''}</span></h2>
+    const shopHere = shopShown.filter((d) => (d.routeId ?? 'none') === id)
+    const both = [...list.map((d) => ({ d, pos: d.dropOrder, shop: false })), ...shopHere.map((d) => ({ d, pos: d.pos, shop: true }))].sort((a, b) => a.pos - b.pos || (a.shop ? 1 : -1))
+    const runners = [...new Set([...list, ...shopHere].map((d) => d.runner).filter(Boolean))]
+    return `<div class="route-head"><h2>${esc(name)} <span class="muted" style="font-size:14px">${doneCount([...list, ...shopHere])}/${list.length + shopHere.length} delivered · ${kg(list.reduce((n, d) => n + d.kg, 0))}${!p.mine && runners.length ? ` · ${esc(runners.join(', '))}` : ''}</span></h2>
       ${assigning ? runnerSelect(`data-route-runner="${esc(id)}" aria-label="Runner for the whole route"`, '').replace('No runner', 'Give whole route to…') : ''}</div>
-      <div class="drops">${list.map((d, i) => card(d, i + 1)).join('')}</div>`
+      <div class="drops">${both.map((x, i) => (x.shop ? shopCard(x.d, i + 1) : card(x.d, i + 1))).join('')}</div>`
   }).join('')
   const totalKg = shown.reduce((n, d) => n + d.kg, 0)
   view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each customer, and who delivers it.', sharePdfButton('share-pdf'))}
     ${datePicker('kdate', p.date)}
-    ${p.drops.length ? `${routes.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${routeFilter === 'all' ? 'on' : ''}" data-route="all">All <b>${doneCount(p.drops)}/${p.drops.length}</b></button>${routes.map(([id, name]) => {
+    ${p.drops.length || shopAll.length ? `${routes.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${routeFilter === 'all' ? 'on' : ''}" data-route="all">All <b>${doneCount(p.drops)}/${p.drops.length}</b></button>${routes.map(([id, name]) => {
       const list = p.drops.filter((d) => (d.routeId ?? 'none') === id)
       return `<button class="chip ${routeFilter === id ? 'on' : ''}" data-route="${esc(id)}">${esc(name)} <b>${doneCount(list)}/${list.length}</b></button>`
     }).join('')}</div>` : ''}
@@ -91,6 +106,14 @@ export async function cfPacking() {
     ${groups}` : empty(p.mine ? 'No drops given to you for this day.' : 'No drops for this day.', '🚚')}`
   bindDatePicker('kdate', p.date, (d) => { packDate = d; refresh() })
   bindSharePdf('share-pdf', `/admin/community/packing.pdf?date=${p.date}${routeFilter !== 'all' ? `&route=${encodeURIComponent(routeFilter)}` : ''}`, `community-packing-${p.date}.pdf`, `Packing ${p.date}`)
+  view().querySelectorAll('[data-shopdone]').forEach((b) => (b.onclick = async () => {
+    const [kind, id, due, total] = b.dataset.shopdone.split('|')
+    const collect = kind === 'order' && Number(due) > 0
+    if (collect && !ask(`Delivered and collected ${rupees(Number(due))} in cash? (If paid by UPI, record it under Orders instead.)`)) return
+    await save(() => (kind === 'order'
+      ? api(`/admin/orders/${id}`, { method: 'PATCH', body: collect ? { status: 'DELIVERED', paidAmount: Number(total), paymentMethod: 'CASH' } : { status: 'DELIVERED' } })
+      : api(`/admin/subscription-deliveries/${id}/${p.date}`, { method: 'PUT', body: { status: 'DELIVERED' } })), 'Marked delivered')
+  }))
   view().querySelectorAll('[data-route]').forEach((b) => (b.onclick = () => { routeFilter = b.dataset.route; refresh() }))
   document.getElementById('assign')?.addEventListener('click', () => { assigning = !assigning; refresh() })
   view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = async () => {

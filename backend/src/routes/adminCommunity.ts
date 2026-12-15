@@ -10,6 +10,7 @@ import {
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
+import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, suggest } from '../communityRoutes.js'
 
 /**
  * Community dog food section of the admin (/api/admin/community). Owner only, except the staff
@@ -70,10 +71,24 @@ adminCommunityRouter.post('/community/production/lock', async (req, res) => {
 // ================================================================ packing and delivery (staff: cf_packing, cf_delivery)
 
 async function packingFor(req: Request, d: string) {
-  const p = await packing(d)
+  const [p, plan, routes] = await Promise.all([packing(d), dayPlan(d), query('SELECT id, name, default_runner_id FROM cf_routes')])
+  // Shop (home pet food) deliveries ride with the runner of the community drop just before them on the route.
+  const routeById = new Map(routes.map((r) => [r.id, r]))
+  const runnerName = new Map(p.runners.map((u) => [u.id, u.name]))
+  const shop = plan.shop.map((x) => {
+    const before = p.drops.filter((dr) => dr.routeId === x.routeId && dr.dropOrder <= x.pos).sort((a, b) => b.dropOrder - a.dropOrder)[0]
+    const runnerId = before ? before.runnerId : (x.routeId ? routeById.get(x.routeId)?.default_runner_id ?? null : null)
+    return {
+      kind: x.shopKind, id: x.id, key: x.key, name: x.name, area: x.area, address: x.address, phone: x.phone, mapUrl: x.mapUrl,
+      routeId: x.routeId, route: x.routeId ? routeById.get(x.routeId)?.name ?? 'No route' : 'No route', pos: x.pos,
+      items: x.items ?? [], amountDue: x.amountDue ?? 0, totalAmount: x.totalAmount ?? 0, status: x.status, delivered: x.status === 'DELIVERED',
+      runnerId, runner: runnerId ? runnerName.get(runnerId) ?? 'Removed login' : null,
+    }
+  })
   // A runner without the packing sheet sees only the drops given to them.
-  if (!hasArea(req, 'cf_packing')) p.drops = p.drops.filter((x) => x.runnerId === req.user!.id)
-  return { ...p, mine: !hasArea(req, 'cf_packing'), canAssign: isOwner(req) }
+  const mine = !hasArea(req, 'cf_packing')
+  if (mine) p.drops = p.drops.filter((x) => x.runnerId === req.user!.id)
+  return { ...p, shop: mine ? shop.filter((x) => x.runnerId === req.user!.id) : shop, mine, canAssign: isOwner(req) }
 }
 
 adminCommunityRouter.get('/community/packing', async (req, res) => ok(res, await packingFor(req, qDate(req))))
@@ -121,12 +136,52 @@ adminCommunityRouter.put('/community/deliveries/runner', async (req, res) => {
 
 // ================================================================ routes (owner)
 
-adminCommunityRouter.get('/community/routes', async (_req, res) => {
-  const [routes, spots] = await Promise.all([query('SELECT * FROM cf_routes ORDER BY sort, lower(name)'), loadSpots()])
+adminCommunityRouter.get('/community/routes', async (req, res) => {
+  const d = qDate(req, addDays(todayIST(), 1))
+  const [routes, spots, plan, kitchen, mkg] = await Promise.all([
+    query('SELECT * FROM cf_routes ORDER BY sort, lower(name)'),
+    loadSpots(),
+    dayPlan(d),
+    setting('kitchen', NO_KITCHEN),
+    monthKg(monthOf(d)),
+  ])
+  const dayKg = new Map(plan.stops.filter((x) => x.kind === 'spot').map((x) => [x.id, x.kg ?? 0]))
   ok(res, {
+    date: d,
+    kitchen: { mapUrl: kitchen.mapUrl, set: !!kitchenPin(kitchen) },
     routes: routes.map((r) => ({ id: r.id, name: r.name, sort: r.sort, defaultRunnerId: r.default_runner_id, isActive: r.is_active })),
-    spots: spots.map((s) => ({ id: s.id, name: s.name, area: s.area, routeId: s.route_id, dropOrder: s.drop_order, isActive: s.is_active })),
+    spots: spots.map((s) => ({
+      id: s.id, name: s.name, area: s.area, routeId: s.route_id, dropOrder: s.drop_order, isActive: s.is_active,
+      kg: dayKg.get(s.id) ?? 0, monthKg: mkg.get(s.id) ?? 0, hasLink: !!s.map_url, pinned: s.lat != null, pinTried: !!s.map_url && s.pin_from === s.map_url,
+    })),
+    shop: plan.shop.map((x) => ({ key: x.key, kind: x.shopKind, id: x.id, name: x.name, area: x.area, routeId: x.routeId, pos: x.pos, placed: x.placed, pinned: !!x.pin, items: x.items, amountDue: x.amountDue })),
   })
+})
+
+// Route planning: kitchen (start point), map pins, suggested order for a day, shop stops on routes.
+adminCommunityRouter.put('/community/kitchen', async (req, res) => {
+  const b = parse(z.object({ mapUrl: z.union([z.literal(''), webLink]) }), req.body)
+  const k = await saveKitchen(b.mapUrl)
+  if (!k) throw badRequest("Couldn't read a place from that link. Open the kitchen in Google Maps, tap Share, and paste that link.")
+  ok(res, { mapUrl: k.mapUrl, set: !!kitchenPin(k) })
+})
+adminCommunityRouter.post('/community/pins', async (_req, res) => ok(res, await ensurePins()))
+adminCommunityRouter.get('/community/routes/:id/suggest', async (req, res) => {
+  const routeId = req.params.id === 'none' ? null : req.params.id
+  if (routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [routeId]))) throw notFound('Route not found')
+  ok(res, await suggest(routeId, qDate(req, addDays(todayIST(), 1))))
+})
+adminCommunityRouter.put('/community/routes/:id/order', async (req, res) => {
+  const b = parse(z.object({ date, keys: z.array(z.string().max(80)).max(1000) }), req.body)
+  const routeId = req.params.id === 'none' ? null : req.params.id
+  if (routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [routeId]))) throw notFound('Route not found')
+  await applyOrder(routeId, b.date, b.keys)
+  noContent(res)
+})
+adminCommunityRouter.put('/community/shop-stops', async (req, res) => {
+  const b = parse(z.object({ date, kind: z.enum(['order', 'subscription']), id: z.string().max(80), routeId: z.string().nullable() }), req.body)
+  if (!(await placeShopStop(b.date, b.kind, b.id, b.routeId))) throw badRequest('Pick a route')
+  noContent(res)
 })
 
 const routeBody = z.object({ name: text(60).min(1, 'Name the route'), defaultRunnerId: z.string().nullable().optional(), isActive: z.boolean().optional() })
@@ -194,7 +249,7 @@ adminCommunityRouter.get('/community/feeders', async (_req, res) => {
     query(`SELECT id, name FROM users WHERE is_active AND (role = 'ADMIN' OR (role = 'STAFF' AND 'cf_delivery' = ANY(staff_access))) ORDER BY lower(name)`),
   ])
   // Today's kg as production and packing see it: day changes included, switched-off spots and bills at 0.
-  const effective = await loadSchedule(today, today)
+  const [effective, mkg] = await Promise.all([loadSchedule(today, today), monthKg(monthOf(today))])
   const spotJson = (s: any) => {
     const mine = rules.filter((r) => r.spot_id === s.id)
     const current = mine.filter((r) => r.start_date <= today).map((r) => r.start_date).sort().pop()
@@ -205,6 +260,8 @@ adminCommunityRouter.get('/community/feeders', async (_req, res) => {
       dropOrder: s.drop_order, itemId: s.item_id, pricePaise: s.price_paise, packetSizes: (s.packet_sizes ?? []).map(Number), packingNote: s.packing_note,
       notes: s.notes, isActive: s.is_active, schedule: active.map(ruleJson), upcoming: upcoming.map(ruleJson),
       todayKg: effective.kg(s.id, today),
+      // No kg booked this month: inactive for the month (comes back by itself once it has an order).
+      monthKg: mkg.get(s.id) ?? 0,
     }
   }
   ok(res, {

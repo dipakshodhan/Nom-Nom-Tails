@@ -20,7 +20,7 @@ export async function cfCalendar() {
   // The grid is redrawn on its own when searching or filtering, so the search box (and the phone keyboard) stays put.
   const gridHtml = () => {
     const q = search.trim().toLowerCase()
-    const rows = c.rows.filter((r) => (!q || `${r.name} ${r.area} ${r.account}`.toLowerCase().includes(q)) && (!routeF || r.route === routeF) && (!itemF || r.item === itemF) && (!hideEmpty || r.kg > 0 || r.isActive))
+    const rows = c.rows.filter((r) => (!q || `${r.name} ${r.area} ${r.account}`.toLowerCase().includes(q)) && (!routeF || r.route === routeF) && (!itemF || r.item === itemF) && (!hideEmpty || r.kg > 0))
     const head = `<th class="name">Customer</th>${c.dates.map((d, i) => `<th class="${i === ti ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}<th>Kg</th><th>Days</th>`
     const body = rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${esc([r.item, r.route, r.area].filter(Boolean).join(' · '))}</small></td>
       ${r.days.map((x, i) => `<td class="${[i === ti ? 'today' : '', x.o ? 'ov' : '', !x.kg ? 'zero' : '', c.closed ? 'closed' : ''].join(' ')}"><button type="button" data-cell="${esc(r.spotId)}|${i}" aria-label="${esc(r.name)} ${esc(c.dates[i])}: ${x.kg} kg">${x.kg ? num(x.kg) : '·'}</button></td>`).join('')}
@@ -41,7 +41,7 @@ export async function cfCalendar() {
     <div class="toolbar"><input id="q" placeholder="Search customer or area" value="${esc(search)}">
       <select id="rf"><option value="">All routes</option>${routes.map((r) => `<option ${r === routeF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <select id="itf"><option value="">All items</option>${items.map((r) => `<option ${r === itemF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
-      <label class="check"><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide switched off</label></div>
+      <label class="check"><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide inactive (no orders this month)</label></div>
     <div class="card cf-scroll" id="cgrid" style="padding:0">${gridHtml()}</div>
     <div class="card" style="margin-top:14px"><h2>Recent changes</h2>
       ${c.changes.length ? `<table class="rows">${c.changes.slice(0, 15).map((x) => `<tr><td><b>${esc(x.spot)}</b> ${x.late ? '<span class="pill warn">After lock</span>' : ''}<div class="muted">${esc(fmtDay(x.from))}${x.to && x.to !== x.from ? ` to ${esc(fmtDay(x.to))}` : x.to ? '' : ' onwards'} · ${esc(x.summary)}</div></td><td class="num muted">${esc(fmtTime(x.at))}${x.by ? `<br>${esc(x.by)}` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">No changes yet.</p>'}</div>`
