@@ -269,6 +269,24 @@ describe('import from the sheet', () => {
     const bills = (await request(app).get(`/api/admin/community/bills?month=${cur}`).set(owner())).body.data
     assert.equal(bills.rows.find((x: any) => x.name === 'Fazal').broughtForwardPaise, 652500)
   })
+
+  test('staff payroll tab: staff, salary, absences; someone with no marks is not working', async () => {
+    const n = cf.daysInMonth(cur)
+    const r = await request(app).post('/api/admin/community/import').set(owner()).send({
+      month: cur,
+      staff: [
+        { name: 'Eshwar', role: 'Admin and Food Production', salaryPaise: 3500000, days: Array.from({ length: n }, (_, i) => (i === 1 ? 'A' : i === 2 ? 'H' : 'P')) },
+        { name: 'Gowtham', role: 'Packing and Delivery', salaryPaise: 2000000, days: Array.from({ length: n }, () => '') },
+      ],
+    })
+    assert.equal(r.status, 200, JSON.stringify(r.body))
+    assert.equal(r.body.data.staff, 2)
+    assert.equal(r.body.data.absences, 2)
+    const p = (await request(app).get(`/api/admin/community/payroll?month=${cur}`).set(owner())).body.data
+    const e = p.rows.find((x: any) => x.name === 'Eshwar')
+    assert.equal(e.absences, 1.5)
+    assert.ok(!p.rows.some((x: any) => x.name === 'Gowtham'))
+  })
 })
 
 describe('purchasing, stock and payroll', () => {
@@ -297,7 +315,7 @@ describe('purchasing, stock and payroll', () => {
     await request(app).put('/api/admin/community/attendance').set(owner()).send({ staffId: s.body.data.id, date: first, status: 'A' })
     await request(app).post('/api/admin/community/staff-payments').set(owner()).send({ staffId: s.body.data.id, month: cur, paidOn: first, amountPaise: 200000, kind: 'ADVANCE' })
     const p = (await request(app).get(`/api/admin/community/payroll?month=${cur}`).set(owner())).body.data
-    const v = p.rows[0]
+    const v = p.rows.find((x: any) => x.id === s.body.data.id)
     const daysSoFar = Number(today.slice(8))
     assert.equal(v.absences, 1)
     assert.equal(v.earnedPaise, Math.round((2500000 / p.days) * (daysSoFar - 1)))

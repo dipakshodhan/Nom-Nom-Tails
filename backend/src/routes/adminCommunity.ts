@@ -862,8 +862,11 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
       month,
       rows: z.array(z.object({
         name: text(100).min(1), area: text(100).default(''), phone: text(20).default(''), item: text(60).default(''), route: text(60).default(''),
-        packing: text(200).default(''), pricePaise: paise.default(0), mapUrl: text(500).default(''), days: z.array(z.number().min(0).max(5000).nullable()).max(31),
+        packing: text(200).default(''), pricePaise: paise.default(0), mapUrl: text(500).default(''), notes: text(500).default(''), days: z.array(z.number().min(0).max(5000).nullable()).max(31),
       })).max(1000).default([]),
+      staff: z.array(z.object({
+        name: text(80).min(1), role: text(80).default(''), salaryPaise: paise.default(0), days: z.array(z.enum(['P', 'A', 'H', ''])).max(31).default([]),
+      })).max(200).default([]),
       balances: z.array(z.object({ name: text(100).min(1), amountPaise: z.number().int() })).max(1000).default([]),
       payments: z.array(z.object({ name: text(100).min(1), paidOn: date, amountPaise: z.number().int().refine((v) => v !== 0), method: text(30).default('UPI'), reference: text(100).default(''), notes: text(300).default('') })).max(5000).default([]),
     }),
@@ -873,7 +876,7 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
   const dim = daysInMonth(b.month)
   const items = await loadItems()
   const itemByCode = new Map(items.map((i) => [i.code, i]))
-  const summary = { spotsAdded: 0, spotsUpdated: 0, schedules: 0, dayChanges: 0, routes: 0, balances: 0, payments: 0, skippedPayments: 0, unknown: [] as string[] }
+  const summary = { staff: 0, absences: 0, spotsAdded: 0, spotsUpdated: 0, schedules: 0, dayChanges: 0, routes: 0, balances: 0, payments: 0, skippedPayments: 0, unknown: [] as string[] }
   await tx(async (db) => {
     const routeId = async (name: string) => {
       if (!name) return null
@@ -894,17 +897,17 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
         let account = await one('SELECT id FROM cf_accounts WHERE lower(name) = lower($1)', [row.name], db)
         account ??= await one(`INSERT INTO cf_accounts (name, phone, opening_month) VALUES ($1,$2,$3) RETURNING id`, [row.name, row.phone, b.month], db)
         spot = await one(
-          `INSERT INTO cf_spots (account_id, name, area, phone, map_url, route_id, drop_order, item_id, price_paise, packet_sizes, packing_note)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-          [account!.id, row.name, row.area, row.phone, row.mapUrl, rid, order, item.id, row.pricePaise, sizes, row.packing],
+          `INSERT INTO cf_spots (account_id, name, area, phone, map_url, route_id, drop_order, item_id, price_paise, packet_sizes, packing_note, notes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
+          [account!.id, row.name, row.area, row.phone, row.mapUrl, rid, order, item.id, row.pricePaise, sizes, row.packing, row.notes],
           db,
         )
         summary.spotsAdded++
       } else {
         await query(
           `UPDATE cf_spots SET area = $2, phone = COALESCE(NULLIF($3, ''), phone), map_url = COALESCE(NULLIF($4, ''), map_url), route_id = $5, drop_order = $6,
-             item_id = $7, price_paise = $8, packet_sizes = $9, packing_note = $10 WHERE id = $1`,
-          [spot.id, row.area, row.phone, row.mapUrl, rid, order, item.id, row.pricePaise, sizes, row.packing],
+             item_id = $7, price_paise = $8, packet_sizes = $9, packing_note = $10, notes = COALESCE(NULLIF($11, ''), notes) WHERE id = $1`,
+          [spot.id, row.area, row.phone, row.mapUrl, rid, order, item.id, row.pricePaise, sizes, row.packing, row.notes],
           db,
         )
         summary.spotsUpdated++
@@ -959,6 +962,29 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
         db,
       )
       summary.payments++
+    }
+    // Staff Payroll tab: staff by name, salary and role; absences (A) and half days (H). Blank days count as present,
+    // but someone with no marks at all this month is treated as not working (left before the month).
+    const days = datesBetween(monthStart(b.month), monthEnd(b.month))
+    for (const st of b.staff) {
+      const worked = st.days.some((d) => d !== '')
+      let row = await one('SELECT id FROM cf_staff WHERE lower(name) = lower($1)', [st.name], db)
+      if (row) await query('UPDATE cf_staff SET role = COALESCE(NULLIF($2, \'\'), role), salary_paise = $3 WHERE id = $1', [row.id, st.role, st.salaryPaise], db)
+      else {
+        row = await one(
+          `INSERT INTO cf_staff (name, role, salary_paise, joined_on, left_on, sort) VALUES ($1,$2,$3,$4,$5, COALESCE((SELECT max(sort) + 1 FROM cf_staff), 0)) RETURNING id`,
+          [st.name, st.role, st.salaryPaise, monthStart(b.month), worked ? null : addDays(monthStart(b.month), -1)],
+          db,
+        )
+      }
+      summary.staff++
+      for (const [i, d] of days.entries()) {
+        const mark = st.days[i] ?? ''
+        if (mark === 'A' || mark === 'H') {
+          await query(`INSERT INTO cf_attendance (staff_id, date, status) VALUES ($1,$2,$3) ON CONFLICT (staff_id, date) DO UPDATE SET status = EXCLUDED.status`, [row!.id, d, mark], db)
+          summary.absences++
+        } else if (mark === 'P') await query('DELETE FROM cf_attendance WHERE staff_id = $1 AND date = $2', [row!.id, d], db)
+      }
     }
   })
   summary.unknown = [...new Set(summary.unknown)]

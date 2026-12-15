@@ -30,7 +30,7 @@ export async function cfBills() {
       ${stat('Received', money(b.totals.receivedPaise), plural(b.totals.payments, 'payment'))}
       ${stat('Outstanding', money(b.totals.outstandingPaise), `${counts.PENDING} pending · ${counts.PARTIAL} partial`, 'hot')}
     </div>
-    <div class="toolbar"><input id="q" placeholder="Search feeder" value="${esc(billSearch)}"></div>
+    <div class="toolbar"><input id="q" placeholder="Search customer" value="${esc(billSearch)}"></div>
     <div class="chips" style="margin-bottom:12px">${['ALL', 'PENDING', 'PARTIAL', 'PAID', 'CREDIT', 'FREE'].map((k) => `<button class="chip ${billFilter === k ? 'on' : ''}" data-f="${k}">${k === 'ALL' ? 'All' : STATUS[k][0]} <b>${k === 'ALL' ? b.rows.length : counts[k]}</b></button>`).join('')}</div>
     ${rows.length ? `<div class="table-wrap stack cf-bills"><table class="rows"><thead><tr><th>Bill</th><th class="num">Kg</th><th class="num">This month</th><th class="num">Brought fwd</th><th class="num">Received</th><th class="num">Balance</th><th></th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td><a href="#" data-open="${esc(r.accountId)}"><b>${esc(r.name)}</b></a> ${statusPill(r.status)}<div class="muted">${esc(r.areas.join(', '))}${r.spots > 1 ? ` · ${r.spots} spots` : ''}</div>

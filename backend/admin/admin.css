@@ -649,3 +649,33 @@ td a[data-edit]:hover { text-decoration: underline; }
   .stack td.cf-pc { display: none; }
   .cf-bills .item-actions { justify-content: flex-start !important; }
 }
+
+/* Shop / Community food switch and the community page strip: one tap between sections. */
+.section-switch { display: flex; gap: 4px; margin: 10px 16px 0; padding: 4px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); }
+.section-switch a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 10px; font-weight: 800; font-size: 14px; color: var(--muted); text-decoration: none; }
+.section-switch a .i { width: 18px; height: 18px; }
+.section-switch a.on { background: var(--cocoa); color: #fff; }
+.cf-strip {
+  position: sticky; top: calc(env(safe-area-inset-top) + 47px); z-index: 4; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  padding: 10px 16px; background: rgba(255, 246, 238, .94); backdrop-filter: blur(10px);
+}
+.cf-strip::-webkit-scrollbar { display: none; }
+.cf-strip a {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow);
+  font-weight: 700; font-size: 14px; color: var(--cocoa); text-decoration: none; white-space: nowrap;
+}
+.cf-strip a .i { width: 18px; height: 18px; color: var(--orange-deep); }
+.cf-strip a.on { background: var(--orange); color: #fff; }
+.cf-strip a.on .i { color: #fff; }
+.section-switch[hidden], .cf-strip[hidden] { display: none; }
+.cf-strip:not([hidden]) + main { padding-top: 6px; }
+@media (min-width: 900px) {
+  .section-switch { margin: 20px 32px 0 272px; max-width: 380px; }
+  .cf-strip { top: 0; margin-left: 240px; padding: 12px 32px; gap: 5px; }
+  .cf-strip a { padding: 7px 10px; font-size: 13px; gap: 5px; }
+  .cf-strip:not([hidden]) + main { padding-top: 12px; }
+}
+@media (min-width: 1420px) {
+  .section-switch { margin-left: calc(max(240px, calc((100vw - 1180px) / 2)) + 32px); }
+  .cf-strip { margin-left: max(240px, calc((100vw - 1180px) / 2)); max-width: 1180px; }
+}

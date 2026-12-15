@@ -125,7 +125,7 @@ export async function cfDashboard() {
         <tr><td>Food sales</td><td class="num">${money(d.pnl.salesPaise)}</td></tr><tr><td>Ingredients, packaging, firewood, other</td><td class="num">−${money(d.pnl.ingredientsPaise)}</td></tr>
         <tr><td>Staff payroll</td><td class="num">−${money(d.pnl.payrollPaise)}</td></tr>
         <tr><td><b>Net profit</b></td><td class="num"><b>${money(d.pnl.profitPaise)}${d.pnl.salesPaise ? ` · ${Math.round((d.pnl.profitPaise / d.pnl.salesPaise) * 1000) / 10}%` : ''}</b></td></tr></table></div>
-      <div class="card"><h2>Biggest feeders</h2>${d.top.length ? `<table class="rows">${d.top.map((t) => `<tr><td>${esc(t.name)}</td><td class="num">${kg(t.kg)}</td></tr>`).join('')}</table>` : '<p class="muted">No deliveries this month.</p>'}</div>
+      <div class="card"><h2>Biggest customers</h2>${d.top.length ? `<table class="rows">${d.top.map((t) => `<tr><td>${esc(t.name)}</td><td class="num">${kg(t.kg)}</td></tr>`).join('')}</table>` : '<p class="muted">No deliveries this month.</p>'}</div>
     </div>`
   bindMonthPicker('dmonth', dashMonth, (m) => { dashMonth = m; refresh() })
 }

@@ -17,8 +17,8 @@ export async function cfFeeders() {
     ${s.packingNote || s.packetSizes.length ? `<div class="muted">Packing: ${esc([s.packetSizes.length ? `${s.packetSizes.join(' + ')} kg packets` : '', s.packingNote].filter(Boolean).join(' · '))}</div>` : ''}
     <div class="item-actions"><button class="small" data-sched="${esc(s.id)}">${icon('calendar')} Schedule</button><button class="small ghost" data-spot="${esc(s.id)}">Edit spot</button>
       ${s.mapUrl ? `<a class="btn small ghost" href="${esc(s.mapUrl)}" target="_blank" rel="noopener">${icon('pin')} Map</a>` : ''}</div></div>`
-  view().innerHTML = `${pageHead('Feeders', 'Each bill can have one or more feeding spots. Each spot is its own drop with its own item, price, route and schedule.',
-    `<button class="ghost" id="import">${icon('download')} Import from sheet</button><button class="primary" id="add">${icon('plus')} Add feeder</button>`)}
+  view().innerHTML = `${pageHead('Customers', 'Each bill can have one or more feeding spots. Each spot is its own drop with its own item, price, route and schedule.',
+    `<button class="ghost" id="import">${icon('download')} Import from sheet</button><button class="primary" id="add">${icon('plus')} Add customer</button>`)}
     <div class="toolbar"><input id="q" placeholder="Search name, phone or area" value="${esc(search)}"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> Show switched-off</label>
       <span class="muted">${plural(list.length, 'bill')} · ${plural(list.reduce((n, a) => n + a.spots.length, 0), 'spot')}</span></div>
     ${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px">
@@ -28,7 +28,7 @@ export async function cfFeeders() {
       ${a.notes ? `<p class="muted" style="margin:0">${esc(a.notes)}</p>` : ''}
       ${a.spots.map(spotHtml).join('')}
       <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button>${a.phone ? contactButtons(a.phone) : ''}</div>
-    </div>`).join('')}</div>` : empty(f.accounts.length ? 'No feeders match.' : 'No feeders yet. Add one, or import this month from the Google Sheet.', '🐕')}`
+    </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', '🐕')}`
   const q$ = document.getElementById('q')
   q$.oninput = () => { search = q$.value; clearTimeout(cfFeeders.t); cfFeeders.t = setTimeout(() => { refresh(); setTimeout(() => { const el = document.getElementById('q'); el?.focus(); el?.setSelectionRange(el.value.length, el.value.length) }) }, 350) }
   document.getElementById('off').onchange = (e) => { showOff = e.target.checked; refresh() }
@@ -63,7 +63,7 @@ async function spotForm(f, s, accountId) {
   const isNew = !s
   const acc = f.accounts.find((a) => a.id === (s?.accountId ?? accountId))
   const start = todayIST()
-  const form = await dialogForm(isNew ? (acc ? `Add a spot to ${acc.name}` : 'Add feeder') : `Edit ${s.name}`, `
+  const form = await dialogForm(isNew ? (acc ? `Add a spot to ${acc.name}` : 'Add customer') : `Edit ${s.name}`, `
     <div class="row-2"><label>Spot name<input name="name" value="${esc(s?.name ?? (acc ? `${acc.name} 2` : ''))}" required maxlength="100"></label>
       <label>Bill<select name="accountId"><option value="">${isNew ? 'New bill with this name' : 'Keep'}</option>${f.accounts.map((a) => `<option value="${esc(a.id)}" ${a.id === acc?.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label></div>
     <div class="row-2"><label>Item<select name="itemId">${f.items.map((i) => `<option value="${esc(i.id)}" data-price="${i.pricePaise}" ${i.id === s?.itemId ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select></label>
@@ -215,12 +215,24 @@ function parseMonthTab(text) {
   const loc = head.findIndex((x) => x.startsWith('location'))
   return rows.slice(h + 1).filter((r) => r[0] && !/^(mon|tue|wed|thu|fri|sat|sun)$/i.test(r[dayCols[0]] ?? '')).map((r) => ({
     name: r[0], area: r[col('area')] ?? '', phone: (r[col('contact')] ?? '').replace(/[^0-9+]/g, ''), item: r[col('item')] ?? '', route: r[col('route')] ?? '',
-    packing: r[col('package')] ?? '', pricePaise: parseMoney(r[col('price')]) ?? 0, mapUrl: loc >= 0 && /^https?:\/\//.test(r[loc] ?? '') ? r[loc] : '',
+    packing: r[col('package')] ?? '', notes: col('notes') >= 0 ? r[col('notes')] ?? '' : '', pricePaise: parseMoney(r[col('price')]) ?? 0, mapUrl: loc >= 0 && /^https?:\/\//.test(r[loc] ?? '') ? r[loc] : '',
     days: dayCols.map((i) => { const v = parseFloat(r[i]); return isNaN(v) ? null : v }),
   }))
 }
 function parseBalances(text) {
   return parseTable(text).filter((r) => r[0] && r[0].toLowerCase() !== 'customer' && parseMoney(r[1]) != null).map((r) => ({ name: r[0], amountPaise: parseMoney(r[1]) }))
+}
+function parseStaff(text) {
+  const rows = parseTable(text)
+  const h = rows.findIndex((r) => r.some((x) => x.trim().toLowerCase() === 'employee name'))
+  if (h < 0) throw new Error('The staff file needs the header row (Employee Name, Role, Daily Rate, D1 … Monthly Salary).')
+  const head = rows[h].map((x) => x.trim().toLowerCase())
+  const at = (name) => head.indexOf(name)
+  const dayCols = head.map((x, i) => (/^d\d{1,2}$/.test(x) ? i : -1)).filter((i) => i >= 0)
+  return rows.slice(h + 1).filter((r) => (r[at('employee name')] ?? '').trim()).map((r) => ({
+    name: r[at('employee name')].trim(), role: (r[at('role')] ?? '').trim(), salaryPaise: parseMoney(r[at('monthly salary')]) ?? 0,
+    days: dayCols.map((i) => { const v = (r[i] ?? '').trim().toUpperCase(); return ['P', 'A', 'H'].includes(v) ? v : '' }),
+  }))
 }
 function parsePayments(text) {
   return parseTable(text).filter((r) => parseDate(r[0]) && r[1] && parseMoney(r[2])).map((r) => ({
@@ -236,20 +248,22 @@ async function importDialog() {
     <label>Month tab (e.g. "December 2026")<input type="file" name="monthFile" accept=".csv,.tsv,text/csv,text/plain"></label>
     <label>Balances Brought Forward tab<input type="file" name="balFile" accept=".csv,.tsv,text/csv,text/plain"></label>
     <label>Payment Log tab<input type="file" name="payFile" accept=".csv,.tsv,text/csv,text/plain"></label>
+    <label>Staff Payroll tab (optional)<input type="file" name="staffFile" accept=".csv,.tsv,text/csv,text/plain"></label>
     <p class="muted">The first import guesses each spot's usual schedule (every day, some weekdays, or alternate days) from the last two weeks. Check a few spots under Schedule afterwards.</p>`, { submit: 'Import' })
   if (!form) return
   const read = async (name) => { const file = form.querySelector(`[name=${name}]`).files[0]; return file ? file.text() : '' }
   try {
-    const [m, b, p] = await Promise.all([read('monthFile'), read('balFile'), read('payFile')])
-    if (!m && !b && !p) return toast('Add at least one file')
-    const body = { month: val(form, 'month'), rows: m ? parseMonthTab(m) : [], balances: b ? parseBalances(b) : [], payments: p ? parsePayments(p) : [] }
+    const [m, b, p, st] = await Promise.all([read('monthFile'), read('balFile'), read('payFile'), read('staffFile')])
+    if (!m && !b && !p && !st) return toast('Add at least one file')
+    const body = { month: val(form, 'month'), rows: m ? parseMonthTab(m) : [], balances: b ? parseBalances(b) : [], payments: p ? parsePayments(p) : [], staff: st ? parseStaff(st) : [] }
     const r = await api('/admin/community/import', { method: 'POST', body })
     await dialogForm('Import done', `<table class="rows">
       <tr><td>Feeding spots added</td><td class="num">${r.spotsAdded}</td></tr><tr><td>Feeding spots updated</td><td class="num">${r.spotsUpdated}</td></tr>
       <tr><td>Schedules worked out</td><td class="num">${r.schedules}</td></tr><tr><td>Days that differ from the schedule</td><td class="num">${r.dayChanges}</td></tr>
       <tr><td>New routes</td><td class="num">${r.routes}</td></tr><tr><td>Balances brought forward</td><td class="num">${r.balances}</td></tr>
-      <tr><td>Payments added</td><td class="num">${r.payments}</td></tr><tr><td>Payments already there (skipped)</td><td class="num">${r.skippedPayments}</td></tr></table>
-      ${r.unknown.length ? `<div class="callout warn">${icon('alert')}<div>No feeder called ${esc(r.unknown.join(', '))}. Fix the name in the sheet or add the feeder, then import again.</div></div>` : ''}`, { submit: 'OK' })
+      <tr><td>Payments added</td><td class="num">${r.payments}</td></tr><tr><td>Payments already there (skipped)</td><td class="num">${r.skippedPayments}</td></tr>
+      ${r.staff ? `<tr><td>Staff</td><td class="num">${r.staff}</td></tr><tr><td>Absent or half days</td><td class="num">${r.absences}</td></tr>` : ''}</table>
+      ${r.unknown.length ? `<div class="callout warn">${icon('alert')}<div>No customer called ${esc(r.unknown.join(', '))}. Fix the name in the sheet or add the customer, then import again.</div></div>` : ''}`, { submit: 'OK' })
     refresh()
   } catch (err) { toast(err.message) }
 }
