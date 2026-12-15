@@ -80,7 +80,7 @@ export async function cfPacking() {
       <div class="drops">${list.map((d, i) => card(d, i + 1)).join('')}</div>`
   }).join('')
   const totalKg = shown.reduce((n, d) => n + d.kg, 0)
-  view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each feeder, and who delivers it.', sharePdfButton('share-pdf'))}
+  view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each customer, and who delivers it.', sharePdfButton('share-pdf'))}
     ${datePicker('kdate', p.date)}
     ${p.drops.length ? `${routes.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${routeFilter === 'all' ? 'on' : ''}" data-route="all">All <b>${doneCount(p.drops)}/${p.drops.length}</b></button>${routes.map(([id, name]) => {
       const list = p.drops.filter((d) => (d.routeId ?? 'none') === id)

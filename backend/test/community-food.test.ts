@@ -269,6 +269,24 @@ describe('import from the sheet', () => {
     const bills = (await request(app).get(`/api/admin/community/bills?month=${cur}`).set(owner())).body.data
     assert.equal(bills.rows.find((x: any) => x.name === 'Fazal').broughtForwardPaise, 652500)
   })
+
+  test('staff payroll tab: staff, salary, absences; someone with no marks is not working', async () => {
+    const n = cf.daysInMonth(cur)
+    const r = await request(app).post('/api/admin/community/import').set(owner()).send({
+      month: cur,
+      staff: [
+        { name: 'Eshwar', role: 'Admin and Food Production', salaryPaise: 3500000, days: Array.from({ length: n }, (_, i) => (i === 1 ? 'A' : i === 2 ? 'H' : 'P')) },
+        { name: 'Gowtham', role: 'Packing and Delivery', salaryPaise: 2000000, days: Array.from({ length: n }, () => '') },
+      ],
+    })
+    assert.equal(r.status, 200, JSON.stringify(r.body))
+    assert.equal(r.body.data.staff, 2)
+    assert.equal(r.body.data.absences, 2)
+    const p = (await request(app).get(`/api/admin/community/payroll?month=${cur}`).set(owner())).body.data
+    const e = p.rows.find((x: any) => x.name === 'Eshwar')
+    assert.equal(e.absences, 1.5)
+    assert.ok(!p.rows.some((x: any) => x.name === 'Gowtham'))
+  })
 })
 
 describe('purchasing, stock and payroll', () => {
@@ -297,7 +315,7 @@ describe('purchasing, stock and payroll', () => {
     await request(app).put('/api/admin/community/attendance').set(owner()).send({ staffId: s.body.data.id, date: first, status: 'A' })
     await request(app).post('/api/admin/community/staff-payments').set(owner()).send({ staffId: s.body.data.id, month: cur, paidOn: first, amountPaise: 200000, kind: 'ADVANCE' })
     const p = (await request(app).get(`/api/admin/community/payroll?month=${cur}`).set(owner())).body.data
-    const v = p.rows[0]
+    const v = p.rows.find((x: any) => x.id === s.body.data.id)
     const daysSoFar = Number(today.slice(8))
     assert.equal(v.absences, 1)
     assert.equal(v.earnedPaise, Math.round((2500000 / p.days) * (daysSoFar - 1)))
@@ -310,5 +328,43 @@ describe('purchasing, stock and payroll', () => {
     assert.equal(d.body.data.trend.length, 6)
     assert.ok(d.body.data.stats.kg > 0)
     assert.ok(d.body.data.economics.find((e: any) => e.item === 'Classic').ingredientPerKgPaise > 1300)
+  })
+})
+
+describe('stopping, switching off and "no runner"', () => {
+  test('"No runner" for a day sticks instead of falling back to the route runner', async () => {
+    const r = await request(app).put('/api/admin/community/deliveries/runner').set(owner()).send({ date: today, spotIds: [id.avipsa1], runnerId: null })
+    assert.equal(r.status, 204)
+    const own = (await request(app).get(`/api/admin/community/packing?date=${today}`).set(owner())).body.data
+    assert.equal(own.drops.find((d: any) => d.spotId === id.avipsa1).runner, null)
+    const prem = (await request(app).get(`/api/admin/community/packing?date=${today}`).set(auth(t.prem))).body.data
+    assert.ok(!prem.drops.some((d: any) => d.spotId === id.avipsa1))
+    // Ticking a drop the route runner does not have today is refused.
+    assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${today}`).set(auth(t.prem)).send({ delivered: false })).status, 403)
+  })
+
+  test('stopping a schedule from a date ends the earlier rules', async () => {
+    const from = addDays(today, 1)
+    const r = await request(app).put(`/api/admin/community/spots/${id.avipsa1}/schedule`).set(owner()).send({ startDate: from, rules: [] })
+    assert.equal(r.status, 204, JSON.stringify(r.body))
+    const s = await cf.loadSchedule(cf.monthStart(prev), addDays(today, 5))
+    assert.equal(s.kg(id.avipsa1, cf.monthStart(prev)), 14)
+    assert.equal(s.kg(id.avipsa1, from), 0)
+    assert.equal(s.kg(id.avipsa1, addDays(today, 5)), 0)
+  })
+
+  test('a switched-off spot gets nothing from today on, past days stay billed', async () => {
+    const before = await cf.loadSchedule(cf.monthStart(cur), today)
+    const pastKg = before.kg(id.sahil, cf.monthStart(cur))
+    const r = await request(app).patch(`/api/admin/community/spots/${id.sahil}`).set(owner()).send({ isActive: false })
+    assert.equal(r.status, 204, JSON.stringify(r.body))
+    const s = await cf.loadSchedule(cf.monthStart(cur), addDays(today, 2))
+    assert.equal(s.kg(id.sahil, today), 0)
+    assert.equal(s.kg(id.sahil, addDays(today, 2)), 0)
+    if (cf.monthStart(cur) < today) assert.equal(s.kg(id.sahil, cf.monthStart(cur)), pastKg)
+    const own = (await request(app).get(`/api/admin/community/packing?date=${today}`).set(owner())).body.data
+    assert.ok(!own.drops.some((d: any) => d.spotId === id.sahil))
+    const f = (await request(app).get('/api/admin/community/feeders').set(owner())).body.data
+    assert.equal(f.accounts.flatMap((a: any) => a.spots).find((x: any) => x.id === id.sahil).todayKg, 0)
   })
 })

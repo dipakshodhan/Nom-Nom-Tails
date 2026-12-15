@@ -20,11 +20,11 @@ export async function cfCalendar() {
   const q = search.trim().toLowerCase()
   const rows = c.rows.filter((r) => (!q || `${r.name} ${r.area} ${r.account}`.toLowerCase().includes(q)) && (!routeF || r.route === routeF) && (!itemF || r.item === itemF) && (!hideEmpty || r.kg > 0 || r.isActive))
   const soFar = ti >= 0 ? c.dayTotals.slice(0, ti + 1).reduce((n, v) => n + v, 0) : c.dates[0] < today ? c.totalKg : 0
-  const head = `<th class="name">Feeder</th>${c.dates.map((d, i) => `<th class="${i === ti ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}<th>Kg</th><th>Days</th>`
+  const head = `<th class="name">Customer</th>${c.dates.map((d, i) => `<th class="${i === ti ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}<th>Kg</th><th>Days</th>`
   const body = rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${esc([r.item, r.route, r.area].filter(Boolean).join(' · '))}</small></td>
     ${r.days.map((x, i) => `<td class="${[i === ti ? 'today' : '', x.o ? 'ov' : '', !x.kg ? 'zero' : '', c.closed ? 'closed' : ''].join(' ')}"><button type="button" data-cell="${esc(r.spotId)}|${i}" aria-label="${esc(r.name)} ${esc(c.dates[i])}: ${x.kg} kg">${x.kg ? num(x.kg) : '·'}</button></td>`).join('')}
     <td class="tot">${num(r.kg)}</td><td>${r.deliveries}</td></tr>`).join('')
-  const foot = `<td class="name">All feeders (${rows.length})</td>${c.dates.map((_, i) => `<td class="${i === ti ? 'today' : ''}">${num(rows.reduce((n, r) => n + r.days[i].kg, 0), 1)}</td>`).join('')}<td>${num(rows.reduce((n, r) => n + r.kg, 0), 1)}</td><td></td>`
+  const foot = `<td class="name">All customers (${rows.length})</td>${c.dates.map((_, i) => `<td class="${i === ti ? 'today' : ''}">${num(rows.reduce((n, r) => n + r.days[i].kg, 0), 1)}</td>`).join('')}<td>${num(rows.reduce((n, r) => n + r.kg, 0), 1)}</td><td></td>`
   view().innerHTML = `${pageHead('Calendar', 'Kg per feeding spot per day. Tap a day to change it. Orange days are changed from the usual schedule.', `<button class="primary" id="change">${icon('calendar')} Change days</button>`)}
     ${monthPicker('cmonth', month)}
     ${c.closed ? `<div class="callout">${icon('alert')}<div>${esc(monthLabel(month))} is closed, so its days can't change. Reopen it under Bills &amp; payments.</div></div>` : ''}
@@ -34,7 +34,7 @@ export async function cfCalendar() {
       ${tomorrow >= 0 ? stat(`Tomorrow, ${fmtDay(c.dates[tomorrow])}`, kg(c.dayTotals[tomorrow]), plural(c.rows.filter((r) => r.days[tomorrow].kg > 0).length, 'drop'), 'hot') : stat('Average a day', kg(c.totalKg / c.dates.length))}
       ${stat('Changes logged', String(c.changes.length), c.changes[0] ? `last: ${esc(c.changes[0].spot)}, ${esc(fmtTime(c.changes[0].at))}` : '')}
     </div>
-    <div class="toolbar"><input id="q" placeholder="Search feeder or area" value="${esc(search)}">
+    <div class="toolbar"><input id="q" placeholder="Search customer or area" value="${esc(search)}">
       <select id="rf"><option value="">All routes</option>${routes.map((r) => `<option ${r === routeF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <select id="itf"><option value="">All items</option>${items.map((r) => `<option ${r === itemF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide switched off</label></div>
@@ -76,7 +76,7 @@ async function changeDays(c, row, date) {
     <input type="hidden" name="mode" value="kg">
     <label id="kgwrap">Kg a day<input name="kg" type="number" step="0.01" min="0" inputmode="decimal" value="${current ? esc(current.kg) : ''}"></label>
     <label>Note (optional)<input name="note" maxlength="100" placeholder="e.g. called in the morning"></label>
-    <p class="muted">To change the usual schedule from a date onwards (new kg every day, different weekdays), open the feeder under Feeders → Schedule.</p>`, {
+    <p class="muted">To change the usual schedule from a date onwards (new kg every day, different weekdays), open the customer under Customers → Schedule.</p>`, {
     submit: 'Save change',
     bind: (f) => f.querySelector('#mode').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]')

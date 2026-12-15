@@ -44,10 +44,10 @@ const PAGES = [
   { id: 'announce', label: 'Announce', icon: 'bell', group: 'Grow', render: announce },
   { id: 'seo', label: 'SEO & sharing', short: 'SEO', icon: 'globe', group: 'Grow', render: seo },
   // Community dog food: its own section, separate from website orders. Staff get production / packing / their own deliveries.
-  { id: 'cf-production', label: 'Production', icon: 'bowl', group: 'Community food', tab: 'staff', area: 'cf_production', render: cfProduction },
-  { id: 'cf-packing', label: 'Packing & delivery', short: 'Packing', icon: 'truck', group: 'Community food', tab: 'staff', area: ['cf_packing', 'cf_delivery'], render: cfPacking },
-  { id: 'cf-calendar', label: 'Calendar', icon: 'calendar', group: 'Community food', render: cfCalendar },
-  { id: 'cf-feeders', label: 'Feeders', icon: 'users', group: 'Community food', render: cfFeeders },
+  { id: 'cf-production', label: 'Production', icon: 'bowl', group: 'Community food', tab: 'staff', cfTab: true, area: 'cf_production', render: cfProduction },
+  { id: 'cf-packing', label: 'Packing & delivery', short: 'Packing', icon: 'truck', group: 'Community food', tab: 'staff', cfTab: true, area: ['cf_packing', 'cf_delivery'], render: cfPacking },
+  { id: 'cf-calendar', label: 'Calendar', icon: 'calendar', group: 'Community food', cfTab: true, render: cfCalendar },
+  { id: 'cf-customers', label: 'Customers', icon: 'users', group: 'Community food', cfTab: true, render: cfFeeders },
   { id: 'cf-routes', label: 'Delivery routes', short: 'Routes', icon: 'pin', group: 'Community food', render: cfRoutes },
   { id: 'cf-bills', label: 'Bills & payments', short: 'Bills', icon: 'rupee', group: 'Community food', render: cfBills },
   { id: 'cf-purchasing', label: 'Purchasing & stock', short: 'Buying', icon: 'cart', group: 'Community food', render: cfPurchasing },
@@ -68,17 +68,22 @@ const PAGES = [
 /** The pages this login can open: everything for the owner, only their sections for staff. */
 const visible = () => PAGES.filter((p) => [].concat(p.area || 'owner').some(canOpen))
 /** In the phone's bottom bar: tab true for everyone, 'staff' only for staff logins (the owner's bar is already full). */
-const isTab = (p) => p.tab === true || (p.tab === 'staff' && !isOwner())
+const CF = 'Community food'
+/** Which half of the admin the owner is in: the website shop, or community food. The phone's bottom bar follows it. */
+let mode = 'shop'
+const isTab = (p) => (mode === 'cf' && isOwner() ? !!p.cfTab : p.tab === true || (p.tab === 'staff' && !isOwner()))
+const hasBoth = () => { const g = new Set(visible().map((p) => p.group)); return g.has(CF) && [...g].some((x) => x !== CF) }
 // Hidden routes reached from other pages.
 const HIDDEN = { customer: { parent: 'customers', render: customer, ownerOnly: true } }
 // Names used by the old admin page, so a saved tab still opens the right place.
-const OLD = { dashboard: 'today', users: 'customers', subs: 'subscriptions', pincodes: 'areas', notify: 'announce' }
+const OLD = { 'cf-feeders': 'cf-customers', dashboard: 'today', users: 'customers', subs: 'subscriptions', pincodes: 'areas', notify: 'announce' }
 
 // ---- Navigation ----
 
 let moreBound = false
 function buildNav() {
-  const pages = visible()
+  // When a login can open both halves, the side menu and the More sheet show only the half you are in.
+  const pages = hasBoth() ? visible().filter((p) => (p.group === CF) === (mode === 'cf')) : visible()
   const groups = [...new Set(pages.map((p) => p.group))]
   $('#side-nav').innerHTML = groups
     .map((g) => `<p class="nav-group">${esc(g)}</p>` + pages.filter((p) => p.group === g).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.label)}</span></a>`).join(''))
@@ -97,6 +102,17 @@ function buildNav() {
       .join('') +
     `<div class="more-foot"><p class="who" id="who-more"></p><button id="install-more" class="install-btn" hidden>${icon('install')} Install app</button>
       <button id="logout-more" class="ghost">${icon('logout')} Sign out</button></div>`
+  // One tap between the shop and community food (owner, or anyone who can open both halves).
+  const sw = $('#section-switch')
+  sw.hidden = !hasBoth()
+  if (!sw.hidden) {
+    const cfHome = (() => { try { return localStorage.getItem('nnt_cf_page') } catch { return null } })()
+    const all = visible()
+    const firstCf = all.find((p) => p.id === cfHome && p.group === CF) ?? all.find((p) => p.group === CF)
+    const firstShop = all.find((p) => p.group !== CF)
+    sw.innerHTML = `<a href="#/${firstShop.id}" class="${mode === 'shop' ? 'on' : ''}">${icon('home')}<span>Shop</span></a>
+      <a href="#/${firstCf.id}" class="${mode === 'cf' ? 'on' : ''}">${icon('heart')}<span>Community food</span></a>`
+  }
   $('#more-btn').onclick = () => $('#more').showModal()
   if (!moreBound) {
     moreBound = true
@@ -120,6 +136,18 @@ function route() {
 let renderId = 0
 async function render() {
   const { id, render: fn, args } = route()
+  const page = visible().find((p) => p.id === id)
+  const nextMode = page?.group === CF ? 'cf' : 'shop'
+  if (nextMode !== mode) { mode = nextMode; buildNav() }
+  if (mode === 'cf') { try { localStorage.setItem('nnt_cf_page', id) } catch {} }
+  // Community pages get a strip of all community pages, so switching is one tap on phone and PC.
+  const cfPages = visible().filter((p) => p.group === CF)
+  const strip = $('#cf-strip')
+  strip.hidden = mode !== 'cf' || cfPages.length < 2
+  if (!strip.hidden) {
+    strip.innerHTML = cfPages.map((p) => `<a href="#/${p.id}" class="${p.id === id ? 'on' : ''}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('')
+    strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }
   $$('[data-page]').forEach((a) => a.classList.toggle('active', a.dataset.page === id))
   $('#more-btn')?.classList.toggle('active', !isTab(visible().find((p) => p.id === id) ?? {}))
   const mine = ++renderId
