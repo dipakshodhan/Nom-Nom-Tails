@@ -212,6 +212,8 @@ async function start() {
     return
   }
   setMe(me)
+  // Staff get bigger text and tabs everywhere (simple staff screens).
+  document.body.classList.toggle('staff', !isOwner())
   buildNav()
   const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? (me.isSuperAdmin ? 'Super admin' : 'Owner') : 'Staff'}</small>`
   $('#who').innerHTML = who
