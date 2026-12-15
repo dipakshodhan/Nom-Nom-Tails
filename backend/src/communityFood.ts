@@ -101,15 +101,48 @@ export async function loadSchedule(from: string, to: string, db: Queryable = poo
   for (const o of await query('SELECT spot_id, date, kg FROM cf_overrides WHERE date BETWEEN $1 AND $2', [from, to], db)) {
     overrides.set(`${o.spot_id}|${o.date}`, num(o.kg))
   }
-  // A switched-off spot (or bill) gets nothing from today on; days already gone keep their kg for the bills.
-  const off = new Set<string>(
-    (await query('SELECT s.id FROM cf_spots s JOIN cf_accounts a ON a.id = s.account_id WHERE NOT s.is_active OR NOT a.is_active', [], db)).map((r) => r.id),
-  )
+  // A switched-off spot (or bill) gets nothing from the day it was switched off; days before that keep
+  // their kg for the bills. Switching back on writes 0 kg for the days it was off (see switchedBackOn).
   const today = todayIST()
+  const offFrom = new Map<string, string>()
+  const offRows = await query(
+    `SELECT s.id, s.is_active AS s_on, s.off_from AS s_off, a.is_active AS a_on, a.off_from AS a_off
+       FROM cf_spots s JOIN cf_accounts a ON a.id = s.account_id WHERE NOT s.is_active OR NOT a.is_active`,
+    [],
+    db,
+  )
+  for (const r of offRows) {
+    const from = [r.s_on ? null : r.s_off ?? today, r.a_on ? null : r.a_off ?? today].filter(Boolean).sort()[0] as string
+    offFrom.set(r.id, from)
+  }
   return {
     rules,
     overridden: (spotId, date) => overrides.has(`${spotId}|${date}`),
-    kg: (spotId, date) => (off.has(spotId) && date >= today ? 0 : overrides.get(`${spotId}|${date}`) ?? scheduledKg(rules.get(spotId) ?? [], date)),
+    kg: (spotId, date) => {
+      const off = offFrom.get(spotId)
+      if (off && date >= off) return 0
+      return overrides.get(`${spotId}|${date}`) ?? scheduledKg(rules.get(spotId) ?? [], date)
+    },
+  }
+}
+
+/**
+ * A spot or bill is switched back on: the days it was off (from offFrom up to yesterday) become 0 kg on
+ * the calendar, so the bills keep showing nothing delivered for them once off_from is cleared.
+ */
+export async function switchedBackOn(spotIds: string[], offFrom: string | null, db: Queryable = pool) {
+  if (!offFrom) return
+  const yesterday = addDays(todayIST(), -1)
+  if (offFrom > yesterday) return
+  // At most a year back: older months are closed (frozen) long before then.
+  const start = offFrom < addDays(yesterday, -366) ? addDays(yesterday, -366) : offFrom
+  for (const spotId of spotIds) {
+    await query(
+      `INSERT INTO cf_overrides (spot_id, date, kg) SELECT $1, d::date, 0 FROM generate_series($2::date, $3::date, interval '1 day') d
+       ON CONFLICT (spot_id, date) DO UPDATE SET kg = 0, updated_at = now()`,
+      [spotId, start, yesterday],
+      db,
+    )
   }
 }
 

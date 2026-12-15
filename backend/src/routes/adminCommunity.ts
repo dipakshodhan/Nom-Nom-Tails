@@ -7,7 +7,7 @@ import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from 
 import {
   addMonths, billsForMonth, runnerOf, datesBetween, daysInMonth, describeRule, inferRules, isMonth, liveBills, loadIngredients, loadItems,
   loadSchedule, loadSpots, monthEnd, monthName, monthOf, monthStart, packing, paymentJson, payroll, production, r2, r3,
-  reminderText, scheduledKg, setting, stockAndNeeds, dayUse, type Rule,
+  reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 
@@ -23,6 +23,9 @@ const month = z.string().refine(isMonth, 'Pick a month (YYYY-MM)')
 const kg = z.coerce.number().min(0, 'Kg can’t be negative').max(5000).transform(r2)
 const paise = z.coerce.number().int().min(0)
 const text = (max = 200) => z.string().trim().max(max)
+/** Map links open on staff phones, so only web links (http/https), never javascript: or other schemes. */
+const isWebLink = (v: string) => /^https?:\/\/[^\s]+$/i.test(v)
+const webLink = z.string().trim().max(500).refine(isWebLink, 'Paste a full map link (starting with https://)')
 const who = (req: Request) => req.user!.name
 const isOwner = (req: Request) => req.user!.role === 'ADMIN'
 const hasArea = (req: Request, a: string) => isOwner(req) || (req.user!.staff_access as string[]).includes(a)
@@ -240,13 +243,22 @@ adminCommunityRouter.post('/community/accounts', async (req, res) => {
 adminCommunityRouter.patch('/community/accounts/:id', async (req, res) => {
   const b = parse(accountBody.partial(), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_accounts WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A bill with this name already exists')
-  const a = await one(
-    `UPDATE cf_accounts SET name = COALESCE($2, name), phone = COALESCE($3, phone), notes = COALESCE($4, notes),
-       delivery_charge_paise = COALESCE($5, delivery_charge_paise), gst_pct = COALESCE($6, gst_pct), opening_month = COALESCE($7, opening_month),
-       opening_balance_paise = COALESCE($8, opening_balance_paise), is_active = COALESCE($9, is_active) WHERE id = $1 RETURNING id`,
-    [req.params.id, b.name ?? null, b.phone ?? null, b.notes ?? null, b.deliveryChargePaise ?? null, b.gstPct ?? null, b.openingMonth ?? null, b.openingBalancePaise ?? null, b.isActive ?? null],
-  )
-  if (!a) throw notFound('Bill not found')
+  await tx(async (db) => {
+    const was = await one('SELECT is_active, off_from FROM cf_accounts WHERE id = $1 FOR UPDATE', [req.params.id], db)
+    if (!was) throw notFound('Bill not found')
+    await query(
+      `UPDATE cf_accounts SET name = COALESCE($2, name), phone = COALESCE($3, phone), notes = COALESCE($4, notes),
+         delivery_charge_paise = COALESCE($5, delivery_charge_paise), gst_pct = COALESCE($6, gst_pct), opening_month = COALESCE($7, opening_month),
+         opening_balance_paise = COALESCE($8, opening_balance_paise), is_active = COALESCE($9, is_active),
+         off_from = CASE WHEN $9 IS TRUE THEN NULL WHEN $9 IS FALSE AND is_active THEN $10::date ELSE off_from END WHERE id = $1`,
+      [req.params.id, b.name ?? null, b.phone ?? null, b.notes ?? null, b.deliveryChargePaise ?? null, b.gstPct ?? null, b.openingMonth ?? null, b.openingBalancePaise ?? null, b.isActive ?? null, todayIST()],
+      db,
+    )
+    if (b.isActive === true && !was.is_active) {
+      const spots = await query('SELECT id FROM cf_spots WHERE account_id = $1', [req.params.id], db)
+      await switchedBackOn(spots.map((x) => x.id), was.off_from ?? todayIST(), db)
+    }
+  })
   noContent(res)
 })
 
@@ -270,7 +282,7 @@ const spotBody = z.object({
   name: text(100).min(1, 'Name this feeding spot'),
   area: text(100).default(''),
   phone: text(20).default(''),
-  mapUrl: z.union([z.literal(''), z.string().trim().url('Paste a full map link').max(500)]).default(''),
+  mapUrl: z.union([z.literal(''), webLink]).default(''),
   routeId: z.string().nullable().default(null),
   itemId: z.string(),
   pricePaise: paise,
@@ -312,6 +324,7 @@ adminCommunityRouter.post('/community/spots', async (req, res) => {
   const b = parse(spotBody, req.body)
   if (await one('SELECT 1 FROM cf_spots WHERE lower(name) = lower($1)', [b.name])) throw conflict('A feeding spot with this name already exists')
   if (!(await one('SELECT 1 FROM cf_items WHERE id = $1', [b.itemId]))) throw badRequest('Pick an item')
+  if (b.routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [b.routeId]))) throw badRequest('Pick a route')
   if (b.schedule) await assertMonthOpen(b.schedule.startDate)
   const id = await tx(async (db) => {
     let accountId = b.accountId
@@ -335,23 +348,37 @@ adminCommunityRouter.patch('/community/spots/:id', async (req, res) => {
   const b = parse(spotBody.omit({ schedule: true, newAccount: true }).partial(), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_spots WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A feeding spot with this name already exists')
   if (b.accountId && !(await one('SELECT 1 FROM cf_accounts WHERE id = $1', [b.accountId]))) throw badRequest('Pick the bill')
+  if (b.routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [b.routeId]))) throw badRequest('Pick a route')
+  if (b.itemId && !(await one('SELECT 1 FROM cf_items WHERE id = $1', [b.itemId]))) throw badRequest('Pick an item')
   const moved = b.routeId !== undefined
-  const s = await one(
-    `UPDATE cf_spots SET account_id = COALESCE($2, account_id), name = COALESCE($3, name), area = COALESCE($4, area), phone = COALESCE($5, phone),
-       map_url = COALESCE($6, map_url), route_id = CASE WHEN $7 THEN $8 ELSE route_id END,
-       drop_order = CASE WHEN $7 AND route_id IS DISTINCT FROM $8 THEN COALESCE((SELECT max(drop_order) + 1 FROM cf_spots WHERE route_id = $8), 1) ELSE drop_order END,
-       item_id = COALESCE($9, item_id), price_paise = COALESCE($10, price_paise), packet_sizes = COALESCE($11, packet_sizes),
-       packing_note = COALESCE($12, packing_note), notes = COALESCE($13, notes), is_active = COALESCE($14, is_active)
-     WHERE id = $1 RETURNING id`,
-    [req.params.id, b.accountId ?? null, b.name ?? null, b.area ?? null, b.phone ?? null, b.mapUrl ?? null, moved, b.routeId ?? null,
-      b.itemId ?? null, b.pricePaise ?? null, b.packetSizes ?? null, b.packingNote ?? null, b.notes ?? null, b.isActive ?? null],
-  )
+  const was = await one('SELECT is_active, off_from FROM cf_spots WHERE id = $1', [req.params.id])
+  if (!was) throw notFound('Feeding spot not found')
+  const s = await tx(async (db) => {
+    const row = await one(
+      `UPDATE cf_spots SET account_id = COALESCE($2, account_id), name = COALESCE($3, name), area = COALESCE($4, area), phone = COALESCE($5, phone),
+         map_url = COALESCE($6, map_url), route_id = CASE WHEN $7 THEN $8 ELSE route_id END,
+         drop_order = CASE WHEN $7 AND route_id IS DISTINCT FROM $8 THEN COALESCE((SELECT max(drop_order) + 1 FROM cf_spots WHERE route_id = $8), 1) ELSE drop_order END,
+         item_id = COALESCE($9, item_id), price_paise = COALESCE($10, price_paise), packet_sizes = COALESCE($11, packet_sizes),
+         packing_note = COALESCE($12, packing_note), notes = COALESCE($13, notes), is_active = COALESCE($14, is_active),
+         off_from = CASE WHEN $14 IS TRUE THEN NULL WHEN $14 IS FALSE AND is_active THEN $15::date ELSE off_from END
+       WHERE id = $1 RETURNING id`,
+      [req.params.id, b.accountId ?? null, b.name ?? null, b.area ?? null, b.phone ?? null, b.mapUrl ?? null, moved, b.routeId ?? null,
+        b.itemId ?? null, b.pricePaise ?? null, b.packetSizes ?? null, b.packingNote ?? null, b.notes ?? null, b.isActive ?? null, todayIST()],
+      db,
+    )
+    if (row && b.isActive === true && !was.is_active) await switchedBackOn([req.params.id], was.off_from ?? todayIST(), db)
+    return row
+  })
   if (!s) throw notFound('Feeding spot not found')
   noContent(res)
 })
 
 adminCommunityRouter.delete('/community/spots/:id', async (req, res) => {
-  const used = await one('SELECT 1 FROM cf_patterns WHERE spot_id = $1 AND kg > 0 LIMIT 1', [req.params.id])
+  const used = await one(
+    `SELECT 1 FROM cf_patterns WHERE spot_id = $1 AND kg > 0 UNION ALL SELECT 1 FROM cf_overrides WHERE spot_id = $1 AND kg > 0
+     UNION ALL SELECT 1 FROM cf_deliveries WHERE spot_id = $1 AND delivered_at IS NOT NULL LIMIT 1`,
+    [req.params.id],
+  )
   if (used) throw conflict('This spot has deliveries on its calendar, so switch it off instead (its old bills stay correct).')
   await query('DELETE FROM cf_spots WHERE id = $1', [req.params.id])
   noContent(res)
@@ -864,7 +891,7 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
       month,
       rows: z.array(z.object({
         name: text(100).min(1), area: text(100).default(''), phone: text(20).default(''), item: text(60).default(''), route: text(60).default(''),
-        packing: text(200).default(''), pricePaise: paise.default(0), mapUrl: text(500).default(''), notes: text(500).default(''), days: z.array(z.number().min(0).max(5000).nullable()).max(31),
+        packing: text(200).default(''), pricePaise: paise.default(0), mapUrl: text(500).default('').transform((v) => (isWebLink(v) ? v : '')), notes: text(500).default(''), days: z.array(z.number().min(0).max(5000).nullable()).max(31),
       })).max(1000).default([]),
       staff: z.array(z.object({
         name: text(80).min(1), role: text(80).default(''), salaryPaise: paise.default(0), days: z.array(z.enum(['P', 'A', 'H', ''])).max(31).default([]),
