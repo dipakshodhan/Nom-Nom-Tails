@@ -204,6 +204,9 @@ describe('running the business', () => {
   let subId = ''
 
   test('kitchen sheet totals portions per dish and lists subscription deliveries and allergies', async () => {
+    // Pet food is paid in advance: Kitchen shows an order once it's paid. Treat today's unpaid ones as
+    // confirmed for this check only, then put them back, so the payment tests below still see them unpaid.
+    const unpaid = (await pool.query("UPDATE orders SET status = 'CONFIRMED' WHERE status = 'PENDING' AND payment_status <> 'SETTLED' RETURNING id")).rows.map((r) => r.id)
     await request(app).post('/api/me/pets').set(auth(asha)).send({ name: 'Bruno', ageMonths: 30, weightKg: 18, allergies: ['chicken'] })
     const deliveryDay = weekdayOf(day2)
     const sub = await request(app)
@@ -219,6 +222,7 @@ describe('running the business', () => {
     assert.deepEqual(k.plans, [{ name: 'Daily Bowl Plan', deliveries: 1, dishes: ['Chicken Bowl'] }])
     assert.deepEqual(k.allergies, [{ owner: 'Asha Rao', pet: 'Bruno', allergies: ['chicken'] }])
     assert.ok(k.packing.length >= 2)
+    await pool.query("UPDATE orders SET status = 'PENDING' WHERE id = ANY($1)", [unpaid])
   })
 
   test('delivery run groups stops by zone and marks subscription deliveries', async () => {

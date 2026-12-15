@@ -6,7 +6,7 @@ import { notFound, ok, parse } from '../http.js'
 import { notify } from '../notify.js'
 import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedule.js'
 import { orders, pet, subscription } from '../serializers.js'
-import { countsAsSaleSql, customerPhoneSql } from '../sqlBits.js'
+import { countsAsSaleSql, customerPhoneSql, readyToCookSql } from '../sqlBits.js'
 import { resumeDuePauses } from '../subscriptions.js'
 import { ingredientGrams, PART_LABELS, readSizing, type RecipePart, type Sizing } from '../sizing.js'
 import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
@@ -59,12 +59,12 @@ export async function kitchenSheet(date: string) {
       `SELECT CASE WHEN oi.portion IS NULL AND oi.addons IS NULL THEN COALESCE(p.name, oi.name) ELSE oi.name END AS name,
               SUM(oi.quantity)::int AS quantity, COUNT(DISTINCT o.id)::int AS orders, MAX(p.daily_capacity) AS daily_capacity
          FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
-        WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED'
+        WHERE o.delivery_date = $1 AND ${readyToCookSql('o')}
         GROUP BY COALESCE(oi.product_id, oi.name), 1
         ORDER BY quantity DESC, name`,
       [date],
     ),
-    orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
+    orders(`WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND ${readyToCookSql('o')}`, [date]),
     subscriptionDeliveriesOn(date),
   ])
   const dishesByPlan = await planDishes([...new Set(subs.map((s) => s.meal_plan_id))])
@@ -140,7 +140,7 @@ export async function sizedCooking(date: string, subs: any[]) {
   const trialLines = await query(
     `SELECT oi.product_id, oi.quantity, oi.portion, o.id AS order_id, o.user_id, u.name AS customer, o.address->>'pin' AS pin
        FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN users u ON u.id = o.user_id
-      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND oi.portion IS NOT NULL
+      WHERE o.delivery_date = $1 AND ${readyToCookSql('o')} AND oi.portion IS NOT NULL
       ORDER BY u.name`,
     [date],
   )
@@ -231,7 +231,7 @@ export async function addonPrep(date: string, subs: any[]) {
   const lines = await query(
     `SELECT oi.quantity, oi.portion, oi.addons, COALESCE(p.name, oi.name) AS dish
        FROM order_items oi JOIN orders o ON o.id = oi.order_id LEFT JOIN products p ON p.id = oi.product_id
-      WHERE o.delivery_date = $1 AND o.status <> 'CANCELLED' AND (oi.addons IS NOT NULL OR oi.portion ? 'addons')`,
+      WHERE o.delivery_date = $1 AND ${readyToCookSql('o')} AND (oi.addons IS NOT NULL OR oi.portion ? 'addons')`,
     [date],
   )
   const servings: { dish: string; addons: ResolvedAddon[]; units: number; perMeal: boolean }[] = [
@@ -278,7 +278,7 @@ adminOpsRouter.get('/deliveries.pdf', async (req, res) => {
 export async function deliveryRun(date: string) {
   await resumeDuePauses()
   const [orderRows, subs, zones, marks] = await Promise.all([
-    orders("WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND o.status <> 'CANCELLED'", [date]),
+    orders(`WHERE o.delivery_date = $1 AND o.kind = 'FOOD' AND ${readyToCookSql('o')}`, [date]),
     subscriptionDeliveriesOn(date),
     query('SELECT pincode, area_name, zone FROM serviceable_pincodes'),
     query('SELECT subscription_id, status FROM subscription_deliveries WHERE delivery_date = $1', [date]),

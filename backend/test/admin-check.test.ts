@@ -88,6 +88,21 @@ describe('unpaid bookings are not sales', () => {
   })
 })
 
+describe('pet food is paid in advance', () => {
+  test('an unpaid new order stays off Kitchen and Deliveries until it is paid', async () => {
+    const o = (await order(bob, bobAddress)).body.data
+    const onKitchen = async () => (await request(app).get(`/api/admin/kitchen?date=${tomorrow}`).set(auth(owner))).body.data.packing.some((p: any) => p.id === o.id)
+    const onRun = async () =>
+      (await request(app).get(`/api/admin/deliveries?date=${tomorrow}`).set(auth(owner))).body.data.groups.some((g: any) => g.stops.some((s: any) => s.id === o.id))
+    assert.equal(await onKitchen(), false)
+    assert.equal(await onRun(), false)
+    const total = (await request(app).get('/api/admin/orders').set(auth(owner))).body.data.find((x: any) => x.id === o.id).settlement.totalAmount
+    await request(app).patch(`/api/admin/orders/${o.id}`).set(auth(owner)).send({ paidAmount: total })
+    assert.equal(await onKitchen(), true)
+    assert.equal(await onRun(), true)
+  })
+})
+
 describe('amounts typed by mistake', () => {
   test('an order or plan cannot be marked paid for more than it costs', async () => {
     const o = (await order(asha, ashaAddress)).body.data

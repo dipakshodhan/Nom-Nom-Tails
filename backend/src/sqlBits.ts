@@ -15,5 +15,12 @@ export const customerPhoneSql = (u = 'u') =>
  * in, or when nothing is left to pay (a free order). A new booking nobody has paid for yet is not a
  * sale: many are never paid. Cancelled ones never count. `t` is the orders or subscriptions alias.
  */
+/**
+ * A shop order is cooked and delivered only once it's paid: pet food is always paid in advance.
+ * New orders still waiting for payment (PENDING and not paid in full) stay off Kitchen, Deliveries
+ * and the stock used. Cancelled ones never show. `o` is the orders alias.
+ */
+export const readyToCookSql = (o: string) => `(${o}.status <> 'CANCELLED' AND (${o}.status <> 'PENDING' OR ${o}.payment_status = 'SETTLED'))`
+
 export const countsAsSaleSql = (t: string) =>
   `(${t}.status <> 'CANCELLED' AND (${t}.status <> 'PENDING' OR ${t}.paid_amount > 0 OR ${t}.payment_status = 'SETTLED'))`
