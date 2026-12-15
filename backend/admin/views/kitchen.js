@@ -1,4 +1,5 @@
 // Kitchen sheet: total portions per dish for one delivery date, shared as a PDF each night.
+import { kitchenSimple, simpleOn, viewSwitch, bindViewSwitch } from './simple.js'
 import { addDays, api, bindDatePicker, bindSharePdf, datePicker, empty, esc, fmtDay, icon, pageHead, plural, sharePdfButton, todayIST, view } from '../lib.js'
 
 let date = ''
@@ -16,7 +17,8 @@ const partSum = (lines, key) => lines.filter((l) => l.unit !== 'ml' && !l.makes)
 export async function kitchen() {
   date ||= addDays(todayIST(), 1)
   const k = await api(`/admin/kitchen?date=${date}`)
-  view().innerHTML = `${pageHead('Kitchen sheet', 'Everything to cook for one delivery day.', sharePdfButton('share-pdf'))}
+  if (simpleOn()) return kitchenSimple(k, (d) => { date = d; kitchen() }, [`/admin/kitchen.pdf?date=${k.date}`, `kitchen-sheet-${k.date}.pdf`, `Kitchen sheet · ${fmtDay(k.date)}`])
+  view().innerHTML = `${pageHead('Kitchen sheet', 'Everything to cook for one delivery day.', viewSwitch() + sharePdfButton('share-pdf'))}
     <h1 class="print-only">Kitchen sheet · ${esc(fmtDay(k.date))}</h1>
     ${datePicker('kdate', k.date)}
     <div class="stats">
@@ -85,5 +87,6 @@ export async function kitchen() {
         <td data-label="Pincode">${esc(p.pincode)}</td><td data-label="Items">${p.items.map(esc).join('<br>')}</td><td data-label="Note">${esc(p.note)}</td></tr>`).join('')}
       </tbody></table></div>` : empty('Nothing to pack.', '🛍️')}`
   bindDatePicker('kdate', k.date, (d) => { date = d; kitchen() })
+  bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/kitchen.pdf?date=${k.date}`, `kitchen-sheet-${k.date}.pdf`, `Kitchen sheet · ${fmtDay(k.date)}`)
 }

@@ -1,0 +1,415 @@
+// Simple staff screens: big text, pictures, one clear button per job, in English, Hindi or Kannada (views/staff-lang.js).
+// Runners never collect money (Dipak), so these screens show no amounts and record no payments.
+// Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
+import { $, addDays, addressText, api, bindSharePdf, esc, isOwner, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
+import { LANGS, dayLabel, foodWord, lang, setLang, t, timeLabel } from './staff-lang.js'
+
+const PREVIEW_KEY = 'nnt_staff_view'
+/** Staff always; the owner only while previewing the staff view. */
+export const simpleOn = () => {
+  if (!isOwner()) return true
+  try { return localStorage.getItem(PREVIEW_KEY) === '1' } catch { return false }
+}
+/** The owner's switch between the full page and what staff see. */
+export const viewSwitch = () =>
+  isOwner() ? `<button class="ghost s-switch" id="view-switch">${simpleOn() ? '↩ Full view' : '👀 Staff view'}</button>` : ''
+export function bindViewSwitch() {
+  const b = document.getElementById('view-switch')
+  if (!b) return
+  b.onclick = () => {
+    try { localStorage.setItem(PREVIEW_KEY, simpleOn() ? '0' : '1') } catch {}
+    refresh()
+  }
+}
+
+// ---- Shared bits ----
+
+const kgText = (n) => `${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 })}`
+const gramsText = (g, unit) => {
+  if (unit === 'ml') return g >= 1000 ? `${kgText(g / 1000)} L` : `${Math.round(g)} ml`
+  return g >= 1000 ? `${kgText(g / 1000)} kg` : `${Math.round(g)} g`
+}
+
+/** A picture for an ingredient, so the name doesn't have to be read. */
+export function foodEmoji(name) {
+  const n = String(name).toLowerCase()
+  const pick = [
+    [/water/, '💧'], [/chicken|meat|mutton/, '🍗'], [/egg/, '🥚'], [/fish/, '🐟'], [/rice/, '🍚'], [/pumpkin/, '🎃'],
+    [/carrot/, '🥕'], [/spinach|greens|palak|leaf|beans/, '🥬'], [/sweet potato/, '🍠'], [/potato/, '🥔'], [/oil|ghee/, '🫗'],
+    [/turmeric|haldi|salt|spice|powder|calcium|supplement/, '🧂'], [/curd|milk|paneer/, '🥛'], [/ragi|oats|millet|dal|lentil/, '🌾'], [/veg/, '🥦'],
+  ]
+  return pick.find(([re]) => re.test(n))?.[1] ?? '🥄'
+}
+/** English name, with the word in the staff's language under it when we know it. */
+const foodName = (name) => {
+  const w = foodWord(name)
+  return `${esc(name)}${w ? `<small class="s-local">${esc(w)}</small>` : ''}`
+}
+
+/** Ticks kept on this phone only (what's weighed, which bag is packed, which pot is done). */
+function ticks(scope, date) {
+  const key = `nnt_tick_${scope}_${date}`
+  let set
+  try { set = new Set(JSON.parse(localStorage.getItem(key) || '[]')) } catch { set = new Set() }
+  return {
+    has: (id) => set.has(String(id)),
+    toggle(id) {
+      id = String(id)
+      set.has(id) ? set.delete(id) : set.add(id)
+      try { localStorage.setItem(key, JSON.stringify([...set])) } catch {}
+    },
+  }
+}
+
+/** English / हिंदी / ಕನ್ನಡ: picking one reloads, so the menu changes language too. */
+const langSwitch = () => `<div class="s-lang" role="group" aria-label="Language">${LANGS.map(([c, label]) => `<button type="button" class="${c === lang() ? 'on' : ''}" data-lang="${c}" lang="${c}">${label}</button>`).join('')}</div>`
+function bindLang() {
+  view().querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => {
+    if (b.dataset.lang === lang()) return
+    setLang(b.dataset.lang)
+    location.reload()
+  }))
+}
+
+const head = (emoji, title, sub = '') => `${langSwitch()}<div class="s-head"><span class="s-head-emoji" aria-hidden="true">${emoji}</span>
+  <div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${viewSwitch()}</div>`
+
+/** Two big day buttons instead of a calendar. Another date (owner picked it) shows as a third, selected button. */
+function dayButtons(value, first) {
+  const d0 = todayIST()
+  const days = first === 'tomorrow' ? [[addDays(d0, 1), t('tomorrow')], [d0, t('today')]] : [[d0, t('today')], [addDays(d0, 1), t('tomorrow')]]
+  if (!days.some(([d]) => d === value)) days.push([value, dayLabel(value)])
+  return `<div class="s-days">${days.map(([d, label]) => `<button type="button" class="${d === value ? 'on' : ''}" data-day="${d}"><b>${esc(label)}</b><span>${esc(dayLabel(d))}</span></button>`).join('')}</div>`
+}
+function bindCommon(setDate, pdf) {
+  view().querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => setDate(b.dataset.day)))
+  bindLang()
+  bindViewSwitch()
+  bindSharePdf('share-pdf', ...pdf)
+}
+
+const progress = (done, total, what) => {
+  const pct = total ? Math.round((done / total) * 100) : 0
+  return `<div class="s-progress ${total && done === total ? 'all' : ''}"><div class="s-progress-text"><b>${done} / ${total}</b><span>${esc(what)}</span>${total && done === total ? `<span class="s-yay">✅ ${esc(t('allDone'))}</span>` : ''}</div>
+    <div class="s-bar"><div style="width:${pct}%"></div></div></div>`
+}
+
+const step = (n, emoji, title, note = '') => `<div class="s-step"><span class="s-step-no">${n}</span><h2>${emoji} ${esc(title)}</h2>${note ? `<span class="s-step-note">${esc(note)}</span>` : ''}</div>`
+const emptyBig = (emoji, text) => `<div class="s-empty"><span aria-hidden="true">${emoji}</span><p>${esc(text)}</p></div>`
+const foot = () => `<div class="s-foot"><button class="ghost" id="share-pdf">⬇ <span>${esc(t('sharePdf'))}</span></button></div>`
+
+const mapBtn = (url) => (url ? `<a class="s-btn map" href="${esc(url)}" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>${esc(t('map'))}</a>` : '')
+const callBtn = (phone) => (phoneDigits(phone) ? `<a class="s-btn call" href="${telLink(phone)}"><span aria-hidden="true">📞</span>${esc(t('call'))}</a>` : '')
+/** A new order not paid yet can't go out (the server refuses it); runners don't collect money, so the office sorts it. */
+const unpaidOrder = (kind, status, due) => kind === 'order' && status === 'PENDING' && Number(due) > 0
+const notPaidBox = () => `<div class="s-wait">⏳ ${esc(t('notPaid'))}</div>`
+const doneRow = (name, attrs) => `<div class="s-done-row"><span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
+
+/**
+ * A big question with picture buttons, instead of a small browser pop-up. Resolves with the chosen value, or null.
+ * title is HTML (escape names first). choices: [{ value, emoji, label, tone: 'ok' | 'bad' | 'plain' }]
+ */
+export function bigAsk({ emoji = '❓', title, text = '', choices }) {
+  let d = $('#s-ask')
+  if (!d) {
+    d = document.createElement('dialog')
+    d.id = 's-ask'
+    d.className = 's-ask'
+    document.body.append(d)
+  }
+  d.innerHTML = `<div class="s-ask-emoji" aria-hidden="true">${emoji}</div><h2>${title}</h2>${text ? `<p>${esc(text)}</p>` : ''}
+    <div class="s-ask-btns">${choices.map((c, i) => `<button type="button" class="${c.tone || 'plain'}" data-i="${i}"><span aria-hidden="true">${c.emoji || ''}</span>${esc(c.label)}</button>`).join('')}</div>`
+  d.showModal()
+  return new Promise((resolve) => {
+    let picked = null
+    d.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { picked = choices[Number(b.dataset.i)].value; d.close() }))
+    d.addEventListener('close', () => resolve(picked), { once: true })
+  })
+}
+const askGiven = (key, name, emoji = '📦') => bigAsk({
+  emoji,
+  title: t(key, { x: `<b>${esc(name)}</b>` }),
+  choices: [{ value: true, emoji: '✓', label: t('yesGiven'), tone: 'ok' }, { value: null, emoji: '↩', label: t('goBack') }],
+})
+const askUndo = (name) => bigAsk({
+  emoji: '↩',
+  title: t('undoQ', { x: `<b>${esc(name)}</b>` }),
+  text: t('onlyIfNot'),
+  choices: [{ value: true, label: t('yesUndo'), tone: 'bad' }, { value: null, label: t('goBack') }],
+})
+
+/** Saves, then shows a big green tick for a moment before the page refreshes. */
+async function doSave(fn, msg) {
+  try {
+    await fn()
+    flash(msg)
+    refresh()
+  } catch (err) {
+    toast(err.message)
+  }
+}
+function flash(msg) {
+  const f = document.createElement('div')
+  f.className = 's-flash'
+  f.innerHTML = `<span aria-hidden="true">✅</span><b>${esc(msg)}</b>`
+  document.body.append(f)
+  setTimeout(() => f.remove(), 1400)
+}
+
+// ---- Shop kitchen ----
+
+/** k: /admin/kitchen. setDate(d) loads another day; pdf: bindSharePdf arguments. */
+export function kitchenSimple(k, setDate, pdf) {
+  const tk = ticks('kitchen', k.date)
+  const nothing = !k.dishes.length && !k.plans.length && !k.packing.length && !k.sized?.length
+  const parts = (k.ingredientParts?.length ? k.ingredientParts : k.ingredients?.length ? [{ label: 'Recipe', lines: k.ingredients }] : [])
+  const weighLines = [
+    ...parts.flatMap((g, gi) => g.lines.filter((l) => !l.makes).map((l, li) => ({ id: `w${gi}.${li}`, group: g.label, name: l.name, amount: gramsText(l.grams, l.unit) }))),
+    ...(k.addonIngredients ?? []).map((l, i) => ({ id: `a${i}`, group: t('extras'), name: l.name, amount: gramsText(l.grams) })),
+  ]
+  const makes = parts.flatMap((g) => g.lines.filter((l) => l.makes))
+  const bags = k.packing.map((p, i) => ({ ...p, id: `b${i}`, batch: k.batches?.find((b) => b.customer === p.customer && (b.kind === 'subscription') === (p.kind === 'subscription')) }))
+  const packed = bags.filter((b) => tk.has(b.id)).length
+  let n = 0
+  view().innerHTML = `${head('🍲', t('kitchen'), t('kitchenSub'))}
+    ${dayButtons(k.date, 'tomorrow')}
+    ${k.allergies.map((a) => `<div class="s-alert"><span aria-hidden="true">⚠️</span><div><b>${esc(t('noFood', { x: a.allergies.join(', ').toUpperCase() }))}</b><span>${esc(t('forPet', { x: `${a.pet} (${a.owner})` }))}</span></div></div>`).join('')}
+    ${nothing ? emptyBig('😴', t('nothingCook')) : `
+    ${k.dishes.length || k.plans.length ? `${step(++n, '🍳', t('cook'))}
+      <div class="s-cook">${[...k.dishes.map((d) => [d.quantity, d.name]), ...k.plans.map((p) => [p.deliveries, p.name])].map(([q, name]) => `<div class="s-cook-row"><b>${q}</b><span>×</span><h3>${esc(name)}</h3></div>`).join('')}</div>` : ''}
+    ${weighLines.length ? `${step(++n, '⚖️', t('weigh'), t('tapWhenDone'))}
+      ${[...new Set(weighLines.map((l) => l.group))].map((g) => `<h3 class="s-sub">${foodName(g)}</h3><div class="s-tiles">${weighLines.filter((l) => l.group === g).map((l) => `
+        <button type="button" class="s-tile ${tk.has(l.id) ? 'done' : ''}" data-tick="${l.id}"><span class="s-tile-pic" aria-hidden="true">${tk.has(l.id) ? '✅' : foodEmoji(l.name)}</span><span class="s-tile-name">${foodName(l.name)}</span><b>${esc(l.amount)}</b></button>`).join('')}</div>`).join('')}
+      ${makes.length ? `<p class="s-note">${makes.map((m) => `${foodEmoji(m.name)} ${esc(t('makes', { x: gramsText(m.grams, m.unit) }))} ${esc(m.name.toLowerCase().replace(/^makes:?\s*/, ''))}`).join(' · ')}</p>` : ''}` : ''}
+    ${bags.length ? `${step(++n, '🛍️', t('packBags'))}
+      ${progress(packed, bags.length, t('bagsPacked'))}
+      <div class="s-cards">${bags.map((b, i) => {
+        const done = tk.has(b.id)
+        const bt = b.batch
+        return `<div class="s-card ${done ? 'done' : ''}">
+          <div class="s-card-top"><span class="s-no">${done ? '✓' : i + 1}</span><div class="s-card-name"><h3>${esc(b.customer)}</h3>
+            ${bt?.dogs?.length ? `<span>🐶 ${esc(bt.dogs.join(', '))}</span>` : ''}</div>
+            ${b.kind === 'subscription' ? `<span class="s-tag plan">${esc(t('plan'))}</span>` : bt?.trial ? `<span class="s-tag trial">${esc(t('trial'))}</span>` : ''}</div>
+          ${done ? '' : `<ul class="s-items">${b.items.map((it) => `<li>${esc(it)}</li>`).join('')}</ul>
+          ${bt ? `<div class="s-big-line"><span>🥣</span><b>${esc(t('meals', { x: bt.meals }))} × ${bt.mealGrams} g</b></div><div class="s-small">${esc(bt.size)} · ${esc(bt.style)}</div>` : ''}
+          ${bt?.addons?.length ? `<div class="s-extra">➕ ${bt.addons.map((a) => `<b>${esc(a.name)}</b>${a.total ? ` ${esc(gramsText(a.total))}` : ''}`).join(', ')}</div>` : ''}
+          ${b.note ? `<div class="s-memo">📝 ${esc(b.note)}</div>` : ''}
+          ${bt?.hasRecipe ? `<details class="s-recipe"><summary>${esc(t('seeRecipe'))}</summary>${(bt.parts?.length ? bt.parts : [{ label: 'Recipe', lines: bt.ingredients }]).map((g) => `<h4>${esc(g.label)}</h4>${g.lines.map((l) => `<div class="s-recipe-row"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(gramsText(l.total, l.unit))}</b></div>`).join('')}`).join('')}</details>` : ''}`}
+          <button type="button" class="s-main ${done ? 'undo' : 'ok'}" data-tick="${b.id}">${done ? `↩ ${esc(t('notPacked'))}` : `✓ ${esc(t('packed'))}`}</button>
+        </div>`
+      }).join('')}</div>` : ''}`}
+    ${foot()}`
+  bindCommon(setDate, pdf)
+  view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.tick); kitchenSimple(k, setDate, pdf) }))
+}
+
+// ---- Shop deliveries ----
+
+/** d: /admin/deliveries. */
+export function deliveriesSimple(d, setDate, pdf) {
+  const stops = d.groups.flatMap((g) => g.stops.map((s) => ({ ...s, zone: g.zone })))
+  const left = stops.filter((s) => s.status !== 'DELIVERED')
+  const done = stops.filter((s) => s.status === 'DELIVERED')
+  const card = (s, i) => {
+    const phone = s.customer.phone || s.address?.phone
+    const started = s.status === 'IN_DELIVERY'
+    return `<div class="s-card ${started ? 'going' : ''}">
+      <div class="s-card-top"><span class="s-no">${i + 1}</span><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</span></div>
+        ${s.kind === 'subscription' ? `<span class="s-tag plan">${esc(t('plan'))}</span>` : ''}</div>
+      <ul class="s-items">${s.items.map((it) => `<li><b>${it.quantity} ×</b> ${esc(it.name)}</li>`).join('')}</ul>
+      <div class="s-addr">${s.address ? esc(addressText(s.address)) : `⚠️ ${esc(t('noAddress'))}`}</div>
+      ${s.note ? `<div class="s-memo">📝 ${esc(s.note)}</div>` : ''}
+      <div class="s-btn-row">${mapBtn(mapsLink(s.address, s.area))}${callBtn(phone)}</div>
+      ${unpaidOrder(s.kind, s.status, s.amountDue) ? notPaidBox() : started
+        ? `<button type="button" class="s-main ok" data-done="${s.kind}:${esc(s.id)}">✓ ${esc(t('delivered'))}</button>`
+        : `<button type="button" class="s-main go" data-go="${s.kind}:${esc(s.id)}">🛵 ${esc(t('startGoing'))}</button>`}
+    </div>`
+  }
+  view().innerHTML = `${head('🛵', t('deliveries'))}
+    ${dayButtons(d.date, 'today')}
+    ${stops.length ? `${progress(done.length, stops.length, t('deliveredCount'))}
+      <div class="s-cards">${left.map(card).join('')}</div>
+      ${done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((s) => doneRow(s.customer.name, `data-undo="${s.kind}:${esc(s.id)}"`)).join('')}</div>` : ''}`
+      : emptyBig('😴', t('noDeliveries'))}
+    ${foot()}`
+  bindCommon(setDate, pdf)
+  const find = (key) => { const [kind, id] = key.split(':'); return { kind, id, s: stops.find((x) => x.id === id && x.kind === kind) } }
+  // Orders take a status; meal plan deliveries take a mark for the day (null clears it).
+  const send = (kind, id, status) => (kind === 'order'
+    ? api(`/admin/orders/${id}`, { method: 'PATCH', body: { status } })
+    : api(`/admin/subscription-deliveries/${id}/${d.date}`, { method: 'PUT', body: { status } }))
+  view().querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
+    const { kind, id } = find(b.dataset.go)
+    doSave(() => send(kind, id, 'IN_DELIVERY'), t('customerTold'))
+  }))
+  view().querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => {
+    const { kind, id, s } = find(b.dataset.done)
+    if (!(await askGiven('foodGivenTo', s.customer.name))) return
+    doSave(() => send(kind, id, 'DELIVERED'), t('delivered'))
+  }))
+  view().querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
+    const { kind, id } = find(b.dataset.undo)
+    if (!(await askUndo(b.dataset.name))) return
+    doSave(() => send(kind, id, kind === 'order' ? 'IN_DELIVERY' : null), t('undone'))
+  }))
+}
+
+// ---- Community production ----
+
+/** p: /admin/community/production. */
+export function productionSimple(p, setDate, pdf) {
+  const tk = ticks('cfpots', p.date)
+  const pots = p.total ? Array.from({ length: p.vessels.count }, (_, i) => i) : []
+  const potsDone = pots.filter((i) => tk.has(i)).length
+  const pieces = p.items?.reduce((n, i) => n + (i.pieces || 0), 0)
+  view().innerHTML = `${head('🔥', t('cooking'), t('community'))}
+    ${dayButtons(p.date, 'today')}
+    ${p.total ? `
+      <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b><span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg</span></div>
+      ${p.lateChanges.length ? `<div class="s-alert"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changedAfterStart'))}</b><span>${p.lateChanges.map((c) => `${esc(c.spot)} ${esc(c.summary)}`).join(' · ')}</span></div></div>` : ''}
+      <div class="s-items-big">${p.items.map((i) => `<div><span>${foodEmoji(i.name)}</span><h3>${foodName(i.name)}</h3><b>${kgText(i.kg)} kg</b></div>`).join('')}
+        ${pieces ? `<div><span>🍗</span><h3>${esc(t('chickenPieces'))}</h3><b>${kgText(pieces)}</b></div>` : ''}</div>
+      ${p.locked
+        ? `<div class="s-paid">🔥 ${esc(t('cookingStarted', { x: timeLabel(p.locked.at) }))}${p.locked.by ? ` · ${esc(p.locked.by)}` : ''}</div>`
+        : `<button type="button" class="s-main go" id="lock">🔥 ${esc(t('startCooking'))}</button><p class="s-note">${esc(t('startCookingNote'))}</p>`}
+      ${step(1, '🍲', t('eachPot'), t('samePot'))}
+      ${progress(potsDone, pots.length, t('potsDone'))}
+      <div class="s-cards">${pots.map((i) => {
+        const done = tk.has(i)
+        return `<div class="s-card pot ${done ? 'done' : ''}"><div class="s-card-top"><span class="s-no">${done ? '✓' : i + 1}</span><div class="s-card-name"><h3>${esc(t('pot', { x: i + 1 }))}</h3><span>${esc(t('kgFood', { x: kgText(p.vessels.kgEach) }))}</span></div></div>
+          ${done ? '' : `<div class="s-recipe-list">${p.vessels.lines.map((l) => `<div class="s-recipe-row big"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(kgText(l.qty))} ${esc(l.unit)}</b></div>`).join('')}</div>`}
+          <button type="button" class="s-main ${done ? 'undo' : 'ok'}" data-pot="${i}">${done ? `↩ ${esc(t('notDone'))}` : `✓ ${esc(t('potDone'))}`}</button></div>`
+      }).join('')}</div>
+      <details class="s-recipe"><summary>${esc(t('wholeDay'))}</summary>${p.dayTotal.map((l) => `<div class="s-recipe-row"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(kgText(l.qty))} ${esc(l.unit)}</b></div>`).join('')}</details>`
+      : emptyBig('😴', t('nothingCook'))}
+    ${foot()}`
+  bindCommon(setDate, pdf)
+  document.getElementById('lock')?.addEventListener('click', async () => {
+    if (!(await bigAsk({ emoji: '🔥', title: esc(t('startNowQ')), choices: [{ value: true, emoji: '🔥', label: t('yesStart'), tone: 'ok' }, { value: null, emoji: '↩', label: t('goBack') }] }))) return
+    doSave(() => api('/admin/community/production/lock', { method: 'POST', body: { date: p.date, locked: true } }), t('cookingStartedFlash'))
+  })
+  view().querySelectorAll('[data-pot]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.pot); productionSimple(p, setDate, pdf) }))
+}
+
+// ---- Community packing & runner deliveries ----
+
+const bagsText = (d) => {
+  if (!d.packets) return t('loose', { x: kgText(d.kg) })
+  const parts = d.packets.parts.map((x) => (x.count === 1 ? t('bagOf', { x: kgText(x.size) }) : t('bagsOf', { n: x.count, x: kgText(x.size) })))
+  if (d.packets.loose) parts.push(t('loose', { x: kgText(d.packets.loose) }))
+  return parts.join(' + ') || t('loose', { x: kgText(d.kg) })
+}
+
+const MODE_KEY = 'nnt_cf_mode'
+/** The route being packed: packers fill one route's bags, the runner leaves, then the next route. */
+let packRoute = ''
+/**
+ * p: /admin/community/packing. Two jobs, two screens (Dipak): Packing shows only what goes in each bag;
+ * Delivery shows the run with Map, Call and Delivered. Runners (p.mine: only their drops) get Delivery only;
+ * packers start on Packing and can switch to Delivery.
+ */
+export function packingSimple(p, setDate, pdf) {
+  const packer = !p.mine
+  let mode = 'deliver'
+  if (packer) { try { mode = localStorage.getItem(MODE_KEY) === 'deliver' ? 'deliver' : 'pack' } catch { mode = 'pack' } }
+  const packing = mode === 'pack'
+  const tk = ticks('cfpack', p.date)
+  const all = [...p.drops.map((d) => ({ d, pos: d.dropOrder, shop: false })), ...(p.shop ?? []).map((d) => ({ d, pos: d.pos, shop: true }))]
+  const routes = [...new Map(all.map((x) => [x.d.routeId ?? 'none', x.d.route || t('noRoute')])).entries()]
+  const isDone = (x) => (x.shop ? x.d.delivered : !!x.d.deliveredAt)
+  const doneCount = all.filter(isDone).length
+
+  const packCard = (x, n) => {
+    const d = x.d
+    if (x.shop) return `<div class="s-shop-row">🏠 <b>${esc(d.name)}</b> · ${esc(d.items.map((i) => `${i.quantity} × ${i.name}`).join(', '))}<small>${esc(t('fromShopKitchen'))}</small></div>`
+    const packed = tk.has(d.spotId)
+    return `<div class="s-card ${packed ? 'done' : ''}">
+      <div class="s-card-top"><span class="s-no">${packed ? '✓' : n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
+      ${packed ? '' : `${d.late?.length ? `<div class="s-alert small"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changed', { x: d.late.join(', ') }))}</b></div></div>` : ''}
+      <div class="s-big-line"><span>🛍️</span><b>${esc(bagsText(d))}</b></div>
+      <div class="s-small">${foodEmoji(d.itemName)} ${foodName(d.itemName || '')}${d.pieces != null ? ` · 🍗 ${esc(t('pieces', { x: kgText(d.pieces) }))}` : ''}</div>
+      ${d.packingNote ? `<div class="s-special"><small>📦 ${esc(t('specialPacking'))}</small><b>${esc(d.packingNote)}</b></div>` : ''}`}
+      <button type="button" class="s-main ${packed ? 'undo' : 'ok'}" data-pack="${esc(d.spotId)}">${packed ? `↩ ${esc(t('notPacked'))}` : `✓ ${esc(t('packed'))}`}</button>
+    </div>`
+  }
+
+  const dropCard = (x, n) => {
+    const d = x.d
+    if (isDone(x)) return doneRow(d.name, `data-undo="${x.shop ? `shop|${esc(d.kind)}|${esc(d.id)}` : `cf|${esc(d.spotId)}`}"`)
+    if (x.shop) {
+      return `<div class="s-card shop"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
+        <ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>
+        <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
+        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `<button type="button" class="s-main ok" data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}">✓ ${esc(t('delivered'))}</button>`}</div>`
+    }
+    return `<div class="s-card">
+      <div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.area || '')}</span></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
+      <div class="s-small">🛍️ ${esc(bagsText(d))}</div>
+      ${d.notes ? `<div class="s-memo">📝 ${esc(d.notes)}</div>` : ''}
+      <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
+      <button type="button" class="s-main ok" data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}">✓ ${esc(t('delivered'))}</button>
+    </div>`
+  }
+
+  const routePacked = (id) => p.drops.filter((d) => (d.routeId ?? 'none') === id).every((d) => tk.has(d.spotId))
+  if (packing && !routes.some(([id]) => id === packRoute)) packRoute = (routes.find(([id]) => !routePacked(id)) ?? routes[0])?.[0] ?? ''
+  const routeTabs = () => `<p class="s-note" style="margin:0 0 8px">${esc(t('pickRoute'))}</p><div class="s-route-tabs">${routes.map(([id, name]) => {
+    const cf = p.drops.filter((d) => (d.routeId ?? 'none') === id)
+    const done = cf.filter((d) => tk.has(d.spotId)).length
+    return `<button type="button" class="${id === packRoute ? 'on' : ''} ${cf.length && done === cf.length ? 'full' : ''}" data-proute="${esc(id)}"><b>${cf.length && done === cf.length ? '✅ ' : ''}${esc(name)}</b><span>${done} / ${cf.length} · ${kgText(cf.reduce((n, d) => n + d.kg, 0))} kg</span></button>`
+  }).join('')}</div>`
+  const routeBlock = ([id, name]) => {
+    const list = all.filter((x) => (x.d.routeId ?? 'none') === id).sort((a, b) => a.pos - b.pos || (a.shop ? 1 : -1))
+    const multiTrip = list.some((x) => (x.d.trip ?? 1) > 1)
+    const tripKey = (x) => `${x.d.runnerId ?? ''}|${x.d.trip ?? 1}`
+    const kgOf = (xs) => xs.reduce((s, y) => s + (y.shop ? 0 : y.d.kg), 0)
+    const cfHere = list.filter((x) => !x.shop)
+    const count = packing ? `${cfHere.filter((x) => tk.has(x.d.spotId)).length} / ${cfHere.length}` : `${list.filter(isDone).length} / ${list.length}`
+    return `<div class="s-route"><h2>🗺️ ${esc(name)}</h2><span>${esc(t('doneOf', { x: count }))} · ${kgText(kgOf(list))} kg</span></div>
+      <div class="s-cards">${list.map((x, i) => {
+        if (packing) return packCard(x, i + 1)
+        const tripHead = multiTrip && (i === 0 || tripKey(list[i - 1]) !== tripKey(x))
+          ? `${i > 0 && list[i - 1].d.runnerId === x.d.runnerId ? `<div class="s-reload">🔁 ${esc(t('reload'))}</div>` : ''}
+             <div class="s-trip">🛵 ${esc(t('trip', { x: x.d.trip ?? 1 }))}${packer && x.d.runner ? ` · ${esc(x.d.runner)}` : ''} · ${kgText(kgOf(list.filter((y) => tripKey(y) === tripKey(x))))} kg</div>` : ''
+        return tripHead + dropCard(x, i + 1)
+      }).join('')}</div>`
+  }
+
+  view().innerHTML = `${head(packing ? '🛍️' : '🛵', packing ? t('packing') : p.mine ? t('myDeliveries') : t('deliveries'), t('community'))}
+    ${packer ? `<div class="s-modes" role="group"><button type="button" class="${packing ? 'on' : ''}" data-mode="pack"><span aria-hidden="true">🛍️</span>${esc(t('packTab'))}</button><button type="button" class="${packing ? '' : 'on'}" data-mode="deliver"><span aria-hidden="true">🛵</span>${esc(t('deliverTab'))}</button></div>` : ''}
+    ${dayButtons(p.date, 'today')}
+    ${all.length ? `${packing ? '' : progress(doneCount, all.length, t('deliveredCount'))}
+      ${packing
+        ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(routeBlock).join('')}
+           ${routePacked(packRoute) && p.drops.some((d) => (d.routeId ?? 'none') === packRoute) ? `<button type="button" class="s-main go" data-mode="deliver" style="margin-top:14px">🛵 ${esc(t('routePacked'))}</button>` : ''}`
+        : routes.map(routeBlock).join('')}`
+      : emptyBig('😴', p.mine ? t('noDeliveriesYou') : t('nothingPack'))}
+    ${foot()}`
+  bindCommon(setDate, pdf)
+  view().querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
+    try { localStorage.setItem(MODE_KEY, b.dataset.mode) } catch {}
+    packingSimple(p, setDate, pdf)
+  }))
+  view().querySelectorAll('[data-proute]').forEach((b) => (b.onclick = () => { packRoute = b.dataset.proute; packingSimple(p, setDate, pdf) }))
+  view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.pack); packingSimple(p, setDate, pdf) }))
+  view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = async () => {
+    if (!(await askGiven('foodGivenAt', b.dataset.name, '🍲'))) return
+    doSave(() => api(`/admin/community/deliveries/${b.dataset.tick}/${p.date}`, { method: 'POST', body: { delivered: true } }), t('delivered'))
+  }))
+  view().querySelectorAll('[data-shop]').forEach((b) => (b.onclick = async () => {
+    const [kind, id] = b.dataset.shop.split('|')
+    if (!(await askGiven('foodGivenTo', b.dataset.name))) return
+    doSave(() => (kind === 'order'
+      ? api(`/admin/orders/${id}`, { method: 'PATCH', body: { status: 'DELIVERED' } })
+      : api(`/admin/subscription-deliveries/${id}/${p.date}`, { method: 'PUT', body: { status: 'DELIVERED' } })), t('delivered'))
+  }))
+  view().querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
+    if (!(await askUndo(b.dataset.name))) return
+    const [type, a, c] = b.dataset.undo.split('|')
+    doSave(() => (type === 'cf'
+      ? api(`/admin/community/deliveries/${a}/${p.date}`, { method: 'POST', body: { delivered: false } })
+      : a === 'order'
+        ? api(`/admin/orders/${c}`, { method: 'PATCH', body: { status: 'IN_DELIVERY' } })
+        : api(`/admin/subscription-deliveries/${c}/${p.date}`, { method: 'PUT', body: { status: null } })), t('undone'))
+  }))
+}

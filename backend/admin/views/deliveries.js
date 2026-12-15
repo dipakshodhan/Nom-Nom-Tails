@@ -3,6 +3,7 @@ import {
   addressText, api, customerName, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, icon, mapsLink, mapsPlace, fmtDay, pageHead, plural, refresh, rupees, save, sharePdfButton, statusPill, todayIST, view,
 } from '../lib.js'
 import { recordPayment } from './orders.js'
+import { bindViewSwitch, deliveriesSimple, simpleOn, viewSwitch } from './simple.js'
 
 let date = ''
 
@@ -43,9 +44,10 @@ function stopCard(s) {
 export async function deliveries() {
   date ||= todayIST()
   const d = await api(`/admin/deliveries?date=${date}`)
+  if (simpleOn()) return deliveriesSimple(d, (x) => { date = x; refresh() }, [`/admin/deliveries.pdf?date=${d.date}`, `delivery-run-${d.date}.pdf`, `Delivery run · ${fmtDay(d.date)}`])
   const stops = d.groups.flatMap((g) => g.stops)
   const pct = d.totals.stops ? Math.round((d.totals.delivered / d.totals.stops) * 100) : 0
-  view().innerHTML = `${pageHead('Delivery run', 'Stops grouped by zone. Tap On the way and Delivered as you go: the customer gets a notification.', sharePdfButton('share-pdf'))}
+  view().innerHTML = `${pageHead('Delivery run', 'Stops grouped by zone. Tap On the way and Delivered as you go: the customer gets a notification.', viewSwitch() + sharePdfButton('share-pdf'))}
     ${datePicker('ddate', d.date)}
     <div class="stats">
       <div class="stat hot"><span class="stat-label">Delivered</span><b>${d.totals.delivered}/${d.totals.stops}</b>
@@ -60,6 +62,7 @@ export async function deliveries() {
         <div class="list">${[...left, ...g.stops.filter((s) => s.status === 'DELIVERED')].map(stopCard).join('')}</div>`
     }).join('') : empty('No deliveries on this day.', '🚚')}`
   bindDatePicker('ddate', d.date, (x) => { date = x; refresh() })
+  bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/deliveries.pdf?date=${d.date}`, `delivery-run-${d.date}.pdf`, `Delivery run · ${fmtDay(d.date)}`)
   view().querySelectorAll('[data-mark]').forEach((b) => (b.onclick = () => {
     const [kind, id, status] = b.dataset.mark.split(':')

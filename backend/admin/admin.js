@@ -23,6 +23,7 @@ import { cfCalendar } from './views/cf-calendar.js'
 import { cfFeeders, cfRoutes } from './views/cf-feeders.js'
 import { cfBills, cfPayroll, cfPurchasing } from './views/cf-money.js'
 import { cfDashboard, cfRecipes } from './views/cf-setup.js'
+import { navLabel, t as staffWord } from './views/staff-lang.js'
 
 // Preview photos that fail to load are hidden. Done here because the page's security rules block inline onerror handlers.
 document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-hide-broken')) e.target.style.visibility = 'hidden' }, true)
@@ -65,6 +66,8 @@ const PAGES = [
   { id: 'online-payments', label: 'Online payments', short: 'Online pay', icon: 'card', group: 'Menu & setup', area: 'super', render: gateway },
   { id: 'staff', label: 'Staff logins', short: 'Staff', icon: 'staff', group: 'Menu & setup', area: 'super', render: staff },
 ]
+/** Short name in menus; staff see their pages in their chosen language. */
+const navName = (p) => (isOwner() ? '' : p.id === 'cf-packing' && !canOpen('cf_packing') ? staffWord('myDeliveries') : navLabel(p.id)) || p.short || p.label
 /** The pages this login can open: everything for the owner, only their sections for staff. */
 const visible = () => PAGES.filter((p) => [].concat(p.area || 'owner').some(canOpen))
 /** In the phone's bottom bar: tab true for everyone, 'staff' only for staff logins (the owner's bar is already full). */
@@ -86,17 +89,17 @@ function buildNav() {
   const pages = hasBoth() ? visible().filter((p) => (p.group === CF) === (mode === 'cf')) : visible()
   const groups = [...new Set(pages.map((p) => p.group))]
   $('#side-nav').innerHTML = groups
-    .map((g) => `<p class="nav-group">${esc(g)}</p>` + pages.filter((p) => p.group === g).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.label)}</span></a>`).join(''))
+    .map((g) => `<p class="nav-group">${esc(g)}</p>` + pages.filter((p) => p.group === g).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(isOwner() ? p.label : navName(p))}</span></a>`).join(''))
     .join('')
   $('#tabbar').innerHTML =
-    pages.filter(isTab).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('') +
+    pages.filter(isTab).map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(navName(p))}</span></a>`).join('') +
     `<button id="more-btn" type="button" aria-haspopup="dialog">${icon('more')}<span>More</span></button>`
   $('#more-grid').innerHTML =
     groups
       .map((g) => {
         const items = pages.filter((p) => p.group === g && !isTab(p))
         return items.length
-          ? `<p class="nav-group">${esc(g)}</p><div class="more-items">${items.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('')}</div>`
+          ? `<p class="nav-group">${esc(g)}</p><div class="more-items">${items.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${esc(navName(p))}</span></a>`).join('')}</div>`
           : ''
       })
       .join('') +
@@ -145,7 +148,7 @@ async function render() {
   const strip = $('#cf-strip')
   strip.hidden = mode !== 'cf' || cfPages.length < 2
   if (!strip.hidden) {
-    strip.innerHTML = cfPages.map((p) => `<a href="#/${p.id}" class="${p.id === id ? 'on' : ''}">${icon(p.icon)}<span>${esc(p.short || p.label)}</span></a>`).join('')
+    strip.innerHTML = cfPages.map((p) => `<a href="#/${p.id}" class="${p.id === id ? 'on' : ''}">${icon(p.icon)}<span>${esc(navName(p))}</span></a>`).join('')
     strip.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }
   $$('[data-page]').forEach((a) => a.classList.toggle('active', a.dataset.page === id))
@@ -212,6 +215,8 @@ async function start() {
     return
   }
   setMe(me)
+  // Staff get bigger text and tabs everywhere (simple staff screens).
+  document.body.classList.toggle('staff', !isOwner())
   buildNav()
   const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? (me.isSuperAdmin ? 'Super admin' : 'Owner') : 'Staff'}</small>`
   $('#who').innerHTML = who

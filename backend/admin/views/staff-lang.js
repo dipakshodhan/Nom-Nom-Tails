@@ -1,0 +1,148 @@
+// Words on the simple staff screens in English, Hindi and Kannada. English is the default; each phone keeps its own choice.
+// Names, addresses and dish names come from the data and stay as typed.
+
+const KEY = 'nnt_staff_lang'
+export const LANGS = [['en', 'English'], ['hi', 'हिंदी'], ['kn', 'ಕನ್ನಡ']]
+export function lang() {
+  try { const l = localStorage.getItem(KEY); return LANGS.some(([c]) => c === l) ? l : 'en' } catch { return 'en' }
+}
+export function setLang(l) {
+  try { localStorage.setItem(KEY, l) } catch {}
+}
+const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' }
+
+/** "Tue, 16 Dec" in the chosen language. */
+export const dayLabel = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(LOCALE[lang()], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+export const timeLabel = (d) => new Date(d).toLocaleString(LOCALE[lang()], { hour: 'numeric', minute: '2-digit' })
+
+// [English, Hindi, Kannada]. {x} is filled in.
+const W = {
+  // pages
+  kitchen: ['Kitchen', 'रसोई', 'ಅಡುಗೆಮನೆ'],
+  kitchenSub: ['Cook, weigh, pack.', 'पकाओ, तौलो, पैक करो।', 'ಬೇಯಿಸಿ, ತೂಕ ಮಾಡಿ, ಪ್ಯಾಕ್ ಮಾಡಿ.'],
+  deliveries: ['Deliveries', 'डिलीवरी', 'ಡೆಲಿವರಿ'],
+  cooking: ['Cooking', 'खाना बनाना', 'ಅಡುಗೆ'],
+  packing: ['Packing', 'पैकिंग', 'ಪ್ಯಾಕಿಂಗ್'],
+  myDeliveries: ['My deliveries', 'मेरी डिलीवरी', 'ನನ್ನ ಡೆಲಿವರಿ'],
+  community: ['Community dog food', 'गली के कुत्तों का खाना', 'ಬೀದಿ ನಾಯಿಗಳ ಊಟ'],
+  // days and shared
+  today: ['Today', 'आज', 'ಇಂದು'],
+  tomorrow: ['Tomorrow', 'कल', 'ನಾಳೆ'],
+  allDone: ['All done!', 'सब हो गया!', 'ಎಲ್ಲಾ ಮುಗಿಯಿತು!'],
+  tapWhenDone: ['Tap when done', 'होने पर दबाएँ', 'ಆದ ಮೇಲೆ ಒತ್ತಿ'],
+  map: ['Map', 'नक्शा', 'ನಕ್ಷೆ'],
+  call: ['Call', 'फ़ोन', 'ಕರೆ'],
+  sharePdf: ['Share PDF', 'PDF भेजें', 'PDF ಕಳುಹಿಸಿ'],
+  goBack: ['Go back', 'वापस', 'ಹಿಂದೆ'],
+  yesGiven: ['Yes, given', 'हाँ, दे दिया', 'ಹೌದು, ಕೊಟ್ಟೆ'],
+  delivered: ['Delivered', 'डिलीवर हो गया', 'ಡೆಲಿವರಿ ಆಯಿತು'],
+  deliveredCount: ['delivered', 'डिलीवर हुए', 'ಡೆಲಿವರಿ ಆಗಿದೆ'],
+  done: ['Done', 'हो गया', 'ಮುಗಿದಿದೆ'],
+  undo: ['Undo', 'वापस लें', 'ರದ್ದು ಮಾಡಿ'],
+  undoQ: ['Undo {x}?', '{x} वापस लें?', '{x} ರದ್ದು ಮಾಡಬೇಕೆ?'],
+  onlyIfNot: ['Only if it was NOT delivered.', 'सिर्फ़ तब, जब डिलीवरी नहीं हुई।', 'ಡೆಲಿವರಿ ಆಗದಿದ್ದರೆ ಮಾತ್ರ.'],
+  yesUndo: ['Yes, undo', 'हाँ, वापस लें', 'ಹೌದು, ರದ್ದು ಮಾಡಿ'],
+  undone: ['Undone', 'वापस ले लिया', 'ರದ್ದಾಯಿತು'],
+  plan: ['PLAN', 'प्लान', 'ಪ್ಲಾನ್'],
+  trial: ['TRIAL', 'ट्रायल', 'ಟ್ರಯಲ್'],
+  // kitchen
+  noFood: ['NO {x}', '{x} नहीं देना', '{x} ಕೊಡಬೇಡಿ'],
+  forPet: ['for {x}', '{x} के लिए', '{x} ಗಾಗಿ'],
+  cook: ['Cook', 'पकाओ', 'ಬೇಯಿಸಿ'],
+  weigh: ['Weigh', 'तौलो', 'ತೂಕ ಮಾಡಿ'],
+  extras: ['Extra (add-ons)', 'एक्स्ट्रा', 'ಹೆಚ್ಚುವರಿ'],
+  makes: ['Makes {x}', '{x} बनेगा', '{x} ಆಗುತ್ತದೆ'],
+  packBags: ['Pack bags', 'थैले पैक करो', 'ಚೀಲ ಪ್ಯಾಕ್ ಮಾಡಿ'],
+  bagsPacked: ['bags packed', 'थैले पैक हुए', 'ಚೀಲ ಪ್ಯಾಕ್ ಆಗಿದೆ'],
+  meals: ['{x} meals', '{x} खाना', '{x} ಊಟ'],
+  seeRecipe: ['See recipe for this bag', 'इस थैले की रेसिपी देखें', 'ಈ ಚೀಲದ ರೆಸಿಪಿ ನೋಡಿ'],
+  packed: ['Packed', 'पैक हो गया', 'ಪ್ಯಾಕ್ ಆಯಿತು'],
+  notPacked: ['Not packed', 'पैक नहीं हुआ', 'ಪ್ಯಾಕ್ ಆಗಿಲ್ಲ'],
+  tapPacked: ['Tap when packed', 'पैक होने पर दबाएँ', 'ಪ್ಯಾಕ್ ಆದ ಮೇಲೆ ಒತ್ತಿ'],
+  nothingCook: ['Nothing to cook this day.', 'इस दिन कुछ नहीं पकाना है।', 'ಈ ದಿನ ಏನೂ ಬೇಯಿಸಬೇಕಿಲ್ಲ.'],
+  // deliveries
+  noAddress: ['No address. Call the customer.', 'पता नहीं है। ग्राहक को फ़ोन करें।', 'ವಿಳಾಸ ಇಲ್ಲ. ಗ್ರಾಹಕರಿಗೆ ಕರೆ ಮಾಡಿ.'],
+  startGoing: ['Start going', 'निकलें', 'ಹೊರಡಿ'],
+  customerTold: ['Customer told you are coming', 'ग्राहक को बता दिया', 'ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸಲಾಗಿದೆ'],
+  foodGivenTo: ['Food given to {x}?', '{x} को खाना दे दिया?', '{x} ಅವರಿಗೆ ಊಟ ಕೊಟ್ಟಿರಾ?'],
+  foodGivenAt: ['Food given at {x}?', '{x} पर खाना दे दिया?', '{x} ನಲ್ಲಿ ಊಟ ಕೊಟ್ಟಿರಾ?'],
+  noDeliveries: ['No deliveries this day.', 'इस दिन कोई डिलीवरी नहीं।', 'ಈ ದಿನ ಡೆಲಿವರಿ ಇಲ್ಲ.'],
+  noDeliveriesYou: ['No deliveries for you this day.', 'इस दिन आपकी कोई डिलीवरी नहीं।', 'ಈ ದಿನ ನಿಮಗೆ ಡೆಲಿವರಿ ಇಲ್ಲ.'],
+  // cooking
+  toCook: ['TO COOK', 'पकाना है', 'ಬೇಯಿಸಬೇಕು'],
+  potsTimes: ['{x} pots', '{x} बर्तन', '{x} ಪಾತ್ರೆ'],
+  changedAfterStart: ['CHANGED AFTER START', 'शुरू होने के बाद बदला', 'ಶುರುವಾದ ಮೇಲೆ ಬದಲಾಗಿದೆ'],
+  chickenPieces: ['Chicken pieces', 'चिकन के टुकड़े', 'ಚಿಕನ್ ತುಂಡುಗಳು'],
+  cookingStarted: ['Cooking started {x}', 'खाना बनना शुरू {x}', 'ಅಡುಗೆ ಶುರು {x}'],
+  startCooking: ['Start cooking', 'खाना बनाना शुरू करें', 'ಅಡುಗೆ ಶುರು ಮಾಡಿ'],
+  startCookingNote: ['Tap when cooking starts. Changes after this show in red.', 'खाना बनाना शुरू करते समय दबाएँ। इसके बाद के बदलाव लाल रंग में दिखेंगे।', 'ಅಡುಗೆ ಶುರು ಮಾಡುವಾಗ ಒತ್ತಿ. ನಂತರದ ಬದಲಾವಣೆಗಳು ಕೆಂಪು ಬಣ್ಣದಲ್ಲಿ ಕಾಣುತ್ತವೆ.'],
+  startNowQ: ['Start cooking now?', 'अभी खाना बनाना शुरू करें?', 'ಈಗ ಅಡುಗೆ ಶುರು ಮಾಡಬೇಕೆ?'],
+  yesStart: ['Yes, start', 'हाँ, शुरू करें', 'ಹೌದು, ಶುರು ಮಾಡಿ'],
+  cookingStartedFlash: ['Cooking started', 'खाना बनना शुरू', 'ಅಡುಗೆ ಶುರುವಾಯಿತು'],
+  eachPot: ['Each pot', 'हर बर्तन', 'ಪ್ರತಿ ಪಾತ್ರೆ'],
+  samePot: ['Same for every pot', 'हर बर्तन में यही', 'ಎಲ್ಲಾ ಪಾತ್ರೆಗೆ ಇದೇ'],
+  potsDone: ['pots done', 'बर्तन हो गए', 'ಪಾತ್ರೆ ಮುಗಿದಿದೆ'],
+  pot: ['Pot {x}', 'बर्तन {x}', 'ಪಾತ್ರೆ {x}'],
+  kgFood: ['{x} kg food', '{x} kg खाना', '{x} kg ಊಟ'],
+  potDone: ['Pot done', 'बर्तन हो गया', 'ಪಾತ್ರೆ ಮುಗಿಯಿತು'],
+  notDone: ['Not done', 'नहीं हुआ', 'ಆಗಿಲ್ಲ'],
+  wholeDay: ['Whole day total', 'पूरे दिन का कुल', 'ಇಡೀ ದಿನದ ಒಟ್ಟು'],
+  // community packing
+  homeOrder: ['HOME ORDER', 'घर का ऑर्डर', 'ಮನೆ ಆರ್ಡರ್'],
+  changed: ['CHANGED: {x}', 'बदला: {x}', 'ಬದಲಾಗಿದೆ: {x}'],
+  bagsOf: ['{n} × {x} kg bags', '{x} kg के {n} थैले', '{x} kg ನ {n} ಚೀಲ'],
+  bagOf: ['1 bag of {x} kg', '{x} kg का 1 थैला', '{x} kg ನ 1 ಚೀಲ'],
+  loose: ['{x} kg loose', '{x} kg खुला', '{x} kg ಬಿಡಿ'],
+  pieces: ['{x} pieces', '{x} टुकड़े', '{x} ತುಂಡು'],
+  doneOf: ['{x} done', '{x} हो गए', '{x} ಮುಗಿದಿದೆ'],
+  reload: ['Go back to kitchen. Load again.', 'रसोई वापस जाओ। फिर से लोड करो।', 'ಅಡುಗೆಮನೆಗೆ ಹಿಂತಿರುಗಿ. ಮತ್ತೆ ಲೋಡ್ ಮಾಡಿ.'],
+  trip: ['Trip {x}', 'चक्कर {x}', 'ಟ್ರಿಪ್ {x}'],
+  packedCount: ['packed', 'पैक हुए', 'ಪ್ಯಾಕ್ ಆಗಿದೆ'],
+  nothingPack: ['Nothing to pack this day.', 'इस दिन कुछ पैक नहीं करना।', 'ಈ ದಿನ ಏನೂ ಪ್ಯಾಕ್ ಮಾಡಬೇಕಿಲ್ಲ.'],
+  noRoute: ['No route', 'कोई रूट नहीं', 'ರೂಟ್ ಇಲ್ಲ'],
+  production: ['Production', 'खाना बनाना', 'ಅಡುಗೆ'],
+  notPaid: ['Not paid yet. Do not deliver. Ask the office.', 'अभी पैसे नहीं मिले। डिलीवरी न करें। ऑफिस से पूछें।', 'ಇನ್ನೂ ಹಣ ಬಂದಿಲ್ಲ. ಡೆಲಿವರಿ ಮಾಡಬೇಡಿ. ಆಫೀಸ್‌ನಲ್ಲಿ ಕೇಳಿ.'],
+  packTab: ['Packing', 'पैकिंग', 'ಪ್ಯಾಕಿಂಗ್'],
+  pickRoute: ['Pack one route at a time', 'एक बार में एक रूट पैक करें', 'ಒಂದು ಸಲಕ್ಕೆ ಒಂದು ರೂಟ್ ಪ್ಯಾಕ್ ಮಾಡಿ'],
+  specialPacking: ['Special packing', 'खास पैकिंग', 'ವಿಶೇಷ ಪ್ಯಾಕಿಂಗ್'],
+  routePacked: ['Route packed. Go deliver!', 'रूट पैक हो गया। डिलीवरी पर जाएँ!', 'ರೂಟ್ ಪ್ಯಾಕ್ ಆಯಿತು. ಡೆಲಿವರಿಗೆ ಹೋಗಿ!'],
+  deliverTab: ['Delivery', 'डिलीवरी', 'ಡೆಲಿವರಿ'],
+  fromShopKitchen: ['Home order, packed by shop kitchen', 'घर का ऑर्डर, दुकान की रसोई पैक करेगी', 'ಮನೆ ಆರ್ಡರ್, ಅಂಗಡಿ ಅಡುಗೆಮನೆ ಪ್ಯಾಕ್ ಮಾಡುತ್ತದೆ'],
+}
+const IDX = { en: 0, hi: 1, kn: 2 }
+
+/** t('foodGivenTo', { x: name }). Values are put in as given, so escape them first. */
+export function t(key, vars = {}) {
+  const row = W[key]
+  if (!row) return key
+  return (row[IDX[lang()]] || row[0]).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
+}
+
+// Common ingredients, so kitchen staff can read them in their language under the English name.
+const FOOD = [
+  [/chicken/, 'चिकन', 'ಚಿಕನ್'], [/mutton/, 'मटन', 'ಮಟನ್'], [/fish/, 'मछली', 'ಮೀನು'], [/egg/, 'अंडा', 'ಮೊಟ್ಟೆ'],
+  [/rice/, 'चावल', 'ಅಕ್ಕಿ'], [/water/, 'पानी', 'ನೀರು'], [/pumpkin/, 'कद्दू', 'ಕುಂಬಳಕಾಯಿ'], [/carrot/, 'गाजर', 'ಕ್ಯಾರೆಟ್'],
+  [/spinach|palak/, 'पालक', 'ಪಾಲಕ್ ಸೊಪ್ಪು'], [/beans/, 'बीन्स', 'ಬೀನ್ಸ್'], [/sweet potato/, 'शकरकंद', 'ಗೆಣಸು'], [/potato/, 'आलू', 'ಆಲೂಗಡ್ಡೆ'],
+  [/turmeric|haldi/, 'हल्दी', 'ಅರಿಶಿನ'], [/salt/, 'नमक', 'ಉಪ್ಪು'], [/oil/, 'तेल', 'ಎಣ್ಣೆ'], [/ghee/, 'घी', 'ತುಪ್ಪ'],
+  [/curd/, 'दही', 'ಮೊಸರು'], [/milk/, 'दूध', 'ಹಾಲು'], [/ragi/, 'रागी', 'ರಾಗಿ'], [/oats/, 'ओट्स', 'ಓಟ್ಸ್'], [/dal|lentil/, 'दाल', 'ಬೇಳೆ'],
+  [/vegetable|veggies/, 'सब्ज़ी', 'ತರಕಾರಿ'],
+]
+/** "Boneless chicken" → "चिकन" in Hindi; '' in English or when no word is known. */
+export function foodWord(name) {
+  const l = lang()
+  if (l === 'en') return ''
+  let n = String(name).toLowerCase()
+  const found = []
+  for (const [re, hi, kn] of FOOD) {
+    const m = n.match(re)
+    if (m) {
+      found.push([m.index, l === 'hi' ? hi : kn])
+      n = n.replace(re, (s) => ' '.repeat(s.length))
+    }
+  }
+  return found.sort((a, b) => a[0] - b[0]).map((f) => f[1]).join(' + ')
+}
+
+/** Bottom-bar and strip names for staff, in their language. */
+const NAV = { kitchen: 'kitchen', deliveries: 'deliveries', 'cf-production': 'production', 'cf-packing': 'packing' }
+export const navLabel = (id) => (NAV[id] && lang() !== 'en' ? t(NAV[id]) : '')

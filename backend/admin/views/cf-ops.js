@@ -1,6 +1,7 @@
 // Community food: the production sheet (kitchen) and the packing & delivery sheet (packers, runners).
 import { api, ask, bindDatePicker, rupees, bindSharePdf, contactButtons, datePicker, empty, esc, fmtDay, fmtTime, icon, isOwner, pageHead, plural, refresh, save, sharePdfButton, stat, todayIST, view } from '../lib.js'
 import { kg, qty } from './cf-lib.js'
+import { bindViewSwitch, packingSimple, productionSimple, simpleOn, viewSwitch } from './simple.js'
 
 let prodDate = ''
 let packDate = ''
@@ -10,10 +11,11 @@ let assigning = false
 export async function cfProduction() {
   prodDate ||= todayIST()
   const p = await api(`/admin/community/production?date=${prodDate}`)
+  if (simpleOn()) return productionSimple(p, (d) => { prodDate = d; refresh() }, [`/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`])
   const lockBtn = p.locked
     ? isOwner() ? `<button class="ghost" id="unlock">Unlock production</button>` : ''
     : `<button class="primary" id="lock" style="width:100%">Lock ${esc(fmtDay(p.date))} production</button>`
-  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks for one day. All items cook together, split into the vessels.', sharePdfButton('share-pdf'))}
+  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks for one day. All items cook together, split into the vessels.', viewSwitch() + sharePdfButton('share-pdf'))}
     ${datePicker('pdate', p.date)}
     ${p.total ? `<div class="stats">
       ${stat('Total to cook', kg(p.total), plural(p.drops, 'drop'), 'hot')}
@@ -40,6 +42,7 @@ export async function cfProduction() {
     </details>`
     : empty('Nothing to cook for this day.', '🍲')}`
   bindDatePicker('pdate', p.date, (d) => { prodDate = d; refresh() })
+  bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`)
   const lock = (locked) => save(() => api('/admin/community/production/lock', { method: 'POST', body: { date: p.date, locked } }), locked ? 'Production locked' : 'Unlocked')
   document.getElementById('lock')?.addEventListener('click', () => lock(true))
@@ -55,6 +58,7 @@ const packText = (d) => {
 export async function cfPacking() {
   packDate ||= todayIST()
   const p = await api(`/admin/community/packing?date=${packDate}`)
+  if (simpleOn()) return packingSimple(p, (d) => { packDate = d; refresh() }, [`/admin/community/packing.pdf?date=${p.date}`, `community-packing-${p.date}.pdf`, `Packing ${p.date}`])
   const shopAll = p.shop ?? []
   const routes = [...new Map([...p.drops, ...shopAll].map((d) => [d.routeId ?? 'none', d.route])).entries()]
   if (routeFilter !== 'all' && !routes.some(([id]) => id === routeFilter)) routeFilter = 'all'
@@ -102,7 +106,7 @@ export async function cfPacking() {
       }).join('')}</div>`
   }).join('')
   const totalKg = shown.reduce((n, d) => n + d.kg, 0)
-  view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each customer, and who delivers it.', sharePdfButton('share-pdf'))}
+  view().innerHTML = `${pageHead(p.mine ? 'My deliveries' : 'Packing & delivery', p.mine ? 'The drops given to you. Tick each one when it is handed over.' : 'Route sheets for one day: what to pack for each customer, and who delivers it.', viewSwitch() + sharePdfButton('share-pdf'))}
     ${datePicker('kdate', p.date)}
     ${p.drops.length || shopAll.length ? `${routes.length > 1 ? `<div class="chips" style="margin-bottom:12px"><button class="chip ${routeFilter === 'all' ? 'on' : ''}" data-route="all">All <b>${doneCount(p.drops)}/${p.drops.length}</b></button>${routes.map(([id, name]) => {
       const list = p.drops.filter((d) => (d.routeId ?? 'none') === id)
@@ -112,6 +116,7 @@ export async function cfPacking() {
     ${p.canAssign ? `<div class="toolbar"><button class="small ${assigning ? '' : 'ghost'}" id="assign">${assigning ? 'Done choosing runners' : 'Choose runners'}</button>${assigning ? '<span class="muted">Runners only see the drops you give them. Routes keep their usual runner unless you change it here for the day.</span>' : ''}</div>` : ''}
     ${groups}` : empty(p.mine ? 'No drops given to you for this day.' : 'No drops for this day.', '🚚')}`
   bindDatePicker('kdate', p.date, (d) => { packDate = d; refresh() })
+  bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/community/packing.pdf?date=${p.date}${routeFilter !== 'all' ? `&route=${encodeURIComponent(routeFilter)}` : ''}`, `community-packing-${p.date}.pdf`, `Packing ${p.date}`)
   view().querySelectorAll('[data-shopdone]').forEach((b) => (b.onclick = async () => {
     const [kind, id, due, total] = b.dataset.shopdone.split('|')
