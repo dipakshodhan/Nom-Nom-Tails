@@ -16,6 +16,7 @@ import { meRouter } from './routes/me.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { paymentsRouter, paymentsWebhook } from './routes/payments.js'
 import { serviceabilityRouter } from './routes/serviceability.js'
+import { communitySheetRouter } from './routes/communitySheet.js'
 
 import { existsSync } from 'node:fs'
 
@@ -64,6 +65,7 @@ export function createApp() {
   app.use('/api/notifications', notificationsRouter)
   app.use('/api/payments', paymentsRouter)
   app.use('/api/admin', adminRouter)
+  app.use('/api/community-sheet', communitySheetRouter)
   app.use('/api', () => {
     throw notFound('No such API endpoint')
   })

@@ -413,3 +413,36 @@ describe('stopping, switching off and "no runner"', () => {
     assert.equal((await request(app).delete(`/api/admin/community/spots/${made.body.data.id}`).set(owner())).status, 409)
   })
 })
+
+describe('Google Sheet sync', () => {
+  test('off by default; owner turns it on; the key opens one month of calendar and payments', async () => {
+    assert.equal((await request(app).get(`/api/community-sheet/${cur}`).set('x-sheet-key', 'anything')).status, 404)
+    assert.equal((await request(app).get('/api/admin/community/sheet-sync').set(auth(t.cook))).status, 403)
+    const on = (await request(app).post('/api/admin/community/sheet-sync').set(owner())).body.data
+    assert.equal(on.on, true)
+    assert.ok(on.key.length >= 30)
+    assert.equal((await request(app).get(`/api/community-sheet/${cur}`)).status, 404)
+    assert.equal((await request(app).get(`/api/community-sheet/${cur}`).set('x-sheet-key', on.key + 'x')).status, 404)
+    const r = await request(app).get(`/api/community-sheet/${cur}`).set('x-sheet-key', on.key)
+    assert.equal(r.status, 200)
+    const d = r.body.data
+    assert.equal(d.dates.length, cf.daysInMonth(cur))
+    assert.equal(d.title, cf.monthName(cur))
+    const cal = (await request(app).get(`/api/admin/community/calendar?month=${cur}`).set(owner())).body.data
+    for (const row of cal.rows) {
+      const s = d.rows.find((x: any) => x.name === row.name)
+      assert.ok(s, row.name)
+      assert.deepEqual(s.days, row.days.map((x: any) => x.kg))
+    }
+    assert.ok(d.rows.every((x: any) => typeof x.price === 'number' && x.item))
+    const pays = (await pool.query('SELECT count(*)::int AS n FROM cf_payments WHERE month = $1', [cur])).rows[0].n
+    assert.equal(d.payments.length, pays)
+    assert.ok((await request(app).get('/api/admin/community/sheet-sync').set(owner())).body.data.lastPullAt)
+    // A new key stops the old one; switching off stops all.
+    const again = (await request(app).post('/api/admin/community/sheet-sync').set(owner())).body.data
+    assert.equal((await request(app).get(`/api/community-sheet/${cur}`).set('x-sheet-key', on.key)).status, 404)
+    assert.equal((await request(app).get(`/api/community-sheet/${cur}`).set('x-sheet-key', again.key)).status, 200)
+    assert.equal((await request(app).delete('/api/admin/community/sheet-sync').set(owner())).status, 204)
+    assert.equal((await request(app).get(`/api/community-sheet/${cur}`).set('x-sheet-key', again.key)).status, 404)
+  })
+})

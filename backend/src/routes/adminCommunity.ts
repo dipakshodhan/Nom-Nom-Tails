@@ -10,6 +10,7 @@ import {
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
+import { newSheetKey, saveSheetSync, sheetSyncOff, sheetSyncStatus } from './communitySheet.js'
 
 /**
  * Community dog food section of the admin (/api/admin/community). Owner only, except the staff
@@ -645,6 +646,20 @@ adminCommunityRouter.put('/community/settings', async (req, res) => {
   for (const [key, value] of Object.entries(b)) {
     if (value) await query('INSERT INTO cf_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [key, JSON.stringify(value)])
   }
+  noContent(res)
+})
+
+// ---------------------------------------------------------------- Google Sheet sync (owner)
+
+adminCommunityRouter.get('/community/sheet-sync', async (_req, res) => ok(res, await sheetSyncStatus()))
+/** Turns the sync on, or replaces the key (the old script then stops working). */
+adminCommunityRouter.post('/community/sheet-sync', async (_req, res) => {
+  const now = new Date().toISOString()
+  await saveSheetSync({ key: newSheetKey(), createdAt: now, lastPullAt: '' })
+  ok(res, await sheetSyncStatus())
+})
+adminCommunityRouter.delete('/community/sheet-sync', async (_req, res) => {
+  await sheetSyncOff()
   noContent(res)
 })
 

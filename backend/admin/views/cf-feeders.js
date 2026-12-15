@@ -1,6 +1,7 @@
 // Community food feeders (bills and their feeding spots), delivery routes, and the import from the Google Sheet.
 import { api, ask, contactButtons, empty, esc, icon, openForm, pageHead, plural, refresh, save, toast, todayIST, view } from '../lib.js'
 import { bindRules, curMonth, dialogForm, money, num, parseTable, readRules, ruleRow, toPaise, val } from './cf-lib.js'
+import { sheetScript } from './cf-sheet-script.js'
 
 let search = ''
 let showOff = false
@@ -20,7 +21,7 @@ export async function cfFeeders() {
     <div class="item-actions"><button class="small" data-sched="${esc(s.id)}">${icon('calendar')} Schedule</button><button class="small ghost" data-spot="${esc(s.id)}">Edit spot</button>
       ${s.mapUrl ? `<a class="btn small ghost" href="${esc(s.mapUrl)}" target="_blank" rel="noopener">${icon('pin')} Map</a>` : ''}</div></div>`
   view().innerHTML = `${pageHead('Customers', 'Each bill can have one or more feeding spots. Each spot is its own drop with its own item, price, route and schedule.',
-    `<button class="ghost" id="import">${icon('download')} Import from sheet</button><button class="primary" id="add">${icon('plus')} Add customer</button>`)}
+    `<button class="ghost" id="sync">${icon('globe')} Google Sheet sync</button><button class="ghost" id="import">${icon('download')} Import from sheet</button><button class="primary" id="add">${icon('plus')} Add customer</button>`)}
     <div class="toolbar"><input id="q" placeholder="Search name, phone or area" value="${esc(search)}"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> Show switched-off</label>
       <span class="muted" id="fcount"></span></div>
     <div id="flist"></div>`
@@ -49,6 +50,59 @@ export async function cfFeeders() {
   document.getElementById('off').onchange = (e) => { showOff = e.target.checked; drawList() }
   document.getElementById('add').onclick = () => spotForm(f, null, null)
   document.getElementById('import').onclick = () => importDialog()
+  document.getElementById('sync').onclick = () => syncDialog()
+}
+
+/** Google Sheet sync: the sheet's Apps Script pulls the app's calendar and payments every 5 minutes. */
+async function syncDialog() {
+  const st = await api('/admin/community/sheet-sync')
+  if (!st.on) {
+    const go = await dialogForm('Google Sheet sync', `
+      <p>Keeps your community food Google Sheet up to date with the app, every 5 minutes.</p>
+      <ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:4px">
+        <li>The month tab (e.g. "December 2026"): item, route, area, contact, package, kg for every day, price and delivery for each customer. New customers get a new row.</li>
+        <li>The payment log tab (e.g. "Payment Log Dec 2026"): every payment recorded in the app for that month.</li>
+        <li>Totals and other formulas in the sheet are left as they are. Rows that are only in the sheet are not touched.</li>
+      </ul>
+      <p class="muted">From then on, make changes in the app. Changes typed into those cells of the sheet are put back to the app's numbers at the next sync.</p>`, { submit: 'Turn on' })
+    if (!go) return
+    await api('/admin/community/sheet-sync', { method: 'POST' })
+    return syncDialog()
+  }
+  const script = sheetScript(`${location.origin}/api/community-sheet`, st.key)
+  const form = await dialogForm('Google Sheet sync', `
+    <p>${st.lastPullAt ? `${icon('check')} Last synced <b>${esc(new Date(st.lastPullAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</b>.` : `${icon('alert')} <b>Not set up in the sheet yet.</b> Do these steps once:`}</p>
+    <ol style="margin:0;padding-left:20px;display:grid;gap:6px">
+      <li>Open the community food Google Sheet on a computer.</li>
+      <li>Go to <b>Extensions → Apps Script</b>. Delete what is in the editor.</li>
+      <li>Press <b>Copy script</b> below and paste it into the editor. Press the save icon.</li>
+      <li>In the bar at the top, pick <b>setup</b> and press <b>Run</b>. Allow access when Google asks (choose your account, then Advanced → Go to project).</li>
+    </ol>
+    <p class="muted">That's it. The sheet now updates every 5 minutes, also when your computer is off.</p>
+    <label>Script<textarea id="sync-script" rows="6" readonly style="font-family:monospace;font-size:12px">${esc(script)}</textarea></label>
+    <div class="item-actions"><button type="button" class="primary" id="sync-copy">${icon('layers')} Copy script</button>
+      <button type="button" class="ghost" id="sync-new">New key</button><button type="button" class="ghost" id="sync-off">Turn off</button></div>
+    <p class="muted">New key: the old script stops working (use it if the script was shared by mistake). Paste the new script into the sheet again after.</p>`, {
+    submit: '',
+    bind: (f) => {
+      f.querySelector('#sync-copy').onclick = async () => {
+        try { await navigator.clipboard.writeText(script); toast('Script copied') } catch { const t = f.querySelector('#sync-script'); t.select(); document.execCommand('copy'); toast('Script copied') }
+      }
+      f.querySelector('#sync-new').onclick = async () => {
+        if (!ask('Make a new key? The script in the sheet stops working until you paste the new one.')) return
+        await api('/admin/community/sheet-sync', { method: 'POST' })
+        document.getElementById('dialog').close()
+        syncDialog()
+      }
+      f.querySelector('#sync-off').onclick = async () => {
+        if (!ask('Turn off the Google Sheet sync? The sheet stops getting updates.')) return
+        await api('/admin/community/sheet-sync', { method: 'DELETE' })
+        document.getElementById('dialog').close()
+        toast('Sheet sync turned off')
+      }
+    },
+  })
+  void form
 }
 
 async function accountForm(a) {
