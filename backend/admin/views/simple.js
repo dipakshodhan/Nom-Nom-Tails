@@ -298,6 +298,8 @@ const bagsText = (d) => {
 }
 
 const MODE_KEY = 'nnt_cf_mode'
+/** The route being packed: packers fill one route's bags, the runner leaves, then the next route. */
+let packRoute = ''
 /**
  * p: /admin/community/packing. Two jobs, two screens (Dipak): Packing shows only what goes in each bag;
  * Delivery shows the run with Map, Call and Delivered. Runners (p.mine: only their drops) get Delivery only;
@@ -313,7 +315,6 @@ export function packingSimple(p, setDate, pdf) {
   const routes = [...new Map(all.map((x) => [x.d.routeId ?? 'none', x.d.route || t('noRoute')])).entries()]
   const isDone = (x) => (x.shop ? x.d.delivered : !!x.d.deliveredAt)
   const doneCount = all.filter(isDone).length
-  const packedCount = p.drops.filter((d) => tk.has(d.spotId)).length
 
   const packCard = (x, n) => {
     const d = x.d
@@ -324,7 +325,7 @@ export function packingSimple(p, setDate, pdf) {
       ${packed ? '' : `${d.late?.length ? `<div class="s-alert small"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changed', { x: d.late.join(', ') }))}</b></div></div>` : ''}
       <div class="s-big-line"><span>🛍️</span><b>${esc(bagsText(d))}</b></div>
       <div class="s-small">${foodEmoji(d.itemName)} ${foodName(d.itemName || '')}${d.pieces != null ? ` · 🍗 ${esc(t('pieces', { x: kgText(d.pieces) }))}` : ''}</div>
-      ${d.packingNote ? `<div class="s-memo">📝 ${esc(d.packingNote)}</div>` : ''}`}
+      ${d.packingNote ? `<div class="s-special"><small>📦 ${esc(t('specialPacking'))}</small><b>${esc(d.packingNote)}</b></div>` : ''}`}
       <button type="button" class="s-main ${packed ? 'undo' : 'ok'}" data-pack="${esc(d.spotId)}">${packed ? `↩ ${esc(t('notPacked'))}` : `✓ ${esc(t('packed'))}`}</button>
     </div>`
   }
@@ -347,6 +348,13 @@ export function packingSimple(p, setDate, pdf) {
     </div>`
   }
 
+  const routePacked = (id) => p.drops.filter((d) => (d.routeId ?? 'none') === id).every((d) => tk.has(d.spotId))
+  if (packing && !routes.some(([id]) => id === packRoute)) packRoute = (routes.find(([id]) => !routePacked(id)) ?? routes[0])?.[0] ?? ''
+  const routeTabs = () => `<p class="s-note" style="margin:0 0 8px">${esc(t('pickRoute'))}</p><div class="s-route-tabs">${routes.map(([id, name]) => {
+    const cf = p.drops.filter((d) => (d.routeId ?? 'none') === id)
+    const done = cf.filter((d) => tk.has(d.spotId)).length
+    return `<button type="button" class="${id === packRoute ? 'on' : ''} ${cf.length && done === cf.length ? 'full' : ''}" data-proute="${esc(id)}"><b>${cf.length && done === cf.length ? '✅ ' : ''}${esc(name)}</b><span>${done} / ${cf.length} · ${kgText(cf.reduce((n, d) => n + d.kg, 0))} kg</span></button>`
+  }).join('')}</div>`
   const routeBlock = ([id, name]) => {
     const list = all.filter((x) => (x.d.routeId ?? 'none') === id).sort((a, b) => a.pos - b.pos || (a.shop ? 1 : -1))
     const multiTrip = list.some((x) => (x.d.trip ?? 1) > 1)
@@ -367,8 +375,11 @@ export function packingSimple(p, setDate, pdf) {
   view().innerHTML = `${head(packing ? '🛍️' : '🛵', packing ? t('packing') : p.mine ? t('myDeliveries') : t('deliveries'), t('community'))}
     ${packer ? `<div class="s-modes" role="group"><button type="button" class="${packing ? 'on' : ''}" data-mode="pack"><span aria-hidden="true">🛍️</span>${esc(t('packTab'))}</button><button type="button" class="${packing ? '' : 'on'}" data-mode="deliver"><span aria-hidden="true">🛵</span>${esc(t('deliverTab'))}</button></div>` : ''}
     ${dayButtons(p.date, 'today')}
-    ${all.length ? `${packing ? progress(packedCount, p.drops.length, t('packedCount')) : progress(doneCount, all.length, t('deliveredCount'))}
-      ${routes.map(routeBlock).join('')}`
+    ${all.length ? `${packing ? '' : progress(doneCount, all.length, t('deliveredCount'))}
+      ${packing
+        ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(routeBlock).join('')}
+           ${routePacked(packRoute) && p.drops.some((d) => (d.routeId ?? 'none') === packRoute) ? `<button type="button" class="s-main go" data-mode="deliver" style="margin-top:14px">🛵 ${esc(t('routePacked'))}</button>` : ''}`
+        : routes.map(routeBlock).join('')}`
       : emptyBig('😴', p.mine ? t('noDeliveriesYou') : t('nothingPack'))}
     ${foot()}`
   bindCommon(setDate, pdf)
@@ -376,6 +387,7 @@ export function packingSimple(p, setDate, pdf) {
     try { localStorage.setItem(MODE_KEY, b.dataset.mode) } catch {}
     packingSimple(p, setDate, pdf)
   }))
+  view().querySelectorAll('[data-proute]').forEach((b) => (b.onclick = () => { packRoute = b.dataset.proute; packingSimple(p, setDate, pdf) }))
   view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => { tk.toggle(b.dataset.pack); packingSimple(p, setDate, pdf) }))
   view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = async () => {
     if (!(await askGiven('foodGivenAt', b.dataset.name, '🍲'))) return

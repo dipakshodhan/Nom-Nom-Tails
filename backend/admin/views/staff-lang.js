@@ -102,6 +102,9 @@ const W = {
   noRoute: ['No route', 'कोई रूट नहीं', 'ರೂಟ್ ಇಲ್ಲ'],
   production: ['Production', 'खाना बनाना', 'ಅಡುಗೆ'],
   packTab: ['Packing', 'पैकिंग', 'ಪ್ಯಾಕಿಂಗ್'],
+  pickRoute: ['Pack one route at a time', 'एक बार में एक रूट पैक करें', 'ಒಂದು ಸಲಕ್ಕೆ ಒಂದು ರೂಟ್ ಪ್ಯಾಕ್ ಮಾಡಿ'],
+  specialPacking: ['Special packing', 'खास पैकिंग', 'ವಿಶೇಷ ಪ್ಯಾಕಿಂಗ್'],
+  routePacked: ['Route packed. Go deliver!', 'रूट पैक हो गया। डिलीवरी पर जाएँ!', 'ರೂಟ್ ಪ್ಯಾಕ್ ಆಯಿತು. ಡೆಲಿವರಿಗೆ ಹೋಗಿ!'],
   deliverTab: ['Delivery', 'डिलीवरी', 'ಡೆಲಿವರಿ'],
   fromShopKitchen: ['Home order, packed by shop kitchen', 'घर का ऑर्डर, दुकान की रसोई पैक करेगी', 'ಮನೆ ಆರ್ಡರ್, ಅಂಗಡಿ ಅಡುಗೆಮನೆ ಪ್ಯಾಕ್ ಮಾಡುತ್ತದೆ'],
 }

@@ -855,3 +855,15 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-modes button.on:hover { background: var(--cocoa); }
 .s-shop-row { grid-column: 1 / -1; background: #fffaf5; border: 2px dashed var(--orange); border-radius: 16px; padding: 10px 14px; font-size: 17px; }
 .s-shop-row small { display: block; color: var(--muted); font-weight: 700; font-size: 14px; }
+.s-route-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 4px; }
+.s-route-tabs button { flex-direction: column; align-items: flex-start; gap: 2px; min-height: 70px; background: #fff; color: var(--cocoa); border: 3px solid var(--line); border-radius: 16px; white-space: normal; text-align: left; }
+.s-route-tabs button b { font: 800 19px/1.15 var(--display); }
+.s-route-tabs button span { font-size: 15px; font-weight: 700; color: var(--muted); }
+.s-route-tabs button.full { background: var(--ok-bg); border-color: var(--ok); }
+.s-route-tabs button.on { background: var(--cocoa); border-color: var(--cocoa); color: #fff; }
+.s-route-tabs button.on span { color: var(--peach); }
+.s-route-tabs button:hover { background: var(--peach-soft); }
+.s-route-tabs button.on:hover { background: var(--cocoa); }
+.s-special { background: #fff3c4; border: 3px solid #e5a800; border-radius: 16px; padding: 10px 14px; }
+.s-special small { display: block; font-weight: 800; font-size: 15px; color: var(--warn); letter-spacing: .02em; }
+.s-special b { font-size: 21px; }
