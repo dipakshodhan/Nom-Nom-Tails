@@ -688,3 +688,6 @@ td a[data-edit]:hover { text-decoration: underline; }
 details.idle { margin-top: 8px; }
 details.idle summary { cursor: pointer; padding: 6px 0; }
 .drop.shop { border-left: 4px solid #f5a35c; }
+.trip-head{margin:10px 0 4px;padding:6px 10px;border-radius:10px;background:var(--peach-soft);font-size:13px;display:flex;align-items:center;gap:6px}
+.trip-head svg{width:14px;height:14px}
+.trip-warn{color:var(--orange,#e07a1f);font-weight:600}

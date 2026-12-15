@@ -157,12 +157,13 @@ export async function cfRoutes() {
   const shopRow = (x, n) => `<div class="drop-row shop-row"><span class="ord">${n}</span><div><b>${esc(x.name)}</b> <span class="pill orange">Shop</span>
       <div class="muted">${esc([x.area, x.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}`).join(', '), x.amountDue ? `${rupees(x.amountDue)} to collect` : 'Paid'].filter(Boolean).join(' · '))}</div></div>
       <div class="mini-btns"><select data-shop="${esc(x.kind)}|${esc(x.id)}" aria-label="Route for ${esc(x.name)}">${routeOptions(x.routeId)}</select></div></div>`
+  const cap = r.kitchen.capacityKg || 120
   const draw = () => {
     view().innerHTML = `${pageHead('Delivery routes', 'Put the routes and the drops on each route in the order they are driven. Move a drop to another route with its menu.',
-      `<button class="ghost" id="kitchen">${icon('pin')} Kitchen location</button><button class="ghost" id="addroute">${icon('plus')} New route</button><button class="primary" id="saveorder" ${dirty ? '' : 'disabled'}>Save order</button>`)}
+      `<button class="ghost" id="kitchen">${icon('pin')} Kitchen & scooter</button><button class="ghost" id="addroute">${icon('plus')} New route</button><button class="primary" id="saveorder" ${dirty ? '' : 'disabled'}>Save order</button>`)}
       ${datePicker('rdate', r.date)}
       ${dirty ? `<div class="callout">${icon('alert')}<div>You have moved drops. Tap <b>Save order</b> to keep it.</div></div>` : ''}
-      <div class="callout soft">${icon('pin')}<div>${r.kitchen.set ? '<b>Routes start from the kitchen.</b>' : '<b>Set the kitchen location</b> so suggested routes start there.'}
+      <div class="callout soft">${icon('pin')}<div>${r.kitchen.set ? '<b>Routes start from the kitchen.</b>' : '<b>Set the kitchen location</b> so suggested routes start there.'} The scooter carries <b>${num(cap)} kg</b> a trip; heavier routes go back to the kitchen to reload.
         ${pinned} of ${r.spots.length} drops have a map pin${withLink > pinned ? ` (${withLink - pinned} map links could not be read)` : ''}. <b>Suggest best order</b> uses only drops with food on the day picked above, plus that day's shop deliveries.</div></div>
       ${shop.length ? `<div class="card shop-card"><div class="spot-head"><h2>Shop deliveries <span class="muted" style="font-size:14px">${plural(shop.length, 'drop')}</span></h2></div>
         <p class="muted" style="margin:2px 0 6px">Home pet food orders for this day go on the community route nearest to the address. Change the route if you like; the runner delivers both from one list.</p>
@@ -172,6 +173,7 @@ export async function cfRoutes() {
         const idle = rt.spots.filter((s) => s.monthKg <= 0)
         const shopHere = shop.filter((x) => (x.routeId ?? null) === rt.id)
         const todayCount = live.filter((s) => s.kg > 0).length + shopHere.length
+        const dayKg = live.reduce((t, s) => t + (s.kg > 0 ? s.kg : 0), 0)
         let n = 0
         const rows = [...shopHere.filter((x) => !x.after || !live.some((s) => s.id === x.after)).map((x) => shopRow(x, ++n)),
           ...live.flatMap((s) => {
@@ -183,7 +185,7 @@ export async function cfRoutes() {
             return [row, ...shopHere.filter((x) => x.after === s.id).map((x) => shopRow(x, ++n))]
           })]
         return `<div class="card">
-        <div class="spot-head"><h2>${esc(rt.name)} <span class="muted" style="font-size:14px">${plural(todayCount, 'drop')} this day${shopHere.length ? ` · ${shopHere.length} shop` : ''}</span></h2>
+        <div class="spot-head"><h2>${esc(rt.name)} <span class="muted" style="font-size:14px">${plural(todayCount, 'drop')} this day${shopHere.length ? ` · ${shopHere.length} shop` : ''}${dayKg ? ` · ${num(dayKg)} kg` : ''}${dayKg > cap ? ` · <b class="trip-warn">${Math.ceil(dayKg / cap)}+ scooter trips</b>` : ''}</span></h2>
           ${rt.id ? `<div class="mini-btns"><button class="icon-btn" data-rmove="${ri}|-1" aria-label="Move route up" ${ri === 0 ? 'disabled' : ''}><span class="rot-up">${icon('left')}</span></button>
             <button class="icon-btn" data-rmove="${ri}|1" aria-label="Move route down" ${ri >= state.length - 2 ? 'disabled' : ''}><span class="rot-up">${icon('right')}</span></button>
             <button class="small ghost" data-redit="${esc(rt.id)}">Edit</button></div>` : ''}</div>
@@ -232,12 +234,16 @@ export async function cfRoutes() {
 }
 
 async function kitchenForm(k) {
-  const v = await openForm('Kitchen location', [
+  const v = await openForm('Kitchen & scooter', [
     { name: 'mapUrl', label: 'Google Maps link of the kitchen', value: k.mapUrl, required: true, help: 'Open the kitchen in Google Maps, tap Share and paste the link. Suggested routes start here.' },
+    { name: 'capacityKg', label: 'Scooter carries (kg of food per trip)', type: 'number', step: '1', min: 1, max: 2000, required: true, value: k.capacityKg || 120, inputmode: 'numeric',
+      help: 'A route with more food than this is split into trips, going back to the kitchen to reload in between.' },
   ])
   if (!v) return
-  save(() => api('/admin/community/kitchen', { method: 'PUT', body: { mapUrl: v.mapUrl.trim() } }), 'Kitchen location saved')
+  save(() => api('/admin/community/kitchen', { method: 'PUT', body: { mapUrl: v.mapUrl.trim(), capacityKg: Number(v.capacityKg) } }), 'Saved')
 }
+
+const tripHead = (t, trips, reload) => `<div class="trip-head">${reload ? `${icon('pin')} Back to kitchen, reload · ` : ''}<b>Trip ${t}</b> · ${num(trips.find((x) => x.trip === t)?.kg ?? 0)} kg</div>`
 
 async function suggestDialog(routeId, date, name) {
   toast('Working out the best order…')
@@ -247,9 +253,10 @@ async function suggestDialog(routeId, date, name) {
   const form = await dialogForm(`${name} · best order for ${fmtDay(date)}`, `
     <div class="stats" style="grid-template-columns:repeat(3,1fr)">${stat('Now', `${num(s.kmNow, 1)} km`)}${stat('Suggested', `${num(s.kmSuggested, 1)} km`)}${stat('Saves', `${num(saves, 1)} km`, '', saves > 0 ? 'hot' : '')}</div>
     <p class="muted">${s.hasStart ? 'Starts at the kitchen' : 'Starts at the first drop (set the kitchen location to start there)'}, goes to the nearest next drop, then tidies the order so the run doesn't cross itself.
+      The scooter carries ${num(s.capacityKg)} kg a trip${s.trips.length > 1 ? `, so this route's ${num(s.totalKg)} kg goes in <b>${s.trips.length} trips</b> with a reload at the kitchen in between (counted in the km)` : ''}.
       Only drops with food this day and this day's shop deliveries are counted. Distances are straight-line estimates; roads add a bit.</p>
     ${changed ? '' : '<p><b>This route is already in the best order.</b></p>'}
-    <div class="route-list">${s.stops.map((x, i) => `<div class="drop-row"><span class="ord">${i + 1}</span><div><b>${esc(x.name)}</b> ${x.kind === 'shop' ? '<span class="pill orange">Shop</span>' : ''}<div class="muted">${esc(x.area)}${x.pin ? '' : ' · no map pin, kept at the end'}</div></div>
+    <div class="route-list">${s.stops.map((x, i) => `${s.trips.length > 1 && (i === 0 || s.stops[i - 1].trip !== x.trip) ? tripHead(x.trip, s.trips, i > 0) : ''}<div class="drop-row"><span class="ord">${i + 1}</span><div><b>${esc(x.name)}</b> ${x.kind === 'shop' ? '<span class="pill orange">Shop</span>' : ''}<div class="muted">${esc(x.area)}${x.kg ? ` · ${num(x.kg)} kg` : ''}${x.pin ? '' : ' · no map pin, kept at the end'}</div></div>
       <span class="pill ${x.was === i + 1 ? '' : 'orange'}">${x.was === i + 1 ? 'same' : `was ${x.was}`}</span></div>`).join('')}</div>`, { submit: changed ? 'Use this order' : '' })
   if (!form) return
   save(() => api(`/admin/community/routes/${routeId}/order`, { method: 'PUT', body: { date, keys: s.stops.map((x) => x.key) } }), 'Route order saved')

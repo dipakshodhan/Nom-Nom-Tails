@@ -389,12 +389,14 @@ export async function renderCfPackingPdf(p: CfPacking): Promise<Buffer> {
   for (const r of routes) {
     const drops = p.drops.filter((d) => d.route === r)
     const runners = [...new Set(drops.map((d) => d.runner).filter(Boolean))]
-    s.heading(r, `${plural(drops.length, 'drop')} · ${kgText(Math.round(drops.reduce((n, d) => n + d.kg, 0) * 100) / 100)}${runners.length ? ` · ${runners.join(', ')}` : ''}`)
+    const trips = Math.max(1, ...drops.map((d) => (d as { trip?: number }).trip ?? 1))
+    s.heading(r, `${plural(drops.length, 'drop')} · ${kgText(Math.round(drops.reduce((n, d) => n + d.kg, 0) * 100) / 100)}${trips > 1 ? ` · ${trips} scooter trips` : ''}${runners.length ? ` · ${runners.join(', ')}` : ''}`)
     s.table(
-      [{ label: '#', width: 0.6 }, { label: 'Feeder', width: 3.4 }, { label: 'Item', width: 1.6 }, { label: 'Kg', width: 1, align: 'right' }, { label: 'Pack', width: 3.4 }, { label: 'Done', width: 0.9, align: 'center' }],
+      [{ label: '#', width: 0.6 }, { label: 'Feeder', width: trips > 1 ? 2.7 : 3.4 }, ...(trips > 1 ? [{ label: 'Trip', width: 0.7, align: 'center' as const }] : []), { label: 'Item', width: 1.6 }, { label: 'Kg', width: 1, align: 'right' }, { label: 'Pack', width: 3.4 }, { label: 'Done', width: 0.9, align: 'center' }],
       drops.map((d, i) => [
         String(i + 1),
         { main: d.name, sub: [d.area, d.phone].filter(Boolean).join(' · '), link: d.mapUrl ? { text: 'Map', url: d.mapUrl } : undefined },
+        ...(trips > 1 ? [String((d as { trip?: number }).trip ?? 1)] : []),
         d.item,
         { main: kgText(d.kg) },
         {

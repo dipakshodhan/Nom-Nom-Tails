@@ -10,7 +10,7 @@ import {
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
-import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, suggest } from '../communityRoutes.js'
+import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, suggest, tripsFor } from '../communityRoutes.js'
 
 /**
  * Community dog food section of the admin (/api/admin/community). Owner only, except the staff
@@ -71,7 +71,7 @@ adminCommunityRouter.post('/community/production/lock', async (req, res) => {
 // ================================================================ packing and delivery (staff: cf_packing, cf_delivery)
 
 async function packingFor(req: Request, d: string) {
-  const [p, plan, routes] = await Promise.all([packing(d), dayPlan(d), query('SELECT id, name, default_runner_id FROM cf_routes')])
+  const [p, plan, routes, kitchen] = await Promise.all([packing(d), dayPlan(d), query('SELECT id, name, default_runner_id FROM cf_routes'), setting('kitchen', NO_KITCHEN)])
   // Shop (home pet food) deliveries ride with the runner of the community drop just before them on the route.
   const routeById = new Map(routes.map((r) => [r.id, r]))
   const runnerName = new Map(p.runners.map((u) => [u.id, u.name]))
@@ -85,10 +85,23 @@ async function packingFor(req: Request, d: string) {
       runnerId, runner: runnerId ? runnerName.get(runnerId) ?? 'Removed login' : null,
     }
   })
+  // Scooter trips: each runner's stops on a route, in driving order, split by what the scooter carries.
+  const capacityKg = Number(kitchen.capacityKg) > 0 ? Number(kitchen.capacityKg) : NO_KITCHEN.capacityKg
+  const runnerOfKey = new Map<string, string | null>([...p.drops.map((x) => [x.spotId, x.runnerId] as const), ...shop.map((x) => [x.key, x.runnerId] as const)])
+  const runs = new Map<string, typeof plan.stops>()
+  for (const st of plan.stops) {
+    if (!runnerOfKey.has(st.key)) continue
+    const k = `${st.routeId ?? 'none'}|${runnerOfKey.get(st.key) ?? ''}`
+    runs.set(k, [...(runs.get(k) ?? []), st])
+  }
+  const tripOf = new Map<string, number>()
+  for (const list of runs.values()) tripsFor(kitchenPin(kitchen), list, capacityKg).forEach((t, i) => tripOf.set(list[i].key, t))
+  for (const x of p.drops) Object.assign(x, { trip: tripOf.get(x.spotId) ?? 1 })
+  for (const x of shop) Object.assign(x, { trip: tripOf.get(x.key) ?? 1 })
   // A runner without the packing sheet sees only the drops given to them.
   const mine = !hasArea(req, 'cf_packing')
   if (mine) p.drops = p.drops.filter((x) => x.runnerId === req.user!.id)
-  return { ...p, shop: mine ? shop.filter((x) => x.runnerId === req.user!.id) : shop, mine, canAssign: isOwner(req) }
+  return { ...p, capacityKg, shop: mine ? shop.filter((x) => x.runnerId === req.user!.id) : shop, mine, canAssign: isOwner(req) }
 }
 
 adminCommunityRouter.get('/community/packing', async (req, res) => ok(res, await packingFor(req, qDate(req))))
@@ -148,7 +161,7 @@ adminCommunityRouter.get('/community/routes', async (req, res) => {
   const dayKg = new Map(plan.stops.filter((x) => x.kind === 'spot').map((x) => [x.id, x.kg ?? 0]))
   ok(res, {
     date: d,
-    kitchen: { mapUrl: kitchen.mapUrl, set: !!kitchenPin(kitchen) },
+    kitchen: { mapUrl: kitchen.mapUrl, set: !!kitchenPin(kitchen), capacityKg: kitchen.capacityKg },
     routes: routes.map((r) => ({ id: r.id, name: r.name, sort: r.sort, defaultRunnerId: r.default_runner_id, isActive: r.is_active })),
     spots: spots.map((s) => ({
       id: s.id, name: s.name, area: s.area, routeId: s.route_id, dropOrder: s.drop_order, isActive: s.is_active,
@@ -160,10 +173,10 @@ adminCommunityRouter.get('/community/routes', async (req, res) => {
 
 // Route planning: kitchen (start point), map pins, suggested order for a day, shop stops on routes.
 adminCommunityRouter.put('/community/kitchen', async (req, res) => {
-  const b = parse(z.object({ mapUrl: z.union([z.literal(''), webLink]) }), req.body)
-  const k = await saveKitchen(b.mapUrl)
+  const b = parse(z.object({ mapUrl: z.union([z.literal(''), webLink]), capacityKg: z.number().min(1).max(2000).optional() }), req.body)
+  const k = await saveKitchen(b.mapUrl, b.capacityKg)
   if (!k) throw badRequest("Couldn't read a place from that link. Open the kitchen in Google Maps, tap Share, and paste that link.")
-  ok(res, { mapUrl: k.mapUrl, set: !!kitchenPin(k) })
+  ok(res, { mapUrl: k.mapUrl, set: !!kitchenPin(k), capacityKg: k.capacityKg })
 })
 adminCommunityRouter.post('/community/pins', async (_req, res) => ok(res, await ensurePins()))
 adminCommunityRouter.get('/community/routes/:id/suggest', async (req, res) => {
