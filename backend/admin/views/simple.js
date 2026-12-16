@@ -586,14 +586,17 @@ export function packingSimple(p, setDate, pdf) {
     const x = all.find((y) => keyOf(y) === b.dataset.pack)
     if (!x) return
     const was = !!x.d.packed
+    const repack = x.d.repack
     x.d.packed = !was
+    x.d.repack = null
     if (p.routePack) delete p.routePack[routeKey(x)]
     tickFx(b, was, routePacked(packRoute), t('cheerRoutePacked'))
     packingSimple(p, setDate, pdf)
     try {
-      await api('/admin/community/packed', { method: 'POST', body: { date: p.date, kind, id, packed: !was } })
+      await api('/admin/community/packed', { method: 'POST', body: { date: p.date, kind, id, packed: !was, ...(x.shop ? {} : { kg: x.d.kg }) } })
     } catch (err) {
       x.d.packed = was
+      x.d.repack = repack
       toast(err.message)
       packingSimple(p, setDate, pdf)
     }

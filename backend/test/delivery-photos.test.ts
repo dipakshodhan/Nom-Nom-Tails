@@ -106,6 +106,44 @@ describe('delivery photos', () => {
     assert.ok(drop.deliveredAt)
   })
 
+  test('the photo goes to the customer on WhatsApp: a public token link, and the send is noted', async () => {
+    let drop = (await packing('ravi')).drops.find((d: any) => d.spotId === ids['Ejipura gate'])
+    assert.ok(drop.photo.token && drop.photo.token.length >= 20)
+    assert.equal(drop.photo.sentAt, null)
+    const pub = await request(app).get(`/api/p/${drop.photo.token}`)
+    assert.equal(pub.status, 200)
+    assert.equal(pub.headers['content-type'], 'image/jpeg')
+    assert.equal((await request(app).get('/api/p/not-a-real-token-at-all-xx')).status, 404)
+    assert.equal((await request(app).post(`/api/admin/delivery-photos/${drop.photo.id}/sent`).set(auth(tokens.sunil))).status, 403)
+    assert.equal((await request(app).post(`/api/admin/delivery-photos/${drop.photo.id}/sent`).set(auth(tokens.cook))).status, 403)
+    assert.equal((await request(app).post(`/api/admin/delivery-photos/${drop.photo.id}/sent`).set(auth(tokens.ravi))).status, 204)
+    drop = (await packing('ravi')).drops.find((d: any) => d.spotId === ids['Ejipura gate'])
+    assert.ok(drop.photo.sentAt)
+    // Taking the photo again gives a new link that must be sent again; the old link stops working.
+    const old = drop.photo.token
+    assert.equal((await snap('ravi', ids['Ejipura gate'])).status, 201)
+    drop = (await packing('ravi')).drops.find((d: any) => d.spotId === ids['Ejipura gate'])
+    assert.notEqual(drop.photo.token, old)
+    assert.equal(drop.photo.sentAt, null)
+    assert.equal((await request(app).get(`/api/p/${old}`)).status, 404)
+  })
+
+  test('a bag packed at one kg must be packed again when the kg changes', async () => {
+    const spot = ids['Forum lane']
+    const packAt = (kg: number) => request(app).post('/api/admin/community/packed').set(auth(tokens.packer)).send({ date: today, kind: 'cf', id: spot, packed: true, kg })
+    assert.equal((await packAt(6)).status, 204)
+    let drop = (await packing('packer')).drops.find((d: any) => d.spotId === spot)
+    assert.equal(drop.packed, true)
+    assert.equal(drop.repack, null)
+    assert.equal((await packAt(4)).status, 204)
+    drop = (await packing('packer')).drops.find((d: any) => d.spotId === spot)
+    assert.equal(drop.packed, false)
+    assert.deepEqual(drop.repack, { kg: 4 })
+    assert.deepEqual(Object.values((await packing('ravi')).routePack), [{ done: 1, total: 2 }])
+    assert.equal((await packAt(6)).status, 204)
+    assert.deepEqual(Object.values((await packing('ravi')).routePack), [{ done: 2, total: 2 }])
+  })
+
   test('the owner can tick Delivered without a photo', async () => {
     assert.equal((await tick('owner', ids['Forum lane'])).status, 204)
   })

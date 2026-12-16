@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { readFile, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
-import type { Request } from 'express'
+import type { Request, Response } from 'express'
 import { Router } from 'express'
 import multer from 'multer'
 import { z } from 'zod'
@@ -90,11 +90,13 @@ adminPhotosRouter.post('/delivery-photos', upload.single('file'), async (req, re
     const name = `${id}${ext}`
     await rename(file.path, path.join(photoDir(), name))
     const old = await one<{ file: string }>('SELECT file FROM delivery_photos WHERE day = $1 AND kind = $2 AND ref = $3', [b.date, b.kind, b.ref])
+    // A new photo gets a new customer link and must be sent again.
+    const token = randomBytes(18).toString('base64url')
     await query(
-      `INSERT INTO delivery_photos (id, day, kind, ref, file, taken_by, taken_name) VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO delivery_photos (id, day, kind, ref, file, taken_by, taken_name, token) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (day, kind, ref) DO UPDATE SET id = EXCLUDED.id, file = EXCLUDED.file, taken_by = EXCLUDED.taken_by,
-         taken_name = EXCLUDED.taken_name, taken_at = now()`,
-      [id, b.date, b.kind, b.ref, name, req.user!.id, req.user!.name],
+         taken_name = EXCLUDED.taken_name, taken_at = now(), token = EXCLUDED.token, sent_at = NULL`,
+      [id, b.date, b.kind, b.ref, name, req.user!.id, req.user!.name, token],
     )
     if (old) await unlink(path.join(photoDir(), old.file)).catch(() => {})
     ok(res, { id }, 201)
@@ -104,9 +106,7 @@ adminPhotosRouter.post('/delivery-photos', upload.single('file'), async (req, re
   }
 })
 
-// The photo itself, for signed-in admin logins only (the owner, and delivery and packing staff).
-adminPhotosRouter.get('/delivery-photos/:id', async (req, res) => {
-  const row = await one<{ file: string }>(`SELECT file FROM delivery_photos WHERE id = $1 AND taken_at > now() - interval '${KEEP_PHOTO_DAYS} days'`, [req.params.id])
+async function sendPhoto(res: Response, row: { file: string } | null | undefined) {
   if (!row) throw notFound('Photo not found (photos are kept for 30 days)')
   const bytes = await readFile(path.join(photoDir(), path.basename(row.file))).catch(() => null)
   if (!bytes) throw notFound('Photo not found')
@@ -116,15 +116,42 @@ adminPhotosRouter.get('/delivery-photos/:id', async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
   res.setHeader('X-Robots-Tag', 'noindex')
   res.send(bytes)
+}
+
+// The photo itself, for signed-in admin logins only (the owner, and delivery and packing staff).
+adminPhotosRouter.get('/delivery-photos/:id', async (req, res) => {
+  await sendPhoto(res, await one<{ file: string }>(`SELECT file FROM delivery_photos WHERE id = $1 AND taken_at > now() - interval '${KEEP_PHOTO_DAYS} days'`, [req.params.id]))
+})
+
+// The runner tapped "Send photo on WhatsApp" (WhatsApp opened with the message ready); Delivered opens next.
+adminPhotosRouter.post('/delivery-photos/:id/sent', async (req, res) => {
+  const row = await one<{ taken_by: string | null }>('SELECT taken_by FROM delivery_photos WHERE id = $1', [req.params.id])
+  if (!row) throw notFound('Photo not found')
+  if (isCfRunnerOnly(req) && row.taken_by !== req.user!.id) throw forbidden('This photo is not from your run.')
+  await query('UPDATE delivery_photos SET sent_at = COALESCE(sent_at, now()) WHERE id = $1', [req.params.id])
+  noContent(res)
+})
+
+/**
+ * The customer's link in the WhatsApp message (/api/p/<token>): opens without signing in, but only with
+ * the long random token, and only until the photo is deleted after 30 days.
+ */
+export const publicPhotoRouter = Router()
+publicPhotoRouter.get('/:token', async (req, res) => {
+  const token = String(req.params.token)
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) throw notFound('Photo not found')
+  await sendPhoto(res, await one<{ file: string }>(`SELECT file FROM delivery_photos WHERE token = $1 AND taken_at > now() - interval '${KEEP_PHOTO_DAYS} days'`, [token]))
 })
 
 // Packing screen: this bag is packed (or not). Saved for everyone, so the runner's route opens when all are packed.
 adminPhotosRouter.post('/community/packed', async (req, res) => {
-  const b = parse(z.object({ date: day, kind, id: z.string().trim().min(1).max(100), packed: z.boolean() }), req.body)
+  const b = parse(z.object({ date: day, kind, id: z.string().trim().min(1).max(100), packed: z.boolean(), kg: z.number().min(0).max(5000).optional() }), req.body)
   if (b.packed) {
+    // The kg packed is kept, so a later change to the customer's kg asks for the bag to be packed again.
     await query(
-      `INSERT INTO delivery_packed (day, kind, ref, packed_name) VALUES ($1, $2, $3, $4) ON CONFLICT (day, kind, ref) DO NOTHING`,
-      [b.date, b.kind, b.id, req.user!.name],
+      `INSERT INTO delivery_packed (day, kind, ref, packed_name, packed_kg) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (day, kind, ref) DO UPDATE SET packed_name = EXCLUDED.packed_name, packed_kg = EXCLUDED.packed_kg, packed_at = now()`,
+      [b.date, b.kind, b.id, req.user!.name, b.kg ?? null],
     )
   } else await query('DELETE FROM delivery_packed WHERE day = $1 AND kind = $2 AND ref = $3', [b.date, b.kind, b.id])
   noContent(res)
@@ -134,18 +161,27 @@ const key = (k: string, ref: string) => `${k}|${ref}`
 
 /** The day's photos by "kind|ref" (order photos by order, whatever the day). */
 export async function photosOn(d: string, orderIds: string[] = []) {
-  const rows = await query<{ id: string; kind: string; ref: string }>(
-    `SELECT id, kind, ref FROM delivery_photos
+  const rows = await query<{ id: string; kind: string; ref: string; token: string | null; taken_at: Date; sent_at: Date | null }>(
+    `SELECT id, kind, ref, token, taken_at, sent_at FROM delivery_photos
       WHERE taken_at > now() - interval '${KEEP_PHOTO_DAYS} days' AND (day = $1 OR (kind = 'order' AND ref = ANY($2::text[])))
       ORDER BY taken_at`,
     [d, orderIds],
   )
-  return new Map(rows.map((r) => [key(r.kind, r.ref), { id: r.id }]))
+  return new Map(rows.map((r) => [key(r.kind, r.ref), { id: r.id, token: r.token, at: r.taken_at, sentAt: r.sent_at }]))
 }
-/** The day's packed bags as a set of "kind|ref". */
+/**
+ * The day's packed bags by "kind|ref". check(k, kg) says whether a bag counts as packed: a community bag
+ * packed at a different kg than it has now must be packed again (repack holds the kg it was packed at).
+ */
 export async function packedOn(d: string) {
-  const rows = await query<{ kind: string; ref: string }>('SELECT kind, ref FROM delivery_packed WHERE day = $1', [d])
-  return new Set(rows.map((r) => key(r.kind, r.ref)))
+  const rows = await query<{ kind: string; ref: string; packed_kg: string | null }>('SELECT kind, ref, packed_kg FROM delivery_packed WHERE day = $1', [d])
+  const marks = new Map(rows.map((r) => [key(r.kind, r.ref), r.packed_kg == null ? null : Number(r.packed_kg)]))
+  return (k: string, kg?: number) => {
+    if (!marks.has(k)) return { packed: false, repack: null }
+    const at = marks.get(k)
+    if (at != null && kg != null && Math.abs(at - kg) > 0.001) return { packed: false, repack: { kg: at } }
+    return { packed: true, repack: null }
+  }
 }
 
 /**
