@@ -1009,3 +1009,14 @@ img.broken { visibility: hidden; }
 .s-wait-pack .s-main { min-height: 56px; font-size: 20px; }
 .photo-thumb { padding: 0; width: 40px; height: 40px; border-radius: 10px; overflow: hidden; border: 2px solid var(--ok); background: #fff; flex: none; }
 .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* WhatsApp proof step, live list */
+.s-main.wa { background: #1f9d55; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 96px; padding: 12px; margin-bottom: 12px; text-decoration: none; white-space: normal; text-align: center; }
+.s-main.wa span { font-size: 32px; line-height: 1; }
+.s-main.wa small { font-size: 15px; font-weight: 700; opacity: .9; font-family: inherit; }
+.s-sent { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--ok-bg); color: var(--ok); border-radius: 16px; padding: 10px 14px; font-size: 19px; font-weight: 800; margin-bottom: 12px; }
+.s-sent .s-undo { text-decoration: none; }
+.s-wait.small { font-size: 17px; margin-bottom: 12px; }
+.s-new { display: block; background: #fff3d6; border: 3px solid #f1c46b; border-radius: 18px; padding: 12px 14px; margin: 0 0 12px; animation: cheer-pop .45s var(--ease-spring) both; }
+.s-new b { display: block; font: 800 20px/1.25 var(--display); color: var(--cocoa); }
+.s-new span { display: block; font-size: 17px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+.s-live { text-align: center; color: var(--muted); font-size: 15px; font-weight: 700; margin: 18px 8px 4px; }

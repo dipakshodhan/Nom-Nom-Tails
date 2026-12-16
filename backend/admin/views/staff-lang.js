@@ -139,6 +139,16 @@ const W = {
   photoSaving: ['Saving photo…', 'फ़ोटो सेव हो रही है…', 'ಫೋಟೋ ಉಳಿಸಲಾಗುತ್ತಿದೆ…'],
   nextLocked: ['{x} more stops. The next one opens after Delivered.', '{x} और स्टॉप। डिलीवर होने के बाद अगला खुलेगा।', 'ಇನ್ನೂ {x} ಸ್ಟಾಪ್. ಡೆಲಿವರಿ ಆದ ಮೇಲೆ ಮುಂದಿನದು ತೆರೆಯುತ್ತದೆ.'],
   nextLocked1: ['1 more stop. It opens after Delivered.', '1 और स्टॉप। डिलीवर होने के बाद खुलेगा।', 'ಇನ್ನೂ 1 ಸ್ಟಾಪ್. ಡೆಲಿವರಿ ಆದ ಮೇಲೆ ತೆರೆಯುತ್ತದೆ.'],
+  sendWa: ['Send photo on WhatsApp', 'WhatsApp पर फ़ोटो भेजें', 'WhatsApp ನಲ್ಲಿ ಫೋಟೋ ಕಳುಹಿಸಿ'],
+  sendWaNote: ['Message is ready. Just tap Send.', 'मैसेज तैयार है। बस Send दबाएँ।', 'ಮೆಸೇಜ್ ಸಿದ್ಧವಿದೆ. Send ಒತ್ತಿ.'],
+  sentWa: ['Sent on WhatsApp', 'WhatsApp पर भेज दिया', 'WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಲಾಗಿದೆ'],
+  sendAgain: ['Send again', 'फिर से भेजें', 'ಮತ್ತೆ ಕಳುಹಿಸಿ'],
+  sendFirst: ['Send photo first', 'पहले फ़ोटो भेजें', 'ಮೊದಲು ಫೋಟೋ ಕಳುಹಿಸಿ'],
+  noPhoneTell: ['No phone number for this customer. Tell the office.', 'इस ग्राहक का फ़ोन नंबर नहीं है। ऑफ़िस को बताएँ।', 'ಈ ಗ್ರಾಹಕರ ಫೋನ್ ನಂಬರ್ ಇಲ್ಲ. ಆಫೀಸ್‌ಗೆ ತಿಳಿಸಿ.'],
+  newStops: ['New: {n} added since you last looked', 'नया: पिछली बार के बाद {n} जुड़ा', 'ಹೊಸದು: ಕಳೆದ ಬಾರಿ ನೋಡಿದ ಮೇಲೆ {n} ಸೇರಿದೆ'],
+  liveList: ['This list updates by itself every minute. Use only this app, not a printed or shared list.', 'यह लिस्ट हर मिनट अपने आप अपडेट होती है। सिर्फ़ यही ऐप इस्तेमाल करें, छपी या भेजी हुई लिस्ट नहीं।', 'ಈ ಪಟ್ಟಿ ಪ್ರತಿ ನಿಮಿಷ ತಾನಾಗಿ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ. ಈ ಆ್ಯಪ್ ಮಾತ್ರ ಬಳಸಿ, ಪ್ರಿಂಟ್ ಅಥವಾ ಕಳುಹಿಸಿದ ಪಟ್ಟಿ ಬೇಡ.'],
+  repack: ['Changed after packing: was {x} kg, now {y} kg', 'पैकिंग के बाद बदला: पहले {x} kg, अब {y} kg', 'ಪ್ಯಾಕಿಂಗ್ ನಂತರ ಬದಲಾಗಿದೆ: ಮೊದಲು {x} kg, ಈಗ {y} kg'],
+  repackSub: ['Pack this bag again.', 'यह थैला फिर से पैक करें।', 'ಈ ಚೀಲ ಮತ್ತೆ ಪ್ಯಾಕ್ ಮಾಡಿ.'],
   waitOffice: ['Waiting for the office', 'ऑफ़िस का इंतज़ार', 'ಆಫೀಸ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ'],
 }
 const IDX = { en: 0, hi: 1, kn: 2 }
