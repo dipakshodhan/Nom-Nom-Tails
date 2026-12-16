@@ -20,6 +20,7 @@ import { gateway } from './views/gateway.js'
 import { seo } from './views/seo.js'
 import { cfPacking, cfProduction } from './views/cf-ops.js'
 import { cfCalendar } from './views/cf-calendar.js'
+import { cfNewMonth } from './views/cf-new-month.js'
 import { cfFeeders, cfRoutes } from './views/cf-feeders.js'
 import { cfBills, cfPayroll, cfPurchasing } from './views/cf-money.js'
 import { cfDashboard, cfRecipes } from './views/cf-setup.js'
@@ -51,6 +52,7 @@ const PAGES = [
   { id: 'cf-production', label: 'Production', icon: 'bowl', group: 'Community food', tab: 'staff', cfTab: true, area: 'cf_production', render: cfProduction },
   { id: 'cf-packing', label: 'Packing & delivery', short: 'Packing', icon: 'truck', group: 'Community food', tab: 'staff', cfTab: true, area: ['cf_packing', 'cf_delivery'], render: cfPacking },
   { id: 'cf-calendar', label: 'Calendar', icon: 'calendar', group: 'Community food', cfTab: true, render: cfCalendar },
+  { id: 'cf-new-month', label: 'New month', icon: 'check', group: 'Community food', render: cfNewMonth },
   { id: 'cf-customers', label: 'Customers', icon: 'users', group: 'Community food', cfTab: true, render: cfFeeders },
   { id: 'cf-routes', label: 'Delivery routes', short: 'Routes', icon: 'pin', group: 'Community food', render: cfRoutes },
   { id: 'cf-bills', label: 'Bills & payments', short: 'Bills', icon: 'rupee', group: 'Community food', render: cfBills },

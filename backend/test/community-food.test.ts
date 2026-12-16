@@ -448,6 +448,20 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/abc', fake as any), { lat: 13.05, lng: 77.6 })
     assert.equal(await geo.resolvePin('https://evil.example/abc', fake as any), null)
     assert.equal(seen.length, 1)
+    // Links shared from the Maps app land on a place page with no coordinates in the link: read the page.
+    const page = (html: string) => async (url: string) =>
+      url.includes('goo.gl')
+        ? new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/Elite+Homes,+Bengaluru/data=!4m2!3m1!1s0x3bae:0xc9c6' } })
+        : new Response(html, { status: 200 })
+    assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/x?g_st=ac', page('<meta content="https://maps.google.com/maps/api/staticmap?center=13.0608571%2C77.638799&amp;zoom=17" property="og:image">') as any), { lat: 13.0608571, lng: 77.638799 })
+    assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/x', page('x;window.APP_INITIALIZATION_STATE=[[[3886.6,77.638799,13.0608571],[0,0,0]') as any), { lat: 13.0608571, lng: 77.638799 })
+    assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/x', page('"https://www.google.com/maps/vt/sxforms?v" … !1s0x3bae!8m2!3d13.06!4d77.63') as any), { lat: 13.06, lng: 77.63 })
+    assert.equal(await geo.resolvePin('https://maps.app.goo.gl/x', page('<html>no place here</html>') as any), null)
+    // Busy, "unusual traffic" or unreachable: try again later, never "not readable".
+    const busy = async () => new Response(null, { status: 302, headers: { location: 'https://www.google.com/sorry/index?continue=x' } })
+    await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', busy as any), geo.PinRetryLater)
+    await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', (async () => new Response('', { status: 429 })) as any), geo.PinRetryLater)
+    await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', (async () => { throw new TypeError('fetch failed') }) as any), geo.PinRetryLater)
     // Best order beats a zig-zag.
     const start = { lat: 13.0, lng: 77.6 }
     const zig = [{ lat: 13.04, lng: 77.6 }, { lat: 13.01, lng: 77.6 }, { lat: 13.03, lng: 77.6 }, { lat: 13.02, lng: 77.6 }]
@@ -464,6 +478,36 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     const t = geo.bestTrips(start, [line[2], line[0], line[1]], 120)
     assert.deepEqual(t.order.map((i) => [line[2], line[0], line[1]][i].pin.lat), [13.01, 13.02, 13.03])
     assert.equal(Math.max(...t.trip), 2)
+  })
+
+  test('map pins: one lookup per shared link; a busy Google leaves the drop to try again', async () => {
+    const { ensurePins } = await import('../src/communityRoutes.js')
+    const geo = await import('../src/geo.js')
+    const mk = async (name: string, mapUrl: string) => {
+      const r = await request(app).post('/api/admin/community/spots').set(owner()).send({ name, area: 'Hebbal', itemId: id.classic, pricePaise: 3500, mapUrl, schedule: { startDate: today, rules: [] } })
+      assert.equal(r.status, 201, JSON.stringify(r.body))
+      return r.body.data.id as string
+    }
+    const a = await mk('Shared A', 'https://maps.app.goo.gl/shared1')
+    const b = await mk('Shared B', 'https://maps.app.goo.gl/shared1')
+    const c = await mk('Busy C', 'https://maps.app.goo.gl/busy1')
+    let calls = 0
+    let busy = true
+    const fake = async (url: string) => {
+      calls++
+      if (url.includes('busy1') && busy) throw new geo.PinRetryLater('slow down')
+      return { lat: 13.05, lng: 77.61 }
+    }
+    const first = await ensurePins([a, b, c], 150, fake)
+    assert.deepEqual([first.found, first.retryLater, calls], [2, 1, 2])
+    const pinOf = async (x: string) => (await pool.query('SELECT lat, pin_from, map_url FROM cf_spots WHERE id = $1', [x])).rows[0]
+    assert.equal(Number((await pinOf(b)).lat), 13.05)
+    const cRow = await pinOf(c)
+    assert.equal(cRow.lat, null)
+    assert.notEqual(cRow.pin_from, cRow.map_url) // still "to look up"
+    busy = false
+    const again = await ensurePins([a, b, c], 150, fake)
+    assert.deepEqual([again.checked, again.found, calls], [1, 1, 3])
   })
 
   test('suggest uses only drops with food that day; applying keeps the other drops in their places; shop orders join the nearest route', async () => {

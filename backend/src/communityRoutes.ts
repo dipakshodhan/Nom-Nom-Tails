@@ -1,5 +1,5 @@
 import { one, query, tx } from './db.js'
-import { bestTrips, isMapsLink, pinFromText, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
+import { bestTrips, isMapsLink, pinFromText, PinRetryLater, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
 import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, packing, r2, setting } from './communityFood.js'
 import { deliveryRun } from './routes/adminOps.js'
 
@@ -14,28 +14,65 @@ export const DEFAULT_CAPACITY_KG = 120
 export const NO_KITCHEN: Kitchen = { mapUrl: '', lat: null, lng: null, capacityKg: DEFAULT_CAPACITY_KG }
 export const kitchenPin = (k: Kitchen): Pin | null => (k.lat != null && k.lng != null ? { lat: k.lat, lng: k.lng } : null)
 
-/** Looks up pins for drops whose map link changed (at most `limit` links per call, 4 at a time). */
+/**
+ * Looks up pins for drops whose map link changed (at most `limit` links per call). Drops sharing a
+ * link are looked up once, two links at a time. When Google can't be reached or is busy the drop is
+ * left as "not looked up yet", so the next visit to Routes tries it again; only a link that really
+ * has no place in it is marked "map link not readable".
+ */
 export async function ensurePins(spotIds?: string[], limit = 150, resolve = resolvePin) {
+  await recheckOldMisses()
   const todo = await query(
     `SELECT id, map_url FROM cf_spots WHERE map_url <> '' AND pin_from <> map_url ${spotIds ? 'AND id = ANY($1)' : ''} ORDER BY id LIMIT ${Number(limit)}`,
     spotIds ? [spotIds] : [],
   )
+  const links = new Map<string, string[]>()
+  for (const s of todo) links.set(s.map_url, [...(links.get(s.map_url) ?? []), s.id])
+  // A link another drop already has a pin for needs no lookup.
+  const known = new Map<string, Pin>()
+  if (links.size) {
+    for (const r of await query(`SELECT DISTINCT ON (map_url) map_url, lat, lng FROM cf_spots WHERE map_url = ANY($1) AND lat IS NOT NULL AND pin_from = map_url`, [[...links.keys()]])) {
+      known.set(r.map_url, { lat: Number(r.lat), lng: Number(r.lng) })
+    }
+  }
   let found = 0
-  for (let i = 0; i < todo.length; i += 4) {
+  let retryLater = 0
+  const list = [...links]
+  for (let i = 0; i < list.length; i += 2) {
     await Promise.all(
-      todo.slice(i, i + 4).map(async (s) => {
-        let pin: Pin | null = null
-        try {
-          pin = isMapsLink(s.map_url) ? await resolve(s.map_url) : pinFromText(s.map_url)
-        } catch {
-          pin = null
+      list.slice(i, i + 2).map(async ([url, ids]) => {
+        let pin: Pin | null = known.get(url) ?? null
+        if (!pin) {
+          try {
+            pin = isMapsLink(url) ? await resolve(url) : pinFromText(url)
+          } catch (e) {
+            // Busy or unreachable: leave these drops to be tried again next time.
+            retryLater += ids.length
+            if (!(e instanceof PinRetryLater)) console.warn('map pin lookup failed:', (e as Error)?.message ?? e)
+            return
+          }
         }
-        if (pin) found++
-        await query('UPDATE cf_spots SET lat = $2, lng = $3, pin_from = $4 WHERE id = $1', [s.id, pin?.lat ?? null, pin?.lng ?? null, s.map_url])
+        if (pin) found += ids.length
+        await query('UPDATE cf_spots SET lat = $2, lng = $3, pin_from = $4 WHERE id = ANY($1)', [ids, pin?.lat ?? null, pin?.lng ?? null, url])
       }),
     )
   }
-  return { checked: todo.length, found }
+  if (retryLater) console.warn(`map pins: ${retryLater} drop(s) could not be looked up now (Google busy or unreachable), will try again`)
+  return { checked: todo.length, found, retryLater }
+}
+
+/**
+ * Before this fix a busy or unreadable answer from Google marked a link "not readable" for good,
+ * and links shared from the Maps app (no coordinates in the link) were never read from their page.
+ * Once, look those drops up again.
+ */
+async function recheckOldMisses() {
+  const done = await setting('pins_recheck', { v: 0 })
+  if (done.v >= 1) return
+  await tx(async (c) => {
+    await c.query(`UPDATE cf_spots SET pin_from = '' WHERE lat IS NULL AND map_url <> ''`)
+    await c.query(`INSERT INTO cf_settings (key, value) VALUES ('pins_recheck', '{"v":1}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+  })
 }
 
 export async function saveKitchen(mapUrl: string, capacityKg?: number, resolve = resolvePin) {

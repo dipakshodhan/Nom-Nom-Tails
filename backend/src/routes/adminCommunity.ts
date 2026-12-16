@@ -9,6 +9,7 @@ import {
   loadSchedule, loadSpots, monthEnd, monthName, monthOf, monthStart, packing, paymentJson, payroll, production, r2, r3,
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
+import { newMonthBanner, newMonthCheck, newMonthState, nextMonth, saveNewMonthState } from '../communityNewMonth.js'
 import { noteDrop } from './adminRunners.js'
 import { packedOn, photosOn, requirePacked, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
@@ -514,6 +515,62 @@ adminCommunityRouter.put('/community/spots/:id/schedule', async (req, res) => {
   noContent(res)
 })
 
+// ================================================================ getting next month ready (owner)
+
+/** Only next month can be got ready: this month has started, and later months follow from next month. */
+const qNextMonth = (req: Request) => {
+  const m = String(req.params.month ?? req.query.month ?? nextMonth())
+  if (m !== nextMonth()) throw badRequest(`Only next month (${monthName(nextMonth())}) can be got ready here`)
+  return m
+}
+
+adminCommunityRouter.get('/community/new-month', async (req, res) => {
+  const { signs: _signs, ...c } = await newMonthCheck(qNextMonth(req))
+  ok(res, c)
+})
+
+// Use the suggested schedule (or stop) from the 1st for the spots picked.
+adminCommunityRouter.post('/community/new-month/:month/apply', async (req, res) => {
+  const m = qNextMonth(req)
+  const b = parse(z.object({ spotIds: z.array(z.string()).min(1).max(1000) }), req.body)
+  await assertMonthOpen(monthStart(m))
+  const c = await newMonthCheck(m)
+  const byId = new Map(c.look.map((x) => [x.spotId, x]))
+  let applied = 0
+  await tx(async (db) => {
+    for (const spotId of b.spotIds) {
+      const x = byId.get(spotId)
+      if (!x?.suggestion) continue
+      const rules = x.suggestion.rules.map((r) => ({ kind: r.kind, days: r.days, everyN: r.every_n, anchorDate: r.anchor_date, kg: r.kg }))
+      await saveSchedule(spotId, c.start, rules, who(req), db)
+      applied++
+    }
+  })
+  ok(res, { applied })
+})
+
+// Keep what next month has now for one spot (it stops asking until something changes).
+adminCommunityRouter.post('/community/new-month/:month/keep', async (req, res) => {
+  const m = qNextMonth(req)
+  const b = parse(z.object({ spotId: z.string() }), req.body)
+  const c = await newMonthCheck(m)
+  if (!c.signs[b.spotId]) throw notFound('Feeding spot not found')
+  const state = await newMonthState(m)
+  state.kept[b.spotId] = c.signs[b.spotId]
+  await saveNewMonthState(state)
+  noContent(res)
+})
+
+adminCommunityRouter.post('/community/new-month/:month/ready', async (req, res) => {
+  const m = qNextMonth(req)
+  const c = await newMonthCheck(m)
+  if (c.look.length) throw conflict(`${c.look.length} customer${c.look.length === 1 ? ' still needs' : 's still need'} a look first`)
+  const state = await newMonthState(m)
+  state.readyAt = new Date().toISOString()
+  await saveNewMonthState(state)
+  noContent(res)
+})
+
 // ================================================================ calendar (owner)
 
 adminCommunityRouter.get('/community/calendar', async (req, res) => {
@@ -542,8 +599,11 @@ adminCommunityRouter.get('/community/calendar', async (req, res) => {
   })
   const dayTotals = dates.map((_, i) => r2(rows.reduce((n, r) => n + r.days[i].kg, 0)))
   const byItem = items.map((i) => ({ item: i.short_name, kg: r2(rows.filter((r) => r.itemId === i.id).reduce((n, r) => n + r.kg, 0)) })).filter((x) => x.kg)
+  // From the 20th, and when looking at next month: how many customers next month still needs a look at.
+  const showBanner = m === nextMonth() || (m === monthOf(todayIST()) && Number(todayIST().slice(8)) >= 20)
   ok(res, {
     month: m,
+    newMonth: showBanner ? await newMonthBanner() : null,
     dates,
     closed: !!closed,
     locked: locks.map((l) => l.date),
