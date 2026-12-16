@@ -1,7 +1,7 @@
 // Simple staff screens: big text, pictures, one clear button per job, in English, Hindi or Kannada (views/staff-lang.js).
 // Runners never collect money (Dipak), so these screens show no amounts and record no payments.
 // Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
-import { $, addDays, addressText, api, authImage, bindSharePdf, esc, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
+import { $, addDays, addressText, api, authImage, bindSharePdf, esc, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view, waLink } from '../lib.js'
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
@@ -271,10 +271,28 @@ const photoSrc = (photo) => `/admin/delivery-photos/${encodeURIComponent(photo.i
 const photoStep = (photo, key) => (photo
   ? `<div class="s-photo"><img data-auth-src="${esc(photoSrc(photo))}" alt=""><div><b>✅ ${esc(t('photoTaken'))}</b><button type="button" class="s-undo" data-snap="${esc(key)}">📷 ${esc(t('retake'))}</button></div></div>`
   : `<button type="button" class="s-main photo" data-snap="${esc(key)}"><span aria-hidden="true">📷</span>${esc(t('takePhoto'))}<small>${esc(t('takePhotoNote'))}</small></button>`)
-/** Step 2: Delivered, greyed out until the photo is in. */
-const deliveredBtn = (photo, attrs) => (photo
-  ? `<button type="button" class="s-main ok" ${attrs}>✓ ${esc(t('delivered'))}</button>`
-  : `<button type="button" class="s-main ok" disabled>📷 ${esc(t('photoFirst'))}</button>`)
+/** The photo's link for the customer (opens without signing in, for 30 days). */
+const photoLink = (photo) => `${location.origin}/api/p/${encodeURIComponent(photo.token || '')}`
+/** What the customer gets on WhatsApp: when it was delivered and the photo. */
+const waText = (photo, cf, name) => {
+  const time = new Date(photo.at || Date.now()).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+  return cf
+    ? `🐾 Nom Nom Tails: today's food for the streeties at ${name} was dropped off at ${time}. Photo: ${photoLink(photo)}\nThank you for feeding them! 💛`
+    : `🐾 Nom Nom Tails: your furbaby's fresh meal was delivered at ${time}. Photo: ${photoLink(photo)}\nEnjoy! 💛`
+}
+/** Step 2: send the photo to the customer on WhatsApp (no number: the office is told instead). */
+const waStep = (photo, phone, text) => {
+  if (!photo) return ''
+  if (!phoneDigits(phone)) return `<div class="s-wait small">📵 ${esc(t('noPhoneTell'))}</div>`
+  if (photo.sentAt) return `<div class="s-sent">✅ ${esc(t('sentWa'))}<a class="s-undo" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener" data-wa="${esc(photo.id)}">↻ ${esc(t('sendAgain'))}</a></div>`
+  return `<a class="s-main wa" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener" data-wa="${esc(photo.id)}"><span aria-hidden="true">💬</span>${esc(t('sendWa'))}<small>${esc(t('sendWaNote'))}</small></a>`
+}
+/** Step 3: Delivered, greyed out until the photo is taken and sent. */
+const deliveredBtn = (photo, attrs, phone) => (!photo
+  ? `<button type="button" class="s-main ok" disabled>📷 ${esc(t('photoFirst'))}</button>`
+  : phoneDigits(phone) && !photo.sentAt
+    ? `<button type="button" class="s-main ok" disabled>💬 ${esc(t('sendFirst'))}</button>`
+    : `<button type="button" class="s-main ok" ${attrs}>✓ ${esc(t('delivered'))}</button>`)
 const nextLock = (n) => (n > 0 ? `<div class="s-next-lock">🔒 ${esc(n === 1 ? t('nextLocked1') : t('nextLocked', { x: n }))}</div>` : '')
 /** A finished stop: its photo, name and Undo. */
 const doneRowPhoto = (name, attrs, photo) => `<div class="s-done-row">${photo ? `<img class="s-thumb" data-auth-src="${esc(photoSrc(photo))}" alt="">` : ''}<span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
@@ -289,7 +307,36 @@ export function bindPhotoThumbs() {
 function bindPhotos(date) {
   loadAuthImages(view())
   view().querySelectorAll('[data-snap]').forEach((b) => (b.onclick = () => snapPhoto(b.dataset.snap, date, b)))
+  // WhatsApp opens with the message ready; the app notes the tap and opens Delivered.
+  view().querySelectorAll('[data-wa]').forEach((a) => a.addEventListener('click', () => {
+    api(`/admin/delivery-photos/${encodeURIComponent(a.dataset.wa)}/sent`, { method: 'POST' }).then(() => setTimeout(refresh, 600)).catch((err) => toast(err.message))
+  }))
 }
+
+// ---- Always the live list (Dipak: staff used an old PDF and missed new drops) ----
+
+let liveTimer = null
+/** Staff delivery and packing screens reload their list every minute while open, so new or changed stops show up. */
+function keepLive() {
+  if (liveTimer) return
+  const page = location.hash
+  liveTimer = setInterval(() => {
+    if (location.hash !== page || !simpleOn()) { clearInterval(liveTimer); liveTimer = null; return }
+    if (document.visibilityState !== 'visible' || document.querySelector('dialog[open]')) return
+    refresh()
+  }, 60_000)
+}
+/** Names of stops that appeared since this phone last looked at the list (not on the first look). */
+function newStops(scope, date, items) {
+  const key = `nnt_seen_${scope}_${date}`
+  let seen = null
+  try { seen = JSON.parse(sessionStorage.getItem(key) || 'null') } catch {}
+  try { sessionStorage.setItem(key, JSON.stringify(items.map(([k]) => k))) } catch {}
+  if (!seen) return []
+  return items.filter(([k]) => !seen.includes(k)).map(([, name]) => name)
+}
+const newBanner = (names) => (names.length ? `<div class="s-new">🆕 <b>${esc(t('newStops', { n: names.length }))}</b><span>${esc(names.join(', '))}</span></div>` : '')
+const liveFoot = () => `<p class="s-live">🔄 ${esc(t('liveList'))}</p>`
 
 // ---- Shop deliveries ----
 
@@ -313,7 +360,7 @@ export function deliveriesSimple(d, setDate, pdf) {
       ${s.note ? `<div class="s-memo">📝 ${esc(s.note)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(mapsLink(s.address, s.area))}${callBtn(phone)}</div>
       ${started
-        ? `${photoStep(s.photo, key)}${deliveredBtn(s.photo, `data-done="${s.kind}:${esc(s.id)}"`)}`
+        ? `${photoStep(s.photo, key)}${waStep(s.photo, phone, s.photo ? waText(s.photo, false, s.customer.name) : '')}${deliveredBtn(s.photo, `data-done="${s.kind}:${esc(s.id)}"`, phone)}`
         : `<button type="button" class="s-main go" data-go="${s.kind}:${esc(s.id)}">🛵 ${esc(t('startGoing'))}</button>`}
     </div>`
   }
@@ -321,15 +368,17 @@ export function deliveriesSimple(d, setDate, pdf) {
     ${stops.length ? `<div class="s-impact">🐶 ${esc(t('impactShop', { n: stops.length }))}</div>` : ''}
     ${dayButtons(d.date, 'today')}
     ${shareCard()}
+    ${newBanner(newStops('shop', d.date, stops.map((s) => [`${s.kind}|${s.id}`, s.customer.name])))}
     ${stops.length ? `${progress(done.length, stops.length - waiting.length, t('deliveredCount'))}
       ${now ? `<div class="s-cards">${card(now)}</div>${nextLock(left.length - 1)}` : ''}
       ${waiting.length ? `<h3 class="s-sub">⏳ ${esc(t('waitOffice'))}</h3><div class="s-cards">${waiting.map((s) => `<div class="s-card"><div class="s-card-top"><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}</span></div></div>${notPaidBox()}</div>`).join('')}</div>` : ''}
       ${done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((s) => doneRowPhoto(s.customer.name, `data-undo="${s.kind}:${esc(s.id)}"`, s.photo)).join('')}</div>` : ''}`
       : emptyBig('😴', t('noDeliveries'))}
-    ${foot()}`
+    ${liveFoot()}`
   bindCommon(setDate, pdf)
   bindShareCard()
   bindPhotos(d.date)
+  keepLive()
   const find = (key) => { const [kind, id] = key.split(':'); return { kind, id, s: stops.find((x) => x.id === id && x.kind === kind) } }
   // Orders take a status; meal plan deliveries take a mark for the day (null clears it).
   const send = (kind, id, status) => (kind === 'order'
@@ -440,7 +489,7 @@ export function packingSimple(p, setDate, pdf) {
       ${packed ? '' : `<ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>`}${btn}</div>`
     return `<div class="s-card ${packed ? 'done' : ''}">
       <div class="s-card-top"><span class="s-no">${packed ? '✓' : n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
-      ${packed ? '' : `${d.late?.length ? `<div class="s-alert small"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changed', { x: d.late.join(', ') }))}</b></div></div>` : ''}
+      ${packed ? '' : `${d.repack ? `<div class="s-alert"><span aria-hidden="true">🔁</span><div><b>${esc(t('repack', { x: kgText(d.repack.kg), y: kgText(d.kg) }))}</b><span>${esc(t('repackSub'))}</span></div></div>` : d.late?.length ? `<div class="s-alert small"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changed', { x: d.late.join(', ') }))}</b></div></div>` : ''}
       <div class="s-big-line"><span>🛍️</span><b>${esc(bagsText(d))}</b></div>
       <div class="s-small">${foodEmoji(d.itemName)} ${foodName(d.itemName || '')}${d.pieces != null ? ` · 🍗 ${esc(t('pieces', { x: kgText(d.pieces) }))}` : ''}</div>
       ${d.packingNote ? `<div class="s-special"><small>📦 ${esc(t('specialPacking'))}</small><b>${esc(d.packingNote)}</b></div>` : ''}`}
@@ -457,7 +506,7 @@ export function packingSimple(p, setDate, pdf) {
       return `${top}<div class="s-card shop s-card-now"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
         <ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>
         <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
-        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `${photoStep(d.photo, key)}${deliveredBtn(d.photo, `data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}"`)}`}</div>`
+        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `${photoStep(d.photo, key)}${waStep(d.photo, d.phone, d.photo ? waText(d.photo, false, d.name) : '')}${deliveredBtn(d.photo, `data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}"`, d.phone)}`}</div>`
     }
     return `${top}<div class="s-card s-card-now">
       <div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.area || '')}</span></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
@@ -465,7 +514,8 @@ export function packingSimple(p, setDate, pdf) {
       ${d.notes ? `<div class="s-memo">📝 ${esc(d.notes)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
       ${photoStep(d.photo, key)}
-      ${deliveredBtn(d.photo, `data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}"`)}
+      ${waStep(d.photo, d.phone, d.photo ? waText(d.photo, true, d.name) : '')}
+      ${deliveredBtn(d.photo, `data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}"`, d.phone)}
     </div>`
   }
   const waitCard = (id, name) => {
@@ -514,13 +564,15 @@ export function packingSimple(p, setDate, pdf) {
     ${packer ? `<div class="s-modes" role="group"><button type="button" class="${packing ? 'on' : ''}" data-mode="pack"><span aria-hidden="true">🛍️</span>${esc(t('packTab'))}</button><button type="button" class="${packing ? '' : 'on'}" data-mode="deliver"><span aria-hidden="true">🛵</span>${esc(t('deliverTab'))}</button></div>` : ''}
     ${dayButtons(p.date, 'today')}
     ${packing ? '' : shareCard()}
+    ${newBanner(newStops(packing ? 'cfpack' : 'cfgo', p.date, all.map((x) => [keyOf(x), x.d.name])))}
     ${all.length
       ? packing
         ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(([id, name]) => packBlock(id, name)).join('')}`
         : `${progress(doneCount, all.length, t('deliveredCount'))}${queues.map(queueBlock).join('')}${doneList}`
       : emptyBig('😴', p.mine ? t('noDeliveriesYou') : t('nothingPack'))}
-    ${foot()}`
+    ${liveFoot()}`
   bindCommon(setDate, pdf)
+  keepLive()
   if (!packing) { bindShareCard(); bindPhotos(p.date) }
   view().querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
     try { localStorage.setItem(MODE_KEY, b.dataset.mode) } catch {}
@@ -534,14 +586,17 @@ export function packingSimple(p, setDate, pdf) {
     const x = all.find((y) => keyOf(y) === b.dataset.pack)
     if (!x) return
     const was = !!x.d.packed
+    const repack = x.d.repack
     x.d.packed = !was
+    x.d.repack = null
     if (p.routePack) delete p.routePack[routeKey(x)]
     tickFx(b, was, routePacked(packRoute), t('cheerRoutePacked'))
     packingSimple(p, setDate, pdf)
     try {
-      await api('/admin/community/packed', { method: 'POST', body: { date: p.date, kind, id, packed: !was } })
+      await api('/admin/community/packed', { method: 'POST', body: { date: p.date, kind, id, packed: !was, ...(x.shop ? {} : { kg: x.d.kg }) } })
     } catch (err) {
       x.d.packed = was
+      x.d.repack = repack
       toast(err.message)
       packingSimple(p, setDate, pdf)
     }

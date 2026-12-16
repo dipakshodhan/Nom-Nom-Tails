@@ -16,7 +16,7 @@ import { meRouter } from './routes/me.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { paymentsRouter, paymentsWebhook } from './routes/payments.js'
 import { serviceabilityRouter } from './routes/serviceability.js'
-import { PHOTO_DIR_NAME } from './routes/adminPhotos.js'
+import { PHOTO_DIR_NAME, publicPhotoRouter } from './routes/adminPhotos.js'
 
 import { existsSync } from 'node:fs'
 
@@ -65,6 +65,8 @@ export function createApp() {
   app.use('/api/notifications', notificationsRouter)
   app.use('/api/payments', paymentsRouter)
   app.use('/api/admin', adminRouter)
+  // A delivery photo's link in the customer's WhatsApp message (long random token, 30 days).
+  app.use('/api/p', publicPhotoRouter)
   app.use('/api', () => {
     throw notFound('No such API endpoint')
   })

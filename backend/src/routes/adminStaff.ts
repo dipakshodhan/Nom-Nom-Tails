@@ -36,6 +36,7 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   { method: 'POST', path: /^\/location(\/stop)?\/?$/, areas: ['delivery', 'cf_delivery'] },
   // Delivery photos (proof per stop) and shared packed ticks.
   { method: 'POST', path: /^\/delivery-photos\/?$/, areas: ['delivery', 'cf_delivery', 'cf_packing'] },
+  { method: 'POST', path: /^\/delivery-photos\/[^/]+\/sent\/?$/, areas: ['delivery', 'cf_delivery', 'cf_packing'] },
   { method: 'GET', path: /^\/delivery-photos\/[^/]+\/?$/, areas: ['delivery', 'cf_delivery', 'cf_packing'] },
   { method: 'POST', path: /^\/community\/packed\/?$/, areas: ['cf_packing'] },
 ]

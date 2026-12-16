@@ -11,7 +11,7 @@ import {
 } from '../communityFood.js'
 import { newMonthBanner, newMonthCheck, newMonthState, nextMonth, saveNewMonthState } from '../communityNewMonth.js'
 import { noteDrop } from './adminRunners.js'
-import { packedOn, photosOn, requirePhoto } from './adminPhotos.js'
+import { packedOn, photosOn, requirePacked, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, suggest, tripsFor } from '../communityRoutes.js'
 
@@ -124,14 +124,14 @@ async function packingFor(req: Request, d: string) {
   for (const list of runs.values()) tripsFor(kitchenPin(kitchen), list, capacityKg).forEach((t, i) => tripOf.set(list[i].key, t))
   // Packed ticks (shared, so the runner's route opens once every bag on it is packed) and today's photos.
   const [packed, photos] = await Promise.all([packedOn(d), photosOn(d, shop.filter((x) => x.kind === 'order').map((x) => x.id))])
-  for (const x of p.drops) Object.assign(x, { trip: tripOf.get(x.spotId) ?? 1, packed: packed.has(`cf|${x.spotId}`), photo: photos.get(`cf|${x.spotId}`) ?? null })
-  for (const x of shop) Object.assign(x, { trip: tripOf.get(x.key) ?? 1, packed: packed.has(`${x.kind}|${x.id}`), photo: photos.get(`${x.kind}|${x.id}`) ?? null })
+  for (const x of p.drops) Object.assign(x, { trip: tripOf.get(x.spotId) ?? 1, ...packed(`cf|${x.spotId}`, x.kg), photo: photos.get(`cf|${x.spotId}`) ?? null })
+  for (const x of shop) Object.assign(x, { trip: tripOf.get(x.key) ?? 1, ...packed(`${x.kind}|${x.id}`), photo: photos.get(`${x.kind}|${x.id}`) ?? null })
   // Bags packed per route, counted before a runner's list is cut down to their own stops.
   const routePack: Record<string, { done: number; total: number }> = {}
-  for (const [routeId, k] of [...p.drops.map((x) => [x.routeId, `cf|${x.spotId}`]), ...shop.map((x) => [x.routeId, `${x.kind}|${x.id}`])]) {
-    const c = (routePack[routeId ?? 'none'] ??= { done: 0, total: 0 })
+  for (const x of [...p.drops, ...shop] as unknown as { routeId: string | null; packed: boolean }[]) {
+    const c = (routePack[x.routeId ?? 'none'] ??= { done: 0, total: 0 })
     c.total++
-    if (packed.has(k)) c.done++
+    if (x.packed) c.done++
   }
   // A runner without the packing sheet sees only the drops given to them.
   const mine = !hasArea(req, 'cf_packing')
@@ -164,11 +164,10 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
     // Staff tick a drop on its day (or a late tick for an earlier day), and only once its bag is packed:
     // the route opens for delivery when every bag on it is packed (Dipak, 2026-12-16).
     if (d > todayIST()) throw badRequest('This drop is for a later day. Tick it Delivered on that day.')
-    if (!(await one(`SELECT 1 FROM delivery_packed WHERE day = $1 AND kind = 'cf' AND ref = $2`, [d, spot.id]))) {
-      throw badRequest('This bag is not packed yet. Ask the packer to tick it packed first.')
-    }
+    // Packed at today's kg (a bag whose kg changed after packing must be packed again), then photo and WhatsApp.
+    await requirePacked(req, spot.id, d)
+    await requirePhoto(req, 'cf', spot.id, d)
   }
-  if (delivered) await requirePhoto(req, 'cf', spot.id, d)
   // A tick only changes a drop that isn't delivered yet, in one statement, so a repeated tap or a retry
   // racing the first request keeps the first tick's time and isn't noted as a second drop.
   const changed = await query(
