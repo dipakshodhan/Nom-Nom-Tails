@@ -43,25 +43,71 @@ export function isMapsLink(url: string) {
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 
-/** Follows a Google Maps link (up to 5 redirects) until its coordinates show up. */
+/** Google could not be reached or asked us to slow down: try the link again later (not "no place in this link"). */
+export class PinRetryLater extends Error {}
+
+/**
+ * Coordinates on a Google Maps page. Links shared from the Maps app ("…/maps/place/Name/data=…1s0x…")
+ * carry no coordinates in the link itself, only in the page: the exact place (!3d…!4d…), the preview
+ * picture's centre (staticmap?center=lat,lng) or the map's starting view ([[[zoom, lng, lat]).
+ */
+export function pinFromPage(html: string): Pin | null {
+  const pick = (re: RegExp, latAt = 1, lngAt = 2) => {
+    const m = html.match(re)
+    if (!m) return null
+    const lat = Number(m[latAt])
+    const lng = Number(m[lngAt])
+    return valid(lat, lng) ? { lat, lng } : null
+  }
+  const num = '(-?\\d{1,3}\\.\\d+)'
+  return (
+    pick(new RegExp(`!3d${num}!4d${num}`)) ??
+    pick(new RegExp(`staticmap\\?center=${num}(?:%2C|,)${num}`)) ??
+    pick(new RegExp(`APP_INITIALIZATION_STATE=\\[\\[\\[-?[\\d.e+]+,${num},${num}\\]`), 2, 1) ??
+    pick(new RegExp(`/maps/[^"'\\s<>]*@${num},${num}`))
+  )
+}
+
+// Google answers a plain script differently from a phone or browser (and slows it down sooner),
+// so the lookup asks like a browser would.
+const BROWSER_HEADERS = {
+  'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'accept-language': 'en-IN,en;q=0.9',
+  cookie: 'CONSENT=YES+cb; SOCS=CAI',
+}
+
+/**
+ * Follows a Google Maps link (up to 6 redirects) until its coordinates show up.
+ * Returns null when the link really holds no place; throws PinRetryLater when Google could not be
+ * reached, was busy, or sent a "too many requests" / consent page.
+ */
 export async function resolvePin(url: string, fetcher: Fetcher = fetch): Promise<Pin | null> {
   const direct = pinFromText(url)
   if (direct) return direct
+  if (!isMapsLink(url)) return null
   let next = url
-  for (let hop = 0; hop < 5; hop++) {
-    if (!isMapsLink(next)) return null
-    const res = await fetcher(next, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; route-planner)' } })
+  for (let hop = 0; hop < 6; hop++) {
+    let res: Response
+    try {
+      res = await fetcher(next, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: BROWSER_HEADERS })
+    } catch (e) {
+      throw new PinRetryLater(`could not reach Google (${(e as Error)?.name ?? 'error'})`)
+    }
     const to = res.headers.get('location')
-    if (to) {
+    if (to && res.status >= 300 && res.status < 400) {
       next = new URL(to, next).toString()
       const pin = pinFromText(next)
       if (pin) return pin
+      const host = new URL(next).hostname
+      // "Unusual traffic" and cookie-consent pages: Google's, but not a place. Try again later.
+      if (/^consent\./i.test(host) || /\/sorry\//.test(new URL(next).pathname)) throw new PinRetryLater('Google asked to slow down')
+      if (!isMapsLink(next)) return null
       continue
     }
+    if (res.status === 429 || res.status >= 500) throw new PinRetryLater(`Google answered ${res.status}`)
     if (!res.ok) return null
-    // Some links land on a page; its own canonical link carries the place.
-    const body = (await res.text()).slice(0, 400_000)
-    return pinFromText(body.match(/https:\/\/www\.google\.[a-z.]+\/maps\/[^"'\s<>]+/)?.[0] ?? '') ?? pinFromText(body.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/)?.[0] ?? '')
+    const body = (await res.text()).slice(0, 2_000_000)
+    return pinFromPage(body)
   }
   return null
 }
