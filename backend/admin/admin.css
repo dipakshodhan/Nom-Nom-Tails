@@ -986,3 +986,24 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .rm-list ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 4px; }
 .rm-list li span { color: var(--muted); font-size: 13px; }
 .rm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- Photo proof + one stop at a time (staff delivery screens) ---- */
+.s-now { margin: 4px 0 8px; font: 800 22px/1.2 var(--display); color: var(--cocoa); }
+.s-card-now { border-width: 4px; border-color: var(--orange); box-shadow: 0 8px 22px rgba(95, 55, 30, .14); }
+.s-main.photo { background: var(--cocoa); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 96px; padding: 12px; margin-bottom: 12px; }
+.s-main.photo span { font-size: 34px; line-height: 1; }
+.s-main.photo small { font-size: 15px; font-weight: 700; line-height: 1.25; font-family: inherit; opacity: .85; white-space: normal; }
+.s-main.photo, .s-main:disabled { white-space: normal; min-width: 0; text-align: center; }
+.s-main.photo:hover { background: #4b2c1b; }
+.s-main:disabled { background: #e7e0da; color: #8a7a6e; cursor: not-allowed; transform: none; }
+.s-photo { display: flex; align-items: center; gap: 12px; background: var(--ok-bg); border: 2px solid var(--ok); border-radius: 18px; padding: 10px; margin-bottom: 12px; }
+.s-photo img { width: 96px; height: 96px; object-fit: cover; border-radius: 12px; background: #fff; flex: none; }
+.s-photo b { display: block; color: var(--ok); font-size: 19px; margin-bottom: 6px; }
+.s-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; flex: none; background: #fff; }
+.s-done-row > span { flex: 1; }
+img.broken { visibility: hidden; }
+.s-next-lock { margin: 12px 0 4px; background: #f1ebe6; color: var(--cocoa); border-radius: 16px; padding: 12px 14px; font-size: 18px; font-weight: 800; text-align: center; }
+.s-wait-pack { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; background: var(--warn-bg); border: 3px dashed #f1c46b; border-radius: 20px; padding: 14px; }
+.s-wait-pack b { display: block; font: 800 21px/1.25 var(--display); color: var(--cocoa); }
+.s-wait-pack span { display: block; font-size: 17px; font-weight: 700; color: var(--muted); margin: 4px 0 10px; }
+.s-wait-pack .s-main { min-height: 56px; font-size: 20px; }

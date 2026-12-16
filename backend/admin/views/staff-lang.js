@@ -124,6 +124,22 @@ const W = {
   routePacked: ['Route packed. Go deliver!', 'रूट पैक हो गया। डिलीवरी पर जाएँ!', 'ರೂಟ್ ಪ್ಯಾಕ್ ಆಯಿತು. ಡೆಲಿವರಿಗೆ ಹೋಗಿ!'],
   deliverTab: ['Delivery', 'डिलीवरी', 'ಡೆಲಿವರಿ'],
   fromShopKitchen: ['Home order, packed by shop kitchen', 'घर का ऑर्डर, दुकान की रसोई पैक करेगी', 'ಮನೆ ಆರ್ಡರ್, ಅಂಗಡಿ ಅಡುಗೆಮನೆ ಪ್ಯಾಕ್ ಮಾಡುತ್ತದೆ'],
+  // photo proof and one stop at a time
+  inBox: ['Home order bag is in the box', 'घर के ऑर्डर का थैला डिब्बे में है', 'ಮನೆ ಆರ್ಡರ್ ಚೀಲ ಬಾಕ್ಸ್‌ನಲ್ಲಿದೆ'],
+  packAllFirst: ['Pack all bags first ({x})', 'पहले सारे थैले पैक करें ({x})', 'ಮೊದಲು ಎಲ್ಲಾ ಚೀಲ ಪ್ಯಾಕ್ ಮಾಡಿ ({x})'],
+  waitPacking: ['{x} is still being packed', '{x} अभी पैक हो रहा है', '{x} ಇನ್ನೂ ಪ್ಯಾಕ್ ಆಗುತ್ತಿದೆ'],
+  waitPackingSub: ['{x} bags ready. Your stops open when every bag is packed.', '{x} थैले तैयार। सारे थैले पैक होने पर आपके स्टॉप खुलेंगे।', '{x} ಚೀಲ ಸಿದ್ಧ. ಎಲ್ಲಾ ಚೀಲ ಪ್ಯಾಕ್ ಆದಾಗ ನಿಮ್ಮ ಸ್ಟಾಪ್ ತೆರೆಯುತ್ತದೆ.'],
+  checkAgain: ['Check again', 'फिर से देखें', 'ಮತ್ತೆ ನೋಡಿ'],
+  stopOf: ['Stop {x}', 'स्टॉप {x}', 'ಸ್ಟಾಪ್ {x}'],
+  takePhoto: ['Take photo', 'फ़ोटो खींचें', 'ಫೋಟೋ ತೆಗೆಯಿರಿ'],
+  takePhotoNote: ['Photo of the food at this place', 'यहाँ रखे खाने की फ़ोटो', 'ಇಲ್ಲಿ ಇಟ್ಟ ಊಟದ ಫೋಟೋ'],
+  photoTaken: ['Photo taken', 'फ़ोटो हो गई', 'ಫೋಟೋ ಆಯಿತು'],
+  retake: ['Take again', 'फिर से खींचें', 'ಮತ್ತೆ ತೆಗೆಯಿರಿ'],
+  photoFirst: ['Take photo first', 'पहले फ़ोटो खींचें', 'ಮೊದಲು ಫೋಟೋ ತೆಗೆಯಿರಿ'],
+  photoSaving: ['Saving photo…', 'फ़ोटो सेव हो रही है…', 'ಫೋಟೋ ಉಳಿಸಲಾಗುತ್ತಿದೆ…'],
+  nextLocked: ['{x} more stops. The next one opens after Delivered.', '{x} और स्टॉप। डिलीवर होने के बाद अगला खुलेगा।', 'ಇನ್ನೂ {x} ಸ್ಟಾಪ್. ಡೆಲಿವರಿ ಆದ ಮೇಲೆ ಮುಂದಿನದು ತೆರೆಯುತ್ತದೆ.'],
+  nextLocked1: ['1 more stop. It opens after Delivered.', '1 और स्टॉप। डिलीवर होने के बाद खुलेगा।', 'ಇನ್ನೂ 1 ಸ್ಟಾಪ್. ಡೆಲಿವರಿ ಆದ ಮೇಲೆ ತೆರೆಯುತ್ತದೆ.'],
+  waitOffice: ['Waiting for the office', 'ऑफ़िस का इंतज़ार', 'ಆಫೀಸ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ'],
 }
 const IDX = { en: 0, hi: 1, kn: 2 }
 

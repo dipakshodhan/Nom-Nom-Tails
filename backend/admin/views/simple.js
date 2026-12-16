@@ -1,7 +1,7 @@
 // Simple staff screens: big text, pictures, one clear button per job, in English, Hindi or Kannada (views/staff-lang.js).
 // Runners never collect money (Dipak), so these screens show no amounts and record no payments.
 // Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
-import { $, addDays, addressText, api, bindSharePdf, esc, isOwner, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
+import { $, addDays, addressText, api, bindSharePdf, esc, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
@@ -117,7 +117,6 @@ const callBtn = (phone) => (phoneDigits(phone) ? `<a class="s-btn call" href="${
 /** A new order not paid yet can't go out (the server refuses it); runners don't collect money, so the office sorts it. */
 const unpaidOrder = (kind, status, due) => kind === 'order' && status === 'PENDING' && Number(due) > 0
 const notPaidBox = () => `<div class="s-wait">⏳ ${esc(t('notPaid'))}</div>`
-const doneRow = (name, attrs) => `<div class="s-done-row"><span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
 
 /**
  * A big question with picture buttons, instead of a small browser pop-up. Resolves with the chosen value, or null.
@@ -223,25 +222,90 @@ export function kitchenSimple(k, setDate, pdf) {
   }))
 }
 
+// ---- Photo proof (Dipak): every stop needs a photo before Delivered, and the next stop opens only after that ----
+
+/** Shrinks a camera picture to a light JPEG, so it uploads fast on mobile data. */
+async function shrink(file, max = 1280) {
+  const bmp = await createImageBitmap(file)
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * s), height: Math.round(bmp.height * s) })
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('photo'))), 'image/jpeg', 0.72))
+}
+/** Opens the back camera (a computer opens its file picker). Resolves with the photo, or null when cancelled. */
+function pickPhoto() {
+  return new Promise((resolve) => {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' })
+    inp.setAttribute('capture', 'environment')
+    inp.onchange = async () => {
+      const f = inp.files?.[0]
+      if (!f) return resolve(null)
+      try { resolve(await shrink(f)) } catch { resolve(f) }
+    }
+    inp.click()
+  })
+}
+/** key: "cf|spotId", "order|id" or "subscription|id". */
+async function snapPhoto(key, date, btn) {
+  const [kind, ref] = key.split('|')
+  const photo = await pickPhoto()
+  if (!photo) return
+  const form = new FormData()
+  form.append('kind', kind)
+  form.append('ref', ref)
+  form.append('date', date)
+  form.append('file', photo, 'photo.jpg')
+  if (btn) { btn.disabled = true; btn.innerHTML = `⏳ ${esc(t('photoSaving'))}` }
+  try {
+    await api('/admin/delivery-photos', { method: 'POST', form })
+    pawBurst(btn)
+    popSound()
+    refresh()
+  } catch (err) {
+    toast(err.message)
+    refresh()
+  }
+}
+const photoSrc = (photo) => `/admin/delivery-photos/${encodeURIComponent(photo.id)}`
+/** Step 1 of a stop: the big camera button, or the photo with "take again". */
+const photoStep = (photo, key) => (photo
+  ? `<div class="s-photo"><img data-auth-src="${esc(photoSrc(photo))}" alt=""><div><b>✅ ${esc(t('photoTaken'))}</b><button type="button" class="s-undo" data-snap="${esc(key)}">📷 ${esc(t('retake'))}</button></div></div>`
+  : `<button type="button" class="s-main photo" data-snap="${esc(key)}"><span aria-hidden="true">📷</span>${esc(t('takePhoto'))}<small>${esc(t('takePhotoNote'))}</small></button>`)
+/** Step 2: Delivered, greyed out until the photo is in. */
+const deliveredBtn = (photo, attrs) => (photo
+  ? `<button type="button" class="s-main ok" ${attrs}>✓ ${esc(t('delivered'))}</button>`
+  : `<button type="button" class="s-main ok" disabled>📷 ${esc(t('photoFirst'))}</button>`)
+const nextLock = (n) => (n > 0 ? `<div class="s-next-lock">🔒 ${esc(n === 1 ? t('nextLocked1') : t('nextLocked', { x: n }))}</div>` : '')
+/** A finished stop: its photo, name and Undo. */
+const doneRowPhoto = (name, attrs, photo) => `<div class="s-done-row">${photo ? `<img class="s-thumb" data-auth-src="${esc(photoSrc(photo))}" alt="">` : ''}<span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
+function bindPhotos(date) {
+  loadAuthImages(view())
+  view().querySelectorAll('[data-snap]').forEach((b) => (b.onclick = () => snapPhoto(b.dataset.snap, date, b)))
+}
+
 // ---- Shop deliveries ----
 
-/** d: /admin/deliveries. */
+/** d: /admin/deliveries. One stop at a time: Start going, photo, Delivered, then the next stop opens. */
 export function deliveriesSimple(d, setDate, pdf) {
   const stops = d.groups.flatMap((g) => g.stops.map((s) => ({ ...s, zone: g.zone })))
-  const left = stops.filter((s) => s.status !== 'DELIVERED')
   const done = stops.filter((s) => s.status === 'DELIVERED')
-  const card = (s, i) => {
+  const waiting = stops.filter((s) => s.status !== 'DELIVERED' && unpaidOrder(s.kind, s.status, s.amountDue))
+  const left = stops.filter((s) => s.status !== 'DELIVERED' && !waiting.includes(s))
+  const now = left[0]
+  const card = (s) => {
     const phone = s.customer.phone || s.address?.phone
     const started = s.status === 'IN_DELIVERY'
-    return `<div class="s-card ${started ? 'going' : ''}">
-      <div class="s-card-top"><span class="s-no">${i + 1}</span><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</span></div>
+    const key = `${s.kind}|${s.id}`
+    return `<div class="s-now">${esc(t('stopOf', { x: `${done.length + 1} / ${done.length + left.length}` }))}</div>
+    <div class="s-card ${started ? 'going' : ''} s-card-now">
+      <div class="s-card-top"><span class="s-no">${done.length + 1}</span><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</span></div>
         ${s.kind === 'subscription' ? `<span class="s-tag plan">${esc(t('plan'))}</span>` : ''}</div>
       <ul class="s-items">${s.items.map((it) => `<li><b>${it.quantity} ×</b> ${esc(it.name)}</li>`).join('')}</ul>
       <div class="s-addr">${s.address ? esc(addressText(s.address)) : `⚠️ ${esc(t('noAddress'))}`}</div>
       ${s.note ? `<div class="s-memo">📝 ${esc(s.note)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(mapsLink(s.address, s.area))}${callBtn(phone)}</div>
-      ${unpaidOrder(s.kind, s.status, s.amountDue) ? notPaidBox() : started
-        ? `<button type="button" class="s-main ok" data-done="${s.kind}:${esc(s.id)}">✓ ${esc(t('delivered'))}</button>`
+      ${started
+        ? `${photoStep(s.photo, key)}${deliveredBtn(s.photo, `data-done="${s.kind}:${esc(s.id)}"`)}`
         : `<button type="button" class="s-main go" data-go="${s.kind}:${esc(s.id)}">🛵 ${esc(t('startGoing'))}</button>`}
     </div>`
   }
@@ -249,13 +313,15 @@ export function deliveriesSimple(d, setDate, pdf) {
     ${stops.length ? `<div class="s-impact">🐶 ${esc(t('impactShop', { n: stops.length }))}</div>` : ''}
     ${dayButtons(d.date, 'today')}
     ${shareCard()}
-    ${stops.length ? `${progress(done.length, stops.length, t('deliveredCount'))}
-      <div class="s-cards">${left.map(card).join('')}</div>
-      ${done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((s) => doneRow(s.customer.name, `data-undo="${s.kind}:${esc(s.id)}"`)).join('')}</div>` : ''}`
+    ${stops.length ? `${progress(done.length, stops.length - waiting.length, t('deliveredCount'))}
+      ${now ? `<div class="s-cards">${card(now)}</div>${nextLock(left.length - 1)}` : ''}
+      ${waiting.length ? `<h3 class="s-sub">⏳ ${esc(t('waitOffice'))}</h3><div class="s-cards">${waiting.map((s) => `<div class="s-card"><div class="s-card-top"><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}</span></div></div>${notPaidBox()}</div>`).join('')}</div>` : ''}
+      ${done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((s) => doneRowPhoto(s.customer.name, `data-undo="${s.kind}:${esc(s.id)}"`, s.photo)).join('')}</div>` : ''}`
       : emptyBig('😴', t('noDeliveries'))}
     ${foot()}`
   bindCommon(setDate, pdf)
   bindShareCard()
+  bindPhotos(d.date)
   const find = (key) => { const [kind, id] = key.split(':'); return { kind, id, s: stops.find((x) => x.id === id && x.kind === kind) } }
   // Orders take a status; meal plan deliveries take a mark for the day (null clears it).
   const send = (kind, id, status) => (kind === 'order'
@@ -336,74 +402,103 @@ const MODE_KEY = 'nnt_cf_mode'
 let packRoute = ''
 /**
  * p: /admin/community/packing. Two jobs, two screens (Dipak): Packing shows only what goes in each bag;
- * Delivery shows the run with Map, Call and Delivered. Runners (p.mine: only their drops) get Delivery only;
- * packers start on Packing and can switch to Delivery.
+ * Delivery shows the run with Map, Call, a photo and Delivered. Runners (p.mine: only their drops) get Delivery only;
+ * packers start on Packing and can switch to Delivery. Packed ticks are saved on the server, so the runner's
+ * phone knows when a route is ready: a route's stops open only when every bag on it is packed, and then one
+ * stop at a time, each with a photo before Delivered.
  */
 export function packingSimple(p, setDate, pdf) {
   const packer = !p.mine
   let mode = 'deliver'
   if (packer) { try { mode = localStorage.getItem(MODE_KEY) === 'deliver' ? 'deliver' : 'pack' } catch { mode = 'pack' } }
   const packing = mode === 'pack'
-  const tk = ticks('cfpack', p.date)
   const all = [...p.drops.map((d) => ({ d, pos: d.dropOrder, shop: false })), ...(p.shop ?? []).map((d) => ({ d, pos: d.pos, shop: true }))]
-  const routes = [...new Map(all.map((x) => [x.d.routeId ?? 'none', x.d.route || t('noRoute')])).entries()]
+  const routeKey = (x) => x.d.routeId ?? 'none'
+  const routes = [...new Map(all.map((x) => [routeKey(x), x.d.route || t('noRoute')])).entries()]
+  const inRoute = (id) => all.filter((x) => routeKey(x) === id).sort((a, b) => a.pos - b.pos || (a.shop ? 1 : -1))
   const isDone = (x) => (x.shop ? x.d.delivered : !!x.d.deliveredAt)
   const doneCount = all.filter(isDone).length
+  const keyOf = (x) => (x.shop ? `${x.d.kind}|${x.d.id}` : `cf|${x.d.spotId}`)
+  // Packed counts every bag on the route, home orders too, also when this runner carries only some of them.
+  const packList = (id) => [...p.drops.filter((d) => (d.routeId ?? 'none') === id), ...(p.shop ?? []).filter((d) => (d.routeId ?? 'none') === id)]
+  const packCount = (id) => { const l = packList(id); return { done: l.filter((d) => d.packed).length, total: l.length } }
+  const routePacked = (id) => { const c = p.routePack?.[id] ?? packCount(id); return c.done === c.total }
 
   const packCard = (x, n) => {
     const d = x.d
-    if (x.shop) return `<div class="s-shop-row">🏠 <b>${esc(d.name)}</b> · ${esc(d.items.map((i) => `${i.quantity} × ${i.name}`).join(', '))}<small>${esc(t('fromShopKitchen'))}</small></div>`
-    const packed = tk.has(d.spotId)
+    const packed = !!d.packed
+    const btn = `<button type="button" class="s-main ${packed ? 'undo' : 'ok'}" data-pack="${esc(keyOf(x))}">${packed ? `↩ ${esc(t('notPacked'))}` : `✓ ${esc(t('packed'))}`}</button>`
+    if (x.shop) return `<div class="s-card shop ${packed ? 'done' : ''}"><div class="s-card-top"><span class="s-no">${packed ? '✓' : n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>🏠 ${esc(t('inBox'))}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
+      ${packed ? '' : `<ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>`}${btn}</div>`
     return `<div class="s-card ${packed ? 'done' : ''}">
       <div class="s-card-top"><span class="s-no">${packed ? '✓' : n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
       ${packed ? '' : `${d.late?.length ? `<div class="s-alert small"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changed', { x: d.late.join(', ') }))}</b></div></div>` : ''}
       <div class="s-big-line"><span>🛍️</span><b>${esc(bagsText(d))}</b></div>
       <div class="s-small">${foodEmoji(d.itemName)} ${foodName(d.itemName || '')}${d.pieces != null ? ` · 🍗 ${esc(t('pieces', { x: kgText(d.pieces) }))}` : ''}</div>
       ${d.packingNote ? `<div class="s-special"><small>📦 ${esc(t('specialPacking'))}</small><b>${esc(d.packingNote)}</b></div>` : ''}`}
-      <button type="button" class="s-main ${packed ? 'undo' : 'ok'}" data-pack="${esc(d.spotId)}">${packed ? `↩ ${esc(t('notPacked'))}` : `✓ ${esc(t('packed'))}`}</button>
+      ${btn}
     </div>`
   }
 
-  const dropCard = (x, n) => {
+  /** The one open stop: Map, Call, photo, Delivered. */
+  const nowCard = (x, n, total) => {
     const d = x.d
-    if (isDone(x)) return doneRow(d.name, `data-undo="${x.shop ? `shop|${esc(d.kind)}|${esc(d.id)}` : `cf|${esc(d.spotId)}`}"`)
+    const key = keyOf(x)
+    const top = `<div class="s-now">${esc(t('stopOf', { x: `${n} / ${total}` }))}</div>`
     if (x.shop) {
-      return `<div class="s-card shop"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
+      return `${top}<div class="s-card shop s-card-now"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
         <ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>
         <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
-        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `<button type="button" class="s-main ok" data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}">✓ ${esc(t('delivered'))}</button>`}</div>`
+        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `${photoStep(d.photo, key)}${deliveredBtn(d.photo, `data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}"`)}`}</div>`
     }
-    return `<div class="s-card">
+    return `${top}<div class="s-card s-card-now">
       <div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.area || '')}</span></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
       <div class="s-small">🛍️ ${esc(bagsText(d))}</div>
       ${d.notes ? `<div class="s-memo">📝 ${esc(d.notes)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
-      <button type="button" class="s-main ok" data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}">✓ ${esc(t('delivered'))}</button>
+      ${photoStep(d.photo, key)}
+      ${deliveredBtn(d.photo, `data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}"`)}
     </div>`
   }
+  const waitCard = (id, name) => {
+    const c = p.routePack?.[id] ?? packCount(id)
+    return `<div class="s-wait-pack">${puppy({ size: 90 })}<div><b>📦 ${esc(t('waitPacking', { x: name }))}</b><span>${esc(t('waitPackingSub', { x: `${c.done} / ${c.total}` }))}</span>
+      <button type="button" class="s-main go" data-recheck>🔄 ${esc(t('checkAgain'))}</button></div></div>`
+  }
+  /** A runner works through one queue (all their stops, route by route); a packer sees one queue per route. */
+  const queues = p.mine
+    ? [routes.flatMap(([id]) => inRoute(id))]
+    : routes.map(([id]) => inRoute(id))
+  const queueBlock = (list) => {
+    if (!list.length) return ''
+    const open = list.filter((x) => !isDone(x))
+    const x = open[0]
+    const routeHead = packer ? `<div class="s-route"><h2>🗺️ ${esc(x?.d.route || list[0].d.route || t('noRoute'))}</h2><span>${esc(t('doneOf', { x: `${list.length - open.length} / ${list.length}` }))}</span></div>` : ''
+    if (!x) return routeHead
+    const i = list.indexOf(x)
+    const prev = list[i - 1]
+    const tripNote = (x.d.trip ?? 1) > 1 && prev && (prev.d.trip ?? 1) !== (x.d.trip ?? 1)
+      ? `<div class="s-reload">🔁 ${esc(t('reload'))}</div><div class="s-trip">🛵 ${esc(t('trip', { x: x.d.trip }))}</div>` : ''
+    const body = routePacked(routeKey(x)) ? nowCard(x, i + 1, list.length) : waitCard(routeKey(x), x.d.route || t('noRoute'))
+    return `${routeHead}${tripNote}<div class="s-cards">${body}</div>${nextLock(open.length - 1)}`
+  }
+  const done = all.filter(isDone)
+  const doneList = done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((x) => doneRowPhoto(x.d.name, `data-undo="${x.shop ? `shop|${esc(x.d.kind)}|${esc(x.d.id)}` : `cf|${esc(x.d.spotId)}`}"`, x.d.photo)).join('')}</div>` : ''
 
-  const routePacked = (id) => p.drops.filter((d) => (d.routeId ?? 'none') === id).every((d) => tk.has(d.spotId))
   if (packing && !routes.some(([id]) => id === packRoute)) packRoute = (routes.find(([id]) => !routePacked(id)) ?? routes[0])?.[0] ?? ''
   const routeTabs = () => `<p class="s-note" style="margin:0 0 8px">${esc(t('pickRoute'))}</p><div class="s-route-tabs">${routes.map(([id, name]) => {
-    const cf = p.drops.filter((d) => (d.routeId ?? 'none') === id)
-    const done = cf.filter((d) => tk.has(d.spotId)).length
-    return `<button type="button" class="${id === packRoute ? 'on' : ''} ${cf.length && done === cf.length ? 'full' : ''}" data-proute="${esc(id)}"><b>${cf.length && done === cf.length ? '✅ ' : ''}${esc(name)}</b><span>${done} / ${cf.length} · ${kgText(cf.reduce((n, d) => n + d.kg, 0))} kg</span></button>`
+    const c = packCount(id)
+    const full = c.total && c.done === c.total
+    return `<button type="button" class="${id === packRoute ? 'on' : ''} ${full ? 'full' : ''}" data-proute="${esc(id)}"><b>${full ? '✅ ' : ''}${esc(name)}</b><span>${c.done} / ${c.total} · ${kgText(p.drops.filter((d) => (d.routeId ?? 'none') === id).reduce((n, d) => n + d.kg, 0))} kg</span></button>`
   }).join('')}</div>`
-  const routeBlock = ([id, name]) => {
-    const list = all.filter((x) => (x.d.routeId ?? 'none') === id).sort((a, b) => a.pos - b.pos || (a.shop ? 1 : -1))
-    const multiTrip = list.some((x) => (x.d.trip ?? 1) > 1)
-    const tripKey = (x) => `${x.d.runnerId ?? ''}|${x.d.trip ?? 1}`
-    const kgOf = (xs) => xs.reduce((s, y) => s + (y.shop ? 0 : y.d.kg), 0)
-    const cfHere = list.filter((x) => !x.shop)
-    const count = packing ? `${cfHere.filter((x) => tk.has(x.d.spotId)).length} / ${cfHere.length}` : `${list.filter(isDone).length} / ${list.length}`
-    return `<div class="s-route"><h2>🗺️ ${esc(name)}</h2><span>${esc(t('doneOf', { x: count }))} · ${kgText(kgOf(list))} kg</span></div>
-      <div class="s-cards">${list.map((x, i) => {
-        if (packing) return packCard(x, i + 1)
-        const tripHead = multiTrip && (i === 0 || tripKey(list[i - 1]) !== tripKey(x))
-          ? `${i > 0 && list[i - 1].d.runnerId === x.d.runnerId ? `<div class="s-reload">🔁 ${esc(t('reload'))}</div>` : ''}
-             <div class="s-trip">🛵 ${esc(t('trip', { x: x.d.trip ?? 1 }))}${packer && x.d.runner ? ` · ${esc(x.d.runner)}` : ''} · ${kgText(kgOf(list.filter((y) => tripKey(y) === tripKey(x))))} kg</div>` : ''
-        return tripHead + dropCard(x, i + 1)
-      }).join('')}</div>`
+  const packBlock = (id, name) => {
+    const list = inRoute(id)
+    const c = packCount(id)
+    return `<div class="s-route"><h2>🗺️ ${esc(name)}</h2><span>${esc(t('doneOf', { x: `${c.done} / ${c.total}` }))} · ${kgText(list.reduce((s, y) => s + (y.shop ? 0 : y.d.kg), 0))} kg</span></div>
+      <div class="s-cards">${list.map((x, i) => packCard(x, i + 1)).join('')}</div>
+      ${c.done === c.total
+        ? `<button type="button" class="s-main go" data-mode="deliver" style="margin-top:14px">🛵 ${esc(t('routePacked'))}</button>`
+        : `<button type="button" class="s-main" disabled style="margin-top:14px">🔒 ${esc(t('packAllFirst', { x: `${c.done} / ${c.total}` }))}</button>`}`
   }
 
   view().innerHTML = `${head(packing ? '🛍️' : '🛵', packing ? t('packing') : p.mine ? t('myDeliveries') : t('deliveries'), t('community'), 'cf')}
@@ -411,25 +506,37 @@ export function packingSimple(p, setDate, pdf) {
     ${packer ? `<div class="s-modes" role="group"><button type="button" class="${packing ? 'on' : ''}" data-mode="pack"><span aria-hidden="true">🛍️</span>${esc(t('packTab'))}</button><button type="button" class="${packing ? '' : 'on'}" data-mode="deliver"><span aria-hidden="true">🛵</span>${esc(t('deliverTab'))}</button></div>` : ''}
     ${dayButtons(p.date, 'today')}
     ${packing ? '' : shareCard()}
-    ${all.length ? `${packing ? '' : progress(doneCount, all.length, t('deliveredCount'))}
-      ${packing
-        ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(routeBlock).join('')}
-           ${routePacked(packRoute) && p.drops.some((d) => (d.routeId ?? 'none') === packRoute) ? `<button type="button" class="s-main go" data-mode="deliver" style="margin-top:14px">🛵 ${esc(t('routePacked'))}</button>` : ''}`
-        : routes.map(routeBlock).join('')}`
+    ${all.length
+      ? packing
+        ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(([id, name]) => packBlock(id, name)).join('')}`
+        : `${progress(doneCount, all.length, t('deliveredCount'))}${queues.map(queueBlock).join('')}${doneList}`
       : emptyBig('😴', p.mine ? t('noDeliveriesYou') : t('nothingPack'))}
     ${foot()}`
   bindCommon(setDate, pdf)
-  if (!packing) bindShareCard()
+  if (!packing) { bindShareCard(); bindPhotos(p.date) }
   view().querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => {
     try { localStorage.setItem(MODE_KEY, b.dataset.mode) } catch {}
     packingSimple(p, setDate, pdf)
   }))
+  view().querySelectorAll('[data-recheck]').forEach((b) => (b.onclick = () => refresh()))
   view().querySelectorAll('[data-proute]').forEach((b) => (b.onclick = () => { packRoute = b.dataset.proute; packingSimple(p, setDate, pdf) }))
-  view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = () => {
-    const was = tk.has(b.dataset.pack)
-    tk.toggle(b.dataset.pack)
+  // Packed is saved for everyone (the runner's phone waits for it); the screen changes at once and goes back if saving fails.
+  view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = async () => {
+    const [kind, id] = b.dataset.pack.split('|')
+    const x = all.find((y) => keyOf(y) === b.dataset.pack)
+    if (!x) return
+    const was = !!x.d.packed
+    x.d.packed = !was
+    if (p.routePack) delete p.routePack[routeKey(x)]
     tickFx(b, was, routePacked(packRoute), t('cheerRoutePacked'))
     packingSimple(p, setDate, pdf)
+    try {
+      await api('/admin/community/packed', { method: 'POST', body: { date: p.date, kind, id, packed: !was } })
+    } catch (err) {
+      x.d.packed = was
+      toast(err.message)
+      packingSimple(p, setDate, pdf)
+    }
   }))
   view().querySelectorAll('[data-tick]').forEach((b) => (b.onclick = async () => {
     if (!(await askGiven('foodGivenAt', b.dataset.name, '🍲'))) return
