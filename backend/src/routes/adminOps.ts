@@ -8,7 +8,7 @@ import { latestAddresses, planDishes, subscriptionDeliveriesOn } from '../schedu
 import { orders, pet, subscription } from '../serializers.js'
 import { countsAsSaleSql, customerPhoneSql, readyToCookSql } from '../sqlBits.js'
 import { resumeDuePauses } from '../subscriptions.js'
-import { photosOn, requirePhoto } from './adminPhotos.js'
+import { checkCfRunnerShopStop, photosOn, requirePhoto } from './adminPhotos.js'
 import { noteDrop } from './adminRunners.js'
 import { ingredientGrams, PART_LABELS, readSizing, type RecipePart, type Sizing } from '../sizing.js'
 import { addonGrams, addonsText, type ResolvedAddon } from '../addons.js'
@@ -343,6 +343,7 @@ adminOpsRouter.put('/subscription-deliveries/:id/:date', async (req, res) => {
   const sub = await one('SELECT id, user_id FROM subscriptions WHERE id = $1', [req.params.id])
   if (!sub) throw notFound('Subscription not found')
   const before = await one('SELECT status FROM subscription_deliveries WHERE subscription_id = $1 AND delivery_date = $2', [sub.id, date])
+  await checkCfRunnerShopStop(req, 'subscription', sub.id, date)
   if (body.status === 'DELIVERED' && before?.status !== 'DELIVERED') await requirePhoto(req, 'subscription', sub.id, date)
   if (body.status === null) {
     await query('DELETE FROM subscription_deliveries WHERE subscription_id = $1 AND delivery_date = $2', [sub.id, date])

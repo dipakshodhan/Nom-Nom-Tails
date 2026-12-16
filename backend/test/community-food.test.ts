@@ -176,6 +176,11 @@ describe('packing, runners and staff access', () => {
     assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa2}/${today}`).set(auth(t.prem)).send({ delivered: true })).status, 403)
     assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${today}`).set(auth(t.prem)).send({ delivered: true })).status, 400)
     await addPhoto('cf', id.avipsa1, today)
+    // The bag must be packed before the runner can tick it delivered.
+    const notPacked = await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${today}`).set(auth(t.prem)).send({ delivered: true })
+    assert.equal(notPacked.status, 400)
+    assert.match(notPacked.body.error.message, /not packed/)
+    await request(app).post('/api/admin/community/packed').set(auth(t.packer)).send({ date: today, kind: 'cf', id: id.avipsa1, packed: true }).expect(204)
     assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${today}`).set(auth(t.prem)).send({ delivered: true })).status, 204)
     const packer = (await request(app).get(`/api/admin/community/packing?date=${today}`).set(auth(t.packer))).body.data
     assert.equal(packer.drops.length, 3)
@@ -241,6 +246,9 @@ describe('bills, payments and balances', () => {
     assert.equal(after.rows.find((r: any) => r.accountId === id.avipsa).bill.totalPaise, before.bill.totalPaise)
     const edit = await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [id.avipsa1], from: cf.monthStart(prev), kg: 1 })
     assert.equal(edit.status, 409)
+    // The dashboard shows the closed month's frozen bills too, not today's prices.
+    const dash = (await request(app).get(`/api/admin/community/dashboard?month=${cur}`).set(owner())).body.data
+    assert.equal(dash.trend.find((x: any) => x.month === prev).billedPaise, after.rows.reduce((n: number, r: any) => n + (r.bill?.totalPaise ?? 0), 0))
     await request(app).patch(`/api/admin/community/spots/${id.avipsa1}`).set(owner()).send({ pricePaise: 3500 })
   })
 })
@@ -428,6 +436,10 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.equal(geo.pinFromText('https://maps.app.goo.gl/abc'), null)
     assert.equal(geo.isMapsLink('https://evil.example/maps'), false)
     assert.equal(geo.isMapsLink('http://maps.app.goo.gl/x'), false)
+    // A stranger's site whose name starts with "google." is never fetched.
+    assert.equal(geo.isMapsLink('https://google.example.com/maps'), false)
+    assert.equal(geo.isMapsLink('https://www.google.co.in/maps/place/X'), true)
+    assert.equal(geo.isMapsLink('https://maps.google.com/?q=1,2'), true)
     const seen: string[] = []
     const fake = async (url: string) => {
       seen.push(url)
@@ -499,14 +511,22 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.equal(again.kmSuggested, again.kmNow)
     assert.deepEqual(again.stops.map((x: any) => x.was), [1, 2, 3, 4])
 
-    // The runner of Plan A sees the shop stop and can mark it delivered, collecting the cash.
+    // The runner of Plan A sees the shop stop and can mark it delivered. Runners never handle money:
+    // they see only that something is still to pay (no amount), and can't record a payment.
     const mine = (await request(app).get(`/api/admin/community/packing?date=${day}`).set(auth(t.prem))).body.data
     const stop = mine.shop.find((x: any) => x.id === order)
     assert.ok(stop, 'shop stop on the runner list')
-    assert.equal(stop.amountDue, 25000)
+    assert.equal(stop.amountDue, 1)
+    assert.equal(stop.totalAmount, 0)
+    assert.equal((await request(app).get(`/api/admin/community/packing?date=${day}`).set(owner())).body.data.shop.find((x: any) => x.id === order).amountDue, 25000)
     assert.equal((await request(app).get(`/api/admin/community/packing?date=${day}`).set(auth(t.yuvraj))).body.data.shop.length, 0)
     await addPhoto('order', order, day)
-    const done = await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'DELIVERED', paidAmount: 25000, paymentMethod: 'CASH' })
+    const cash = await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'DELIVERED', paidAmount: 25000, paymentMethod: 'CASH' })
+    assert.equal(cash.status, 403)
+    assert.equal((await pool.query('SELECT paid_amount FROM orders WHERE id = $1', [order])).rows[0].paid_amount, 0)
+    // Another runner can't mark it: it isn't on their run.
+    assert.equal((await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.yuvraj)).send({ status: 'DELIVERED' })).status, 403)
+    const done = await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'DELIVERED' })
     assert.equal(done.status, 200, JSON.stringify(done.body))
     assert.equal((await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'CANCELLED' })).status, 403)
 
@@ -534,5 +554,63 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.equal((await request(app).get(`/api/admin/community/packing.pdf?date=${day}`).set(owner())).status, 200)
     // Staff can't plan routes.
     assert.equal((await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(auth(t.prem))).status, 403)
+  })
+})
+
+describe('full check (2026-12-16): edits keep what they leave out, amounts, dates and runners', () => {
+  test('an edit that sends only some fields keeps the rest', async () => {
+    const a = await request(app).post('/api/admin/community/accounts').set(owner()).send({ name: 'Keep Me', phone: '9000000009', notes: 'gate 2', deliveryChargePaise: 1000, openingBalancePaise: 2500 })
+    assert.equal(a.status, 201)
+    await request(app).patch(`/api/admin/community/accounts/${a.body.data.id}`).set(owner()).send({ isActive: false }).expect(204)
+    const acc = (await pool.query('SELECT phone, notes, delivery_charge_paise, opening_balance_paise FROM cf_accounts WHERE id = $1', [a.body.data.id])).rows[0]
+    assert.deepEqual(acc, { phone: '9000000009', notes: 'gate 2', delivery_charge_paise: 1000, opening_balance_paise: 2500 })
+    // A spot switched off keeps its route, area and map link.
+    const r = (await pool.query('SELECT route_id, area, map_url FROM cf_spots WHERE id = $1', [id.avipsa2])).rows[0]
+    await request(app).patch(`/api/admin/community/spots/${id.avipsa2}`).set(owner()).send({ notes: 'ring the bell' }).expect(204)
+    assert.deepEqual((await pool.query('SELECT route_id, area, map_url FROM cf_spots WHERE id = $1', [id.avipsa2])).rows[0], r)
+    // A purchase with a total typed by hand keeps it when only the notes change.
+    const ing = (await request(app).get('/api/admin/community/recipes').set(owner())).body.data.ingredients[0].id
+    const p = (await request(app).post('/api/admin/community/purchases').set(owner()).send({ boughtOn: today, ingredientId: ing, qty: 2, ratePaise: 10000, totalPaise: 19500, supplier: 'Sri Ram' })).body.data.id
+    await request(app).patch(`/api/admin/community/purchases/${p}`).set(owner()).send({ qty: 2, ratePaise: 10000, notes: 'discount' }).expect(204)
+    assert.deepEqual((await pool.query('SELECT total_paise, supplier FROM cf_purchases WHERE id = $1', [p])).rows[0], { total_paise: 19500, supplier: 'Sri Ram' })
+    // Changing the quantity works the total out again.
+    await request(app).patch(`/api/admin/community/purchases/${p}`).set(owner()).send({ qty: 3 }).expect(204)
+    assert.deepEqual((await pool.query('SELECT total_paise, rate_paise, supplier FROM cf_purchases WHERE id = $1', [p])).rows[0], { total_paise: 30000, rate_paise: 10000, supplier: 'Sri Ram' })
+    await request(app).delete(`/api/admin/community/purchases/${p}`).set(owner()).expect(204)
+  })
+
+  test('amounts too big, far-off years and removed things get a plain message, not a crash', async () => {
+    const big = await request(app).post('/api/admin/community/payments').set(owner()).send({ accountId: id.avipsa, month: cur, paidOn: today, amountPaise: 99999999999 })
+    assert.equal(big.status, 400)
+    assert.match(big.body.error.message, /too big/)
+    const future = await request(app).post('/api/admin/community/payments').set(owner()).send({ accountId: id.avipsa, month: cur, paidOn: '2062-12-01', amountPaise: 100 })
+    assert.equal(future.status, 400)
+    assert.match(future.body.error.message, /future/)
+    assert.equal((await request(app).get('/api/admin/community/dashboard?month=0026-12').set(owner())).status, 400)
+    assert.equal((await request(app).patch(`/api/admin/community/spots/${id.avipsa1}`).set(owner()).send({ pricePaise: 1e12 })).status, 400)
+    const ing = (await request(app).get('/api/admin/community/recipes').set(owner())).body.data.ingredients[0].id
+    assert.equal((await request(app).post('/api/admin/community/purchases').set(owner()).send({ boughtOn: today, ingredientId: ing, qty: 100000, ratePaise: 100000000 })).status, 400)
+    const item = (await items())[0].id
+    assert.equal((await request(app).patch(`/api/admin/community/items/${item}`).set(owner()).send({ recipe: [{ ingredientId: 'gone', qty: 1 }] })).status, 400)
+    assert.equal((await request(app).put('/api/admin/community/routes-order').set(owner()).send({ routes: [{ id: 'gone', spotIds: [] }] })).status, 400)
+    assert.equal((await request(app).post('/api/admin/community/import').set(owner()).send({ month: cur, balances: [{ name: 'Avipsa', amountPaise: 1e12 }] })).status, 400)
+  })
+
+  test('only owners and community runners can be given a route or a drop', async () => {
+    const cust = (await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Buyer 2', 'buyer2@example.com', 'x', 'CUSTOMER') RETURNING id`)).rows[0].id
+    const route = (await pool.query('SELECT route_id FROM cf_spots WHERE id = $1', [id.avipsa1])).rows[0].route_id
+    assert.equal((await request(app).patch(`/api/admin/community/routes/${route}`).set(owner()).send({ defaultRunnerId: cust })).status, 400)
+    assert.equal((await request(app).patch(`/api/admin/community/routes/${route}`).set(owner()).send({ defaultRunnerId: id.cook })).status, 400)
+    assert.equal((await request(app).put('/api/admin/community/deliveries/runner').set(owner()).send({ date: today, spotIds: [id.avipsa1], runnerId: cust })).status, 400)
+    assert.equal((await request(app).post('/api/admin/community/routes').set(owner()).send({ name: 'Ghost', defaultRunnerId: 'gone' })).status, 400)
+  })
+
+  test("a runner can't tick a drop for a later day", async () => {
+    const tomorrow = addDays(today, 1)
+    await addPhoto('cf', id.avipsa1, tomorrow)
+    await request(app).post('/api/admin/community/packed').set(auth(t.packer)).send({ date: tomorrow, kind: 'cf', id: id.avipsa1, packed: true }).expect(204)
+    const r = await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${tomorrow}`).set(auth(t.packer)).send({ delivered: true })
+    assert.equal(r.status, 400)
+    assert.match(r.body.error.message, /later day/)
   })
 })

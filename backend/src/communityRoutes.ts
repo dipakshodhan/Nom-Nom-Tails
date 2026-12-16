@@ -1,6 +1,6 @@
 import { one, query, tx } from './db.js'
 import { bestTrips, isMapsLink, pinFromText, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
-import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, r2, setting } from './communityFood.js'
+import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, packing, r2, setting } from './communityFood.js'
 import { deliveryRun } from './routes/adminOps.js'
 
 /**
@@ -232,3 +232,23 @@ export async function placeShopStop(date: string, kind: 'order' | 'subscription'
 }
 
 export const thisMonth = (date: string) => monthOf(date)
+
+type Drop = { routeId: string | null; dropOrder: number; runnerId: string | null }
+type RouteRow = { id: string; default_runner_id: string | null }
+
+/** A shop stop rides with the runner of the community drop just before it on its route (else the route's usual runner). */
+export function shopRunner(x: Pick<Stop, 'routeId' | 'pos'>, drops: Drop[], routeById: Map<string, RouteRow>) {
+  const before = drops.filter((dr) => dr.routeId === x.routeId && dr.dropOrder <= x.pos).sort((a, b) => b.dropOrder - a.dropOrder)[0]
+  return before ? before.runnerId : (x.routeId ? routeById.get(x.routeId)?.default_runner_id ?? null : null)
+}
+
+/**
+ * The community runner carrying a shop order or plan delivery on a day, or undefined when it isn't on
+ * any community route that day. Used to keep a runner to the shop stops on their own run.
+ */
+export async function shopStopRunner(date: string, kind: 'order' | 'subscription', id: string) {
+  const [p, plan, routes] = await Promise.all([packing(date), dayPlan(date), query<RouteRow>('SELECT id, default_runner_id FROM cf_routes')])
+  const x = plan.shop.find((s) => s.shopKind === kind && s.id === id)
+  if (!x) return undefined
+  return shopRunner(x, p.drops, new Map(routes.map((r) => [r.id, r])))
+}

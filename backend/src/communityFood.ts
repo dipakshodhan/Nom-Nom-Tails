@@ -12,7 +12,8 @@ export const r3 = (n: number) => Math.round(n * 1000) / 1000
 const num = (v: unknown) => (v == null ? 0 : Number(v))
 
 export const monthOf = (date: string) => date.slice(0, 7)
-export const isMonth = (m: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m)
+/** Months the books can hold (2020 to 2099): a typo like 0026-12 would otherwise loop over 2,000 years. */
+export const isMonth = (m: string) => /^20\d{2}-(0[1-9]|1[0-2])$/.test(m)
 export const monthStart = (m: string) => `${m}-01`
 export function daysInMonth(m: string) {
   const [y, mo] = m.split('-').map(Number)
@@ -407,6 +408,12 @@ export async function liveBills(month: string, accounts: any[], spots: any[], it
   return bills
 }
 
+/** A closed month's bill as it was frozen (a cf_bills row). */
+export const frozenBill = (b: any): Bill => ({
+  accountId: b.account_id, month: b.month, kg: num(b.kg), days: b.days, foodPaise: b.food_paise, deliveryPaise: b.delivery_paise,
+  gstPaise: b.gst_paise, totalPaise: b.total_paise, lines: b.lines, frozen: true,
+})
+
 /**
  * Bills, payments and balances for a month. Balance brought forward = opening balance + every
  * earlier month's bill − payments for those months, so unpaid money moves on by itself.
@@ -434,10 +441,7 @@ export async function billsForMonth(month: string) {
       perMonth.set(
         m,
         new Map(
-          frozen.filter((b) => b.month === m).map((b) => [b.account_id, {
-            accountId: b.account_id, month: m, kg: num(b.kg), days: b.days, foodPaise: b.food_paise, deliveryPaise: b.delivery_paise,
-            gstPaise: b.gst_paise, totalPaise: b.total_paise, lines: b.lines, frozen: true,
-          } as Bill]),
+          frozen.filter((b) => b.month === m).map((b) => [b.account_id, frozenBill(b)]),
         ),
       )
     } else perMonth.set(m, await liveBills(m, accounts, spots, items, schedule))
