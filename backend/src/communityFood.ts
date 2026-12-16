@@ -154,29 +154,53 @@ export function runnerOf(d: { runner_id: string | null; runner_set?: boolean } |
 
 /** Plain-words description of a set of rules, e.g. "14 kg every day" or "3 kg Mon, Wed, Fri". */
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+/** Weekdays Monday first, runs of 3 or more joined: "Mon to Fri", "on Sat & Sun", "on Mon, Wed, Fri". */
+export function weekdayText(days: number[]) {
+  const order = [...new Set(days)].map((d) => (d + 6) % 7).sort((a, b) => a - b) // 0 = Monday
+  if (!order.length) return 'on no days'
+  const name = (i: number) => WD[(i + 1) % 7]
+  const runs: number[][] = []
+  for (const i of order) {
+    const last = runs[runs.length - 1]
+    if (last && last[last.length - 1] === i - 1) last.push(i)
+    else runs.push([i])
+  }
+  const parts = runs.flatMap((r) => (r.length >= 3 ? [`${name(r[0])} to ${name(r[r.length - 1])}`] : r.map(name)))
+  if (parts.length === 1 && runs[0].length >= 3) return parts[0]
+  return `on ${parts.length === 2 ? parts.join(' & ') : parts.join(', ')}`
+}
 export function describeRule(r: Pick<Rule, 'kind' | 'days' | 'every_n' | 'kg'>) {
   const kg = `${r2(r.kg)} kg`
   if (r.kind === 'DAILY') return r.kg ? `${kg} every day` : 'Stopped'
-  if (r.kind === 'WEEKDAYS') return `${kg} on ${[...r.days].sort().map((d) => WD[d]).join(', ') || 'no days'}`
+  if (r.kind === 'WEEKDAYS') return `${kg} ${weekdayText(r.days)}`
   if (r.kind === 'EVERY_N') return r.every_n === 2 ? `${kg} on alternate days` : `${kg} every ${r.every_n} days`
   return `${kg} on day${r.days.length === 1 ? '' : 's'} ${[...r.days].sort((a, b) => a - b).join(', ')} of the month`
 }
 
 /**
  * Guesses a schedule from a month of the sheet (used by the import): tries every day, weekdays,
- * and alternate days (one or two kg amounts), fitted on the last 14 days so it carries on as the
- * month ends. Days that differ from the guess become overrides.
+ * alternate days (one or two kg amounts) and a kg per weekday, fitted on the last 14 days so it
+ * carries on as the month ends. Days that differ from the guess become overrides.
  */
 export function inferRules(month: string, values: number[]): Omit<Rule, 'spot_id'>[] {
   const dates = datesBetween(monthStart(month), monthEnd(month)).slice(0, values.length)
-  const tail = dates.map((d, i) => ({ d, v: values[i] ?? 0 })).slice(-14)
-  if (!tail.some((x) => x.v > 0)) return []
+  return fitRules(dates, values, monthStart(month)).rules
+}
+
+/**
+ * Fits a repeating schedule, starting on start, to a run of days (oldest first). Candidates are
+ * scored on the last 14 days; the simplest one with the fewest misses wins. misses = days of the
+ * last 14 the schedule gets wrong.
+ */
+export function fitRules(dates: string[], values: number[], start: string): { rules: Omit<Rule, 'spot_id'>[]; misses: number } {
+  const all = dates.map((d, i) => ({ d, v: r2(values[i] ?? 0) }))
+  const tail = all.slice(-14)
+  if (!tail.some((x) => x.v > 0)) return { rules: [], misses: 0 }
   const mode = (vs: number[]) => {
     const c = new Map<number, number>()
     for (const v of vs) if (v > 0) c.set(v, (c.get(v) ?? 0) + 1)
     return [...c.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0
   }
-  const start = monthStart(month)
   const base = { start_date: start, end_date: null, days: [] as number[], every_n: 1, anchor_date: null as string | null }
   const candidates: Omit<Rule, 'spot_id'>[][] = []
   candidates.push([{ ...base, kind: 'DAILY', kg: mode(tail.map((x) => x.v)) }])
@@ -186,19 +210,35 @@ export function inferRules(month: string, values: number[]): Omit<Rule, 'spot_id
   })
   if (days.length && days.length < 7) candidates.push([{ ...base, kind: 'WEEKDAYS', days, kg: mode(tail.filter((x) => days.includes(weekday(x.d))).map((x) => x.v)) }])
   for (const offset of [0, 1]) {
-    const anchor = dates[offset]
+    const anchor = all[offset]?.d
+    if (!anchor) continue
     const on = tail.filter((x) => dayDiff(anchor, x.d) % 2 === 0)
     const off = tail.filter((x) => dayDiff(anchor, x.d) % 2 !== 0)
     const a = { ...base, kind: 'EVERY_N' as const, every_n: 2, anchor_date: anchor, kg: mode(on.map((x) => x.v)) }
     candidates.push([a])
     const offKg = mode(off.map((x) => x.v))
-    if (offKg > 0 && offKg !== a.kg) candidates.push([a, { ...a, anchor_date: dates[1 - offset], kg: offKg }])
+    if (offKg > 0 && offKg !== a.kg && all[1 - offset]) candidates.push([a, { ...a, anchor_date: all[1 - offset].d, kg: offKg }])
   }
+  // A kg for each weekday (e.g. 7 kg Mon to Fri and 9 kg on weekends), from the last three weeks;
+  // a tie goes to the most recent week.
+  const wide = all.slice(-21)
+  const perDay = new Map<number, number[]>()
+  for (let w = 0; w < 7; w++) {
+    const vs = wide.filter((x) => weekday(x.d) === w).map((x) => x.v)
+    const c = new Map<number, number>()
+    for (const v of vs) c.set(v, (c.get(v) ?? 0) + 1)
+    const best = Math.max(...c.values())
+    const kgW = [...vs].reverse().find((v) => c.get(v) === best) ?? 0
+    if (kgW > 0) perDay.set(kgW, [...(perDay.get(kgW) ?? []), w])
+  }
+  if (perDay.size > 1 && perDay.size <= 3) candidates.push([...perDay.entries()].map(([k, ds]) => ({ ...base, kind: ds.length === 7 ? 'DAILY' as const : 'WEEKDAYS' as const, days: ds.length === 7 ? [] : ds, kg: k })))
+  // Scored as if the schedule had started with the run of days (start may be after it).
   const misses = (rules: Omit<Rule, 'spot_id'>[]) =>
-    tail.filter((x) => scheduledKg(rules.map((r) => ({ ...r, spot_id: '' })), x.d) !== r2(x.v)).length
+    tail.filter((x) => scheduledKg(rules.map((r) => ({ ...r, start_date: all[0].d, spot_id: '' })), x.d) !== x.v).length
   let best = candidates[0]
   for (const c of candidates.slice(1)) if (misses(c) < misses(best)) best = c
-  return best.filter((r) => r.kg > 0)
+  const rules = best.filter((r) => r.kg > 0)
+  return { rules, misses: misses(rules) }
 }
 
 // ---------------------------------------------------------------- reference data

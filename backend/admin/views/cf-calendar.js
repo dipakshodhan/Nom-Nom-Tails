@@ -1,7 +1,7 @@
 // Community food calendar: kg per feeding spot per day for a month. Tap a day to change it
 // (short-notice calls), or change a range of days for one or more spots at once.
 import { api, esc, fmtDay, fmtTime, icon, pageHead, plural, refresh, stat, toast, todayIST, view } from '../lib.js'
-import { WD, bindMonthPicker, curMonth, dayNum, dialogForm, kg, monthLabel, monthPicker, num, val, weekdayOf } from './cf-lib.js'
+import { WD, addMonths, bindMonthPicker, curMonth, dayNum, dialogForm, kg, monthLabel, monthPicker, num, val, weekdayOf } from './cf-lib.js'
 
 let month = ''
 let search = ''
@@ -31,6 +31,7 @@ export async function cfCalendar() {
   const soFar = ti >= 0 ? c.dayTotals.slice(0, ti + 1).reduce((n, v) => n + v, 0) : c.dates[0] < today ? c.totalKg : 0
   view().innerHTML = `${pageHead('Calendar', 'Kg per feeding spot per day. Tap a day to change it. Orange days are changed from the usual schedule.', `<button class="primary" id="change">${icon('calendar')} Change days</button>`)}
     ${monthPicker('cmonth', month)}
+    ${c.newMonth?.look ? `<div class="callout warn">${icon('alert')}<div><b>${esc(monthLabel(c.newMonth.month).split(' ')[0])} fills in from everyone's usual pattern.</b><br>${plural(c.newMonth.look, 'customer')} ended ${esc(monthLabel(addMonths(c.newMonth.month, -1)).split(' ')[0])} differently, so ${esc(monthLabel(c.newMonth.month).split(' ')[0])} may be wrong for them.</div><a class="btn small primary act" href="#/cf-new-month">Get ${esc(monthLabel(c.newMonth.month).split(' ')[0])} ready</a></div>` : ''}
     ${c.closed ? `<div class="callout">${icon('alert')}<div>${esc(monthLabel(month))} is closed, so its days can't change. Reopen it under Bills &amp; payments.</div></div>` : ''}
     <div class="stats">
       ${stat('Booked this month', kg(c.totalKg), c.byItem.map((x) => `${esc(x.item)} ${num(x.kg, 0)}`).join(' · '))}
