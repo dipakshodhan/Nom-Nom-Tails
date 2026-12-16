@@ -22,7 +22,7 @@ const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
 const day2 = addDays(todayIST(), 2)
 /** Staff photograph a stop before ticking it Delivered (delivery proof); tests add the photo directly. */
 const addPhoto = (kind: string, ref: string, day: string) =>
-  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg') ON CONFLICT DO NOTHING`, [day, kind, ref])
+  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file, sent_at) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg', now()) ON CONFLICT DO NOTHING`, [day, kind, ref])
 const login = async (email: string, password: string) => request(app).post('/api/auth/login').send({ email, password })
 
 let owner = ''

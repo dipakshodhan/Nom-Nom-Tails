@@ -10,7 +10,7 @@ import {
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { noteDrop } from './adminRunners.js'
-import { packedOn, photosOn, requirePhoto } from './adminPhotos.js'
+import { packedOn, photosOn, requirePacked, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, suggest, tripsFor } from '../communityRoutes.js'
 
@@ -163,11 +163,10 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
     // Staff tick a drop on its day (or a late tick for an earlier day), and only once its bag is packed:
     // the route opens for delivery when every bag on it is packed (Dipak, 2026-12-16).
     if (d > todayIST()) throw badRequest('This drop is for a later day. Tick it Delivered on that day.')
-    if (!(await one(`SELECT 1 FROM delivery_packed WHERE day = $1 AND kind = 'cf' AND ref = $2`, [d, spot.id]))) {
-      throw badRequest('This bag is not packed yet. Ask the packer to tick it packed first.')
-    }
+    // Packed at today's kg (a bag whose kg changed after packing must be packed again), then photo and WhatsApp.
+    await requirePacked(req, spot.id, d)
+    await requirePhoto(req, 'cf', spot.id, d)
   }
-  if (delivered) await requirePhoto(req, 'cf', spot.id, d)
   // A tick only changes a drop that isn't delivered yet, in one statement, so a repeated tap or a retry
   // racing the first request keeps the first tick's time and isn't noted as a second drop.
   const changed = await query(

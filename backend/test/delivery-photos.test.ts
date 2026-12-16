@@ -144,6 +144,30 @@ describe('delivery photos', () => {
     assert.deepEqual(Object.values((await packing('ravi')).routePack), [{ done: 2, total: 2 }])
   })
 
+  test('the server holds Delivered until the bag is packed at today\'s kg and the photo is sent on WhatsApp', async () => {
+    const owner = auth(tokens.owner)
+    const route = (await request(app).get('/api/admin/community/routes').set(owner)).body.data
+    const item = (await request(app).get('/api/admin/community/feeders').set(owner)).body.data.items[0].id
+    const spot = (await request(app).post('/api/admin/community/spots').set(owner).send({
+      name: 'Koramangala park', area: 'Koramangala', routeId: route.routes?.[0]?.id ?? null, itemId: item, pricePaise: 3500, phone: '9876543210',
+      schedule: { startDate: today, rules: [{ kind: 'DAILY', kg: 5 }] },
+    })).body.data.id
+    await request(app).put('/api/admin/community/deliveries/runner').set(owner).send({ date: today, spotIds: [spot], runnerId: ids.ravi }).expect(204)
+    const packAt = (kg: number) => request(app).post('/api/admin/community/packed').set(auth(tokens.packer)).send({ date: today, kind: 'cf', id: spot, packed: true, kg })
+    assert.equal((await packAt(3)).status, 204)
+    assert.equal((await snap('ravi', spot)).status, 201)
+    const t1 = await tick('ravi', spot)
+    assert.equal(t1.status, 400)
+    assert.match(t1.body.error.message, /not packed/)
+    assert.equal((await packAt(5)).status, 204)
+    const t2 = await tick('ravi', spot)
+    assert.equal(t2.status, 400)
+    assert.match(t2.body.error.message, /WhatsApp/)
+    const photo = (await packing('ravi')).drops.find((d: any) => d.spotId === spot).photo
+    assert.equal((await request(app).post(`/api/admin/delivery-photos/${photo.id}/sent`).set(auth(tokens.ravi))).status, 204)
+    assert.equal((await tick('ravi', spot)).status, 204)
+  })
+
   test('the owner can tick Delivered without a photo', async () => {
     assert.equal((await tick('owner', ids['Forum lane'])).status, 204)
   })
@@ -176,8 +200,9 @@ describe('delivery photos', () => {
     assert.ok(existsSync(file))
     await pool.query(`UPDATE delivery_photos SET taken_at = now() - interval '29 days'`)
     assert.equal(await prunePhotos(), 0)
+    const all = (await pool.query('SELECT count(*)::int AS n FROM delivery_photos')).rows[0].n
     await pool.query(`UPDATE delivery_photos SET taken_at = now() - interval '31 days'`)
-    assert.equal(await prunePhotos(), 1)
+    assert.equal(await prunePhotos(), all)
     assert.ok(!existsSync(file))
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM delivery_photos')).rows[0].n, 0)
     assert.equal((await request(app).get(`/api/admin/delivery-photos/${row.id}`).set(auth(tokens.owner))).status, 404)
