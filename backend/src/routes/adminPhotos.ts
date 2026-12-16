@@ -130,9 +130,13 @@ export async function packedOn(d: string) {
   return new Set(rows.map((r) => key(r.kind, r.ref)))
 }
 
-/** Staff must photograph a stop before ticking it Delivered; the owner may tick without one. */
+/**
+ * Staff must photograph a stop before ticking it Delivered. The owner may tick without one, and so may
+ * office staff with the Orders section ticking an order from the Orders page (they aren't at the door).
+ */
 export async function requirePhoto(req: Request, k: StopKind, ref: string, d: string | null) {
   if (req.user!.role !== 'STAFF') return
+  if (k === 'order' && (req.user!.staff_access as string[]).includes('orders')) return
   const row = await one(
     `SELECT 1 FROM delivery_photos WHERE kind = $1 AND ref = $2 AND ($3::date IS NULL OR day = $3::date)`,
     [k, ref, d],

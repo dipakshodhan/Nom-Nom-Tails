@@ -110,6 +110,14 @@ describe('delivery photos', () => {
     assert.equal((await tick('owner', ids['Forum lane'])).status, 204)
   })
 
+  test('office staff with the Orders section can still mark an order delivered from the Orders page', async () => {
+    const { requirePhoto } = await import('../src/routes/adminPhotos.js')
+    const req = (access: string[]) => ({ user: { role: 'STAFF', staff_access: access } }) as any
+    await requirePhoto(req(['orders']), 'order', 'no-photo', null)
+    await assert.rejects(requirePhoto(req(['delivery']), 'order', 'no-photo', null), /Take a photo/)
+    await assert.rejects(requirePhoto(req(['orders']), 'subscription', 'no-photo', today), /Take a photo/)
+  })
+
   test('photos are private: signed-in delivery logins only, never on the public storage link', async () => {
     const row = (await pool.query('SELECT id, file FROM delivery_photos')).rows[0]
     const get = (t?: string) => (t ? request(app).get(`/api/admin/delivery-photos/${row.id}`).set(auth(t)) : request(app).get(`/api/admin/delivery-photos/${row.id}`))
