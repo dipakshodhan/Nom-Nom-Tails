@@ -16,6 +16,7 @@ import { meRouter } from './routes/me.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { paymentsRouter, paymentsWebhook } from './routes/payments.js'
 import { serviceabilityRouter } from './routes/serviceability.js'
+import { PHOTO_DIR_NAME } from './routes/adminPhotos.js'
 
 import { existsSync } from 'node:fs'
 
@@ -90,6 +91,10 @@ export function createApp() {
 
   // Uploaded images
   // Photos only: even if a file that isn't one ever got in, the browser won't run it as a page.
+  // Delivery photos show customers' doorsteps: never public, only through the signed-in admin API.
+  app.use(`/storage/${PHOTO_DIR_NAME}`, (_req, res) => {
+    res.status(404).json({ error: { message: 'Not found' } })
+  })
   app.use(
     '/storage',
     (_req, res, next) => {

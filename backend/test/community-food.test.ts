@@ -22,6 +22,9 @@ const app = createApp()
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
 const login = async (email: string) => (await request(app).post('/api/auth/login').send({ email, password: 'secret-password' })).body.data.token as string
 const today = todayIST()
+/** Staff photograph a stop before ticking it Delivered (delivery proof); tests add the photo directly. */
+const addPhoto = (kind: string, ref: string, day: string) =>
+  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg') ON CONFLICT DO NOTHING`, [day, kind, ref])
 const cur = cf.monthOf(today)
 const prev = cf.addMonths(cur, -1)
 const t: Record<string, string> = {}
@@ -171,6 +174,8 @@ describe('packing, runners and staff access', () => {
     assert.deepEqual(prem.drops.map((d: any) => d.name), ['Avipsa 1'])
     assert.equal(prem.mine, true)
     assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa2}/${today}`).set(auth(t.prem)).send({ delivered: true })).status, 403)
+    assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${today}`).set(auth(t.prem)).send({ delivered: true })).status, 400)
+    await addPhoto('cf', id.avipsa1, today)
     assert.equal((await request(app).post(`/api/admin/community/deliveries/${id.avipsa1}/${today}`).set(auth(t.prem)).send({ delivered: true })).status, 204)
     const packer = (await request(app).get(`/api/admin/community/packing?date=${today}`).set(auth(t.packer))).body.data
     assert.equal(packer.drops.length, 3)
@@ -500,6 +505,7 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.ok(stop, 'shop stop on the runner list')
     assert.equal(stop.amountDue, 25000)
     assert.equal((await request(app).get(`/api/admin/community/packing?date=${day}`).set(auth(t.yuvraj))).body.data.shop.length, 0)
+    await addPhoto('order', order, day)
     const done = await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'DELIVERED', paidAmount: 25000, paymentMethod: 'CASH' })
     assert.equal(done.status, 200, JSON.stringify(done.body))
     assert.equal((await request(app).patch(`/api/admin/orders/${order}`).set(auth(t.prem)).send({ status: 'CANCELLED' })).status, 403)

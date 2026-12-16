@@ -31,6 +31,7 @@ import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { addonsSchema, jsonList } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
+import { adminPhotosRouter, requirePhoto } from './adminPhotos.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 import { countsAsSaleSql, customerPhoneSql } from '../sqlBits.js'
 import { pageMeta, productSeoSchema, seoSettings, seoSettingsSchema, slugSchema, uniqueSlug } from '../seo.js'
@@ -54,6 +55,8 @@ adminRouter.use(adminStockRouter)
 adminRouter.use(adminCommunityRouter)
 // Runner live location: runners send where they are, the owner sees the map.
 adminRouter.use(adminRunnersRouter)
+// Delivery photos (proof per stop, kept 30 days) and shared packed ticks.
+adminRouter.use(adminPhotosRouter)
 adminRouter.use(adminPurchasesRouter)
 adminRouter.use(adminAccountsRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
@@ -403,6 +406,7 @@ adminRouter.patch('/orders/:id', async (req, res) => {
       if (body.status && !['IN_DELIVERY', 'DELIVERED'].includes(body.status)) throw forbidden('From the delivery run you can only mark On the way or Delivered.')
       if (current.status === 'CANCELLED') throw forbidden('This order was cancelled.')
     }
+    if (body.status === 'DELIVERED' && current.status !== 'DELIVERED') await requirePhoto(req, 'order', current.id, null)
     checkStaffPayment(req, current.paid_amount, body.paidAmount)
     let total = current.total_amount
     let creditUsed = current.credit_used

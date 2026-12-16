@@ -1,7 +1,7 @@
 // Simple staff screens: big text, pictures, one clear button per job, in English, Hindi or Kannada (views/staff-lang.js).
 // Runners never collect money (Dipak), so these screens show no amounts and record no payments.
 // Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
-import { $, addDays, addressText, api, bindSharePdf, esc, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
+import { $, addDays, addressText, api, authImage, bindSharePdf, esc, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view } from '../lib.js'
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
@@ -278,6 +278,14 @@ const deliveredBtn = (photo, attrs) => (photo
 const nextLock = (n) => (n > 0 ? `<div class="s-next-lock">🔒 ${esc(n === 1 ? t('nextLocked1') : t('nextLocked', { x: n }))}</div>` : '')
 /** A finished stop: its photo, name and Undo. */
 const doneRowPhoto = (name, attrs, photo) => `<div class="s-done-row">${photo ? `<img class="s-thumb" data-auth-src="${esc(photoSrc(photo))}" alt="">` : ''}<span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
+/** Owner's full views: a small photo of the delivery; tapping it opens it big. */
+export const photoThumb = (photo) => (photo ? `<button type="button" class="photo-thumb" data-bigphoto="${esc(photoSrc(photo))}" title="Delivery photo"><img data-auth-src="${esc(photoSrc(photo))}" alt="Delivery photo"></button>` : '')
+export function bindPhotoThumbs() {
+  loadAuthImages(view())
+  view().querySelectorAll('[data-bigphoto]').forEach((b) => (b.onclick = async () => {
+    try { window.open(await authImage(b.dataset.bigphoto), '_blank', 'noopener') } catch (err) { toast(err.message) }
+  }))
+}
 function bindPhotos(date) {
   loadAuthImages(view())
   view().querySelectorAll('[data-snap]').forEach((b) => (b.onclick = () => snapPhoto(b.dataset.snap, date, b)))

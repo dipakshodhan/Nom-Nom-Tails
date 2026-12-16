@@ -10,6 +10,7 @@ import {
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { noteDrop } from './adminRunners.js'
+import { packedOn, photosOn, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, suggest, tripsFor } from '../communityRoutes.js'
 
@@ -97,12 +98,21 @@ async function packingFor(req: Request, d: string) {
   }
   const tripOf = new Map<string, number>()
   for (const list of runs.values()) tripsFor(kitchenPin(kitchen), list, capacityKg).forEach((t, i) => tripOf.set(list[i].key, t))
-  for (const x of p.drops) Object.assign(x, { trip: tripOf.get(x.spotId) ?? 1 })
-  for (const x of shop) Object.assign(x, { trip: tripOf.get(x.key) ?? 1 })
+  // Packed ticks (shared, so the runner's route opens once every bag on it is packed) and today's photos.
+  const [packed, photos] = await Promise.all([packedOn(d), photosOn(d, shop.filter((x) => x.kind === 'order').map((x) => x.id))])
+  for (const x of p.drops) Object.assign(x, { trip: tripOf.get(x.spotId) ?? 1, packed: packed.has(`cf|${x.spotId}`), photo: photos.get(`cf|${x.spotId}`) ?? null })
+  for (const x of shop) Object.assign(x, { trip: tripOf.get(x.key) ?? 1, packed: packed.has(`${x.kind}|${x.id}`), photo: photos.get(`${x.kind}|${x.id}`) ?? null })
+  // Bags packed per route, counted before a runner's list is cut down to their own stops.
+  const routePack: Record<string, { done: number; total: number }> = {}
+  for (const [routeId, k] of [...p.drops.map((x) => [x.routeId, `cf|${x.spotId}`]), ...shop.map((x) => [x.routeId, `${x.kind}|${x.id}`])]) {
+    const c = (routePack[routeId ?? 'none'] ??= { done: 0, total: 0 })
+    c.total++
+    if (packed.has(k)) c.done++
+  }
   // A runner without the packing sheet sees only the drops given to them.
   const mine = !hasArea(req, 'cf_packing')
   if (mine) p.drops = p.drops.filter((x) => x.runnerId === req.user!.id)
-  return { ...p, capacityKg, shop: mine ? shop.filter((x) => x.runnerId === req.user!.id) : shop, mine, canAssign: isOwner(req) }
+  return { ...p, capacityKg, routePack, shop: mine ? shop.filter((x) => x.runnerId === req.user!.id) : shop, mine, canAssign: isOwner(req) }
 }
 
 adminCommunityRouter.get('/community/packing', async (req, res) => ok(res, await packingFor(req, qDate(req))))
@@ -126,6 +136,7 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
     const row = await one('SELECT runner_id, runner_set FROM cf_deliveries WHERE spot_id = $1 AND date = $2', [spot.id, d])
     if (runnerOf(row, spot.default_runner_id) !== req.user!.id) throw forbidden('This drop is not on your run.')
   }
+  if (delivered) await requirePhoto(req, 'cf', spot.id, d)
   // A tick only changes a drop that isn't delivered yet, in one statement, so a repeated tap or a retry
   // racing the first request keeps the first tick's time and isn't noted as a second drop.
   const changed = await query(

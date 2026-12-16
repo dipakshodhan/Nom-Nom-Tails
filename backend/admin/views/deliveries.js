@@ -3,7 +3,7 @@ import {
   addressText, api, customerName, bindDatePicker, bindSharePdf, contactButtons, datePicker, empty, esc, icon, mapsLink, mapsPlace, fmtDay, pageHead, plural, refresh, rupees, save, sharePdfButton, statusPill, todayIST, view,
 } from '../lib.js'
 import { recordPayment } from './orders.js'
-import { bindViewSwitch, deliveriesSimple, simpleOn, viewSwitch } from './simple.js'
+import { bindPhotoThumbs, bindViewSwitch, deliveriesSimple, photoThumb, simpleOn, viewSwitch } from './simple.js'
 
 let date = ''
 
@@ -34,7 +34,7 @@ function stopCard(s) {
       <div style="text-align:right">${statusPill(s.status)}${s.amountDue ? `<div class="amount" style="margin-top:4px">${rupees(s.amountDue)}</div><span class="muted">to collect</span>` : '<div class="muted" style="margin-top:4px">Paid</div>'}</div></div>
     <ul class="item-lines">${s.items.map((i) => `<li><span>${i.quantity} × ${esc(i.name)}</span></li>`).join('')}</ul>
     <span class="item-sub">${icon('pin')} ${s.address ? esc(addressText(s.address)) : 'No saved address: call the customer'}${s.address && (s.address.lat == null || s.address.lng == null) ? '<br><span class="muted">No GPS pin: Navigate goes to the street, call if unsure</span>' : ''}${s.note ? `<br>📝 ${esc(s.note)}` : ''}</span>
-    <div class="item-actions">${next}
+    <div class="item-actions">${photoThumb(s.photo)}${next}
       ${s.amountDue ? `<button class="small ghost" data-collect="${s.kind}:${s.id}">${icon('rupee')} Collected</button>` : ''}
       ${mapsLink(s.address, s.area) ? `<a class="btn small ghost" href="${mapsLink(s.address, s.area)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
       ${contactButtons(phone, `Hi ${first}, your Nom Nom Tails delivery is on the way! 🐾`)}
@@ -63,6 +63,7 @@ export async function deliveries() {
     }).join('') : empty('No deliveries on this day.', '🚚')}`
   bindDatePicker('ddate', d.date, (x) => { date = x; refresh() })
   bindViewSwitch()
+  bindPhotoThumbs()
   bindSharePdf('share-pdf', `/admin/deliveries.pdf?date=${d.date}`, `delivery-run-${d.date}.pdf`, `Delivery run · ${fmtDay(d.date)}`)
   view().querySelectorAll('[data-mark]').forEach((b) => (b.onclick = () => {
     const [kind, id, status] = b.dataset.mark.split(':')
