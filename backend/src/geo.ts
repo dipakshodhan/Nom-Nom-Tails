@@ -29,7 +29,9 @@ export function pinFromText(text: string): Pin | null {
 }
 
 /** Only Google Maps hosts are ever fetched (never an address someone typed in). */
-const MAP_HOSTS = /^(maps\.app\.goo\.gl|goo\.gl|maps\.google\.[a-z.]+|(www\.)?google\.[a-z.]+)$/i
+// Google's own country domains only (google.com, google.co.in, google.com.au, google.de): a loose pattern
+// such as google.[a-z.]+ would also match a stranger's site like google.example.com.
+const MAP_HOSTS = /^(maps\.app\.goo\.gl|goo\.gl|((www|maps)\.)?google\.(com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2}))$/i
 export function isMapsLink(url: string) {
   try {
     const u = new URL(url)

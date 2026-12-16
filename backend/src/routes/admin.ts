@@ -31,7 +31,7 @@ import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { addonsSchema, jsonList } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
-import { adminPhotosRouter, requirePhoto } from './adminPhotos.js'
+import { adminPhotosRouter, checkCfRunnerShopStop, isCfRunnerOnly, requirePhoto } from './adminPhotos.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 import { countsAsSaleSql, customerPhoneSql } from '../sqlBits.js'
 import { pageMeta, productSeoSchema, seoSettings, seoSettingsSchema, slugSchema, uniqueSlug } from '../seo.js'
@@ -405,6 +405,11 @@ adminRouter.patch('/orders/:id', async (req, res) => {
       if (body.adminNote !== undefined) throw forbidden('Only the Orders section can change notes.')
       if (body.status && !['IN_DELIVERY', 'DELIVERED'].includes(body.status)) throw forbidden('From the delivery run you can only mark On the way or Delivered.')
       if (current.status === 'CANCELLED') throw forbidden('This order was cancelled.')
+    }
+    // Community runners carry shop orders on their own route but never handle money (Dipak, 2026-12-15).
+    if (isCfRunnerOnly(req)) {
+      if (body.paidAmount !== undefined || body.paymentMethod !== undefined) throw forbidden("Runners don't record money. The office records payments.")
+      await checkCfRunnerShopStop(req, 'order', current.id, current.delivery_date)
     }
     if (body.status === 'DELIVERED' && current.status !== 'DELIVERED') await requirePhoto(req, 'order', current.id, null)
     checkStaffPayment(req, current.paid_amount, body.paidAmount)

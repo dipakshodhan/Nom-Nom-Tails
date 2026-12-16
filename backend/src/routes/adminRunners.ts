@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { one, query, type Queryable } from '../db.js'
-import { todayIST } from '../dates.js'
+import { isValidDate, todayIST } from '../dates.js'
 import { noContent, ok, parse } from '../http.js'
 
 /**
@@ -72,7 +72,7 @@ const IST_DAY = `(t.at AT TIME ZONE 'Asia/Kolkata')::date = $1::date`
 
 // Owner: every runner, where they are, and today's drops and trail.
 adminRunnersRouter.get('/runners', async (req, res) => {
-  const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : todayIST()
+  const date = typeof req.query.date === 'string' && isValidDate(req.query.date) ? req.query.date : todayIST()
   const people = await query(
     `SELECT u.id, u.name, u.phone, l.sharing, l.lat, l.lng, l.accuracy_m, l.at, l.changed_at
        FROM users u LEFT JOIN staff_live l ON l.user_id = u.id

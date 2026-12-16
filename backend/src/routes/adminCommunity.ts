@@ -5,14 +5,14 @@ import { one, query, tx } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import {
-  addMonths, billsForMonth, runnerOf, datesBetween, daysInMonth, describeRule, inferRules, isMonth, liveBills, loadIngredients, loadItems,
+  addMonths, billsForMonth, frozenBill, runnerOf, datesBetween, daysInMonth, describeRule, inferRules, isMonth, liveBills, loadIngredients, loadItems,
   loadSchedule, loadSpots, monthEnd, monthName, monthOf, monthStart, packing, paymentJson, payroll, production, r2, r3,
   reminderText, scheduledKg, setting, stockAndNeeds, switchedBackOn, dayUse, type Rule,
 } from '../communityFood.js'
 import { noteDrop } from './adminRunners.js'
 import { packedOn, photosOn, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
-import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, suggest, tripsFor } from '../communityRoutes.js'
+import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, suggest, tripsFor } from '../communityRoutes.js'
 
 /**
  * Community dog food section of the admin (/api/admin/community). Owner only, except the staff
@@ -21,10 +21,31 @@ import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, place
  */
 export const adminCommunityRouter = Router()
 
-const date = z.string().refine(isValidDate, 'Pick a valid date')
+/** Dates the community books hold (2020 to 2099): a typo like 0026 would otherwise loop over centuries. */
+const isCfDate = (v: string) => isValidDate(v) && v >= '2020-01-01' && v <= '2099-12-31'
+const date = z.string().refine(isCfDate, 'Pick a valid date')
+/** Money and stock entries happen today or earlier: a week ahead at most, so a mistyped year is caught. */
+const entryDate = date.refine((v) => v <= addDays(todayIST(), 7), 'That date is in the future. Check the year.')
 const month = z.string().refine(isMonth, 'Pick a month (YYYY-MM)')
 const kg = z.coerce.number().min(0, 'Kg can’t be negative').max(5000).transform(r2)
-const paise = z.coerce.number().int().min(0)
+/** ₹1 crore: more than any community bill, and within what the database keeps (whole paise, 32-bit). */
+const MAX_PAISE = 1_000_000_000
+const TOO_BIG = 'That amount is too big. Check for an extra zero.'
+const paise = z.coerce.number().int().min(0).max(MAX_PAISE, TOO_BIG)
+/** Balances and payments may be minus (credit, refund). */
+const signedPaise = z.coerce.number().int().min(-MAX_PAISE, TOO_BIG).max(MAX_PAISE, TOO_BIG)
+/**
+ * For PATCH: only the fields the request actually sent. zod 4 fills in .default() values even inside
+ * .partial(), so without this an edit that leaves out a field would wipe it (phone to '', price to 0...).
+ */
+const sent = <T extends object>(b: T, raw: unknown): Partial<T> =>
+  Object.fromEntries(Object.entries(b).filter(([k]) => !!raw && typeof raw === 'object' && Object.hasOwn(raw, k))) as Partial<T>
+/** A runner is an active owner login or a staff login with Community delivery. */
+async function checkRunner(id: string | null | undefined) {
+  if (!id) return
+  const u = await one(`SELECT 1 FROM users WHERE id = $1 AND is_active AND (role = 'ADMIN' OR (role = 'STAFF' AND 'cf_delivery' = ANY(staff_access)))`, [id])
+  if (!u) throw badRequest('Pick a runner (an owner or a login with Community delivery)')
+}
 const text = (max = 200) => z.string().trim().max(max)
 /** Map links open on staff phones, so only web links (http/https), never javascript: or other schemes. */
 const isWebLink = (v: string) => /^https?:\/\/[^\s]+$/i.test(v)
@@ -34,7 +55,7 @@ const isOwner = (req: Request) => req.user!.role === 'ADMIN'
 const hasArea = (req: Request, a: string) => isOwner(req) || (req.user!.staff_access as string[]).includes(a)
 const qDate = (req: Request, fallback = todayIST()) => {
   const d = String(req.query.date ?? fallback)
-  if (!isValidDate(d)) throw badRequest('Pick a valid date')
+  if (!isCfDate(d)) throw badRequest('Pick a valid date')
   return d
 }
 const qMonth = (req: Request) => {
@@ -77,13 +98,15 @@ async function packingFor(req: Request, d: string) {
   // Shop (home pet food) deliveries ride with the runner of the community drop just before them on the route.
   const routeById = new Map(routes.map((r) => [r.id, r]))
   const runnerName = new Map(p.runners.map((u) => [u.id, u.name]))
+  // Runners never handle money (Dipak): staff without the Orders section get only a "still to pay" flag (1 or 0), no amounts.
+  const money = hasArea(req, 'orders')
   const shop = plan.shop.map((x) => {
-    const before = p.drops.filter((dr) => dr.routeId === x.routeId && dr.dropOrder <= x.pos).sort((a, b) => b.dropOrder - a.dropOrder)[0]
-    const runnerId = before ? before.runnerId : (x.routeId ? routeById.get(x.routeId)?.default_runner_id ?? null : null)
+    const runnerId = shopRunner(x, p.drops, routeById)
+    const due = x.amountDue ?? 0
     return {
       kind: x.shopKind, id: x.id, key: x.key, name: x.name, area: x.area, address: x.address, phone: x.phone, mapUrl: x.mapUrl,
       routeId: x.routeId, route: x.routeId ? routeById.get(x.routeId)?.name ?? 'No route' : 'No route', pos: x.pos,
-      items: x.items ?? [], amountDue: x.amountDue ?? 0, totalAmount: x.totalAmount ?? 0, status: x.status, delivered: x.status === 'DELIVERED',
+      items: x.items ?? [], amountDue: money ? due : due > 0 ? 1 : 0, totalAmount: money ? x.totalAmount ?? 0 : 0, status: x.status, delivered: x.status === 'DELIVERED',
       runnerId, runner: runnerId ? runnerName.get(runnerId) ?? 'Removed login' : null,
     }
   })
@@ -136,6 +159,14 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
     const row = await one('SELECT runner_id, runner_set FROM cf_deliveries WHERE spot_id = $1 AND date = $2', [spot.id, d])
     if (runnerOf(row, spot.default_runner_id) !== req.user!.id) throw forbidden('This drop is not on your run.')
   }
+  if (delivered && !isOwner(req)) {
+    // Staff tick a drop on its day (or a late tick for an earlier day), and only once its bag is packed:
+    // the route opens for delivery when every bag on it is packed (Dipak, 2026-12-16).
+    if (d > todayIST()) throw badRequest('This drop is for a later day. Tick it Delivered on that day.')
+    if (!(await one(`SELECT 1 FROM delivery_packed WHERE day = $1 AND kind = 'cf' AND ref = $2`, [d, spot.id]))) {
+      throw badRequest('This bag is not packed yet. Ask the packer to tick it packed first.')
+    }
+  }
   if (delivered) await requirePhoto(req, 'cf', spot.id, d)
   // A tick only changes a drop that isn't delivered yet, in one statement, so a repeated tap or a retry
   // racing the first request keeps the first tick's time and isn't noted as a second drop.
@@ -153,7 +184,7 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
 // Owner: choose the runner for drops on a day (one drop, or many at once).
 adminCommunityRouter.put('/community/deliveries/runner', async (req, res) => {
   const b = parse(z.object({ date, spotIds: z.array(z.string()).min(1).max(500), runnerId: z.string().nullable() }), req.body)
-  if (b.runnerId && !(await one(`SELECT id FROM users WHERE id = $1 AND role IN ('ADMIN', 'STAFF')`, [b.runnerId]))) throw badRequest('Pick a runner')
+  await checkRunner(b.runnerId)
   for (const id of b.spotIds) {
     await query(
       `INSERT INTO cf_deliveries (spot_id, date, runner_id, runner_set) SELECT id, $2, $3, TRUE FROM cf_spots WHERE id = $1
@@ -219,6 +250,7 @@ const routeBody = z.object({ name: text(60).min(1, 'Name the route'), defaultRun
 adminCommunityRouter.post('/community/routes', async (req, res) => {
   const b = parse(routeBody, req.body)
   if (await one('SELECT 1 FROM cf_routes WHERE lower(name) = lower($1)', [b.name])) throw conflict('A route with this name already exists')
+  await checkRunner(b.defaultRunnerId)
   const r = await one(
     `INSERT INTO cf_routes (name, default_runner_id, sort) VALUES ($1, $2, COALESCE((SELECT max(sort) + 1 FROM cf_routes), 0)) RETURNING id`,
     [b.name, b.defaultRunnerId ?? null],
@@ -229,6 +261,7 @@ adminCommunityRouter.post('/community/routes', async (req, res) => {
 adminCommunityRouter.patch('/community/routes/:id', async (req, res) => {
   const b = parse(routeBody.partial(), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_routes WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A route with this name already exists')
+  await checkRunner(b.defaultRunnerId)
   const r = await one(
     `UPDATE cf_routes SET name = COALESCE($2, name), default_runner_id = CASE WHEN $3 THEN $4 ELSE default_runner_id END,
        is_active = COALESCE($5, is_active) WHERE id = $1 RETURNING id`,
@@ -250,6 +283,9 @@ adminCommunityRouter.put('/community/routes-order', async (req, res) => {
     z.object({ routes: z.array(z.object({ id: z.string().nullable(), spotIds: z.array(z.string()) })).max(100) }),
     req.body,
   )
+  const ids = [...new Set(b.routes.map((r) => r.id).filter((x): x is string => !!x))]
+  const known = new Set((await query('SELECT id FROM cf_routes WHERE id = ANY($1::text[])', [ids])).map((r) => r.id))
+  if (ids.some((x) => !known.has(x))) throw badRequest('A route was removed meanwhile. Reload the page and try again.')
   await tx(async (db) => {
     let sort = 0
     for (const r of b.routes) {
@@ -313,7 +349,7 @@ const accountBody = z.object({
   deliveryChargePaise: paise.default(0),
   gstPct: z.coerce.number().min(0).max(28).default(0),
   openingMonth: month.optional(),
-  openingBalancePaise: z.coerce.number().int().default(0),
+  openingBalancePaise: signedPaise.default(0),
   isActive: z.boolean().optional(),
 })
 
@@ -328,7 +364,7 @@ adminCommunityRouter.post('/community/accounts', async (req, res) => {
 })
 
 adminCommunityRouter.patch('/community/accounts/:id', async (req, res) => {
-  const b = parse(accountBody.partial(), req.body)
+  const b = sent(parse(accountBody.partial(), req.body), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_accounts WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A bill with this name already exists')
   await tx(async (db) => {
     const was = await one('SELECT is_active, off_from FROM cf_accounts WHERE id = $1 FOR UPDATE', [req.params.id], db)
@@ -432,7 +468,7 @@ adminCommunityRouter.post('/community/spots', async (req, res) => {
 })
 
 adminCommunityRouter.patch('/community/spots/:id', async (req, res) => {
-  const b = parse(spotBody.omit({ schedule: true, newAccount: true }).partial(), req.body)
+  const b = sent(parse(spotBody.omit({ schedule: true, newAccount: true }).partial(), req.body), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_spots WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A feeding spot with this name already exists')
   if (b.accountId && !(await one('SELECT 1 FROM cf_accounts WHERE id = $1', [b.accountId]))) throw badRequest('Pick the bill')
   if (b.routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [b.routeId]))) throw badRequest('Pick a route')
@@ -582,8 +618,8 @@ adminCommunityRouter.get('/community/bills', async (req, res) => {
 const paymentBody = z.object({
   accountId: z.string(),
   month,
-  paidOn: date,
-  amountPaise: z.coerce.number().int().refine((v) => v !== 0, 'Enter the amount'),
+  paidOn: entryDate,
+  amountPaise: signedPaise.refine((v) => v !== 0, 'Enter the amount'),
   method: text(30).default('UPI'),
   reference: text(100).default(''),
   notes: text(300).default(''),
@@ -600,7 +636,7 @@ adminCommunityRouter.post('/community/payments', async (req, res) => {
 })
 
 adminCommunityRouter.patch('/community/payments/:id', async (req, res) => {
-  const b = parse(paymentBody.omit({ accountId: true }).partial(), req.body)
+  const b = sent(parse(paymentBody.omit({ accountId: true }).partial(), req.body), req.body)
   const p = await one(
     `UPDATE cf_payments SET month = COALESCE($2, month), paid_on = COALESCE($3, paid_on), amount_paise = COALESCE($4, amount_paise),
        method = COALESCE($5, method), reference = COALESCE($6, reference), notes = COALESCE($7, notes) WHERE id = $1 RETURNING *`,
@@ -676,6 +712,11 @@ adminCommunityRouter.patch('/community/items/:id', async (req, res) => {
     }).partial(),
     req.body,
   )
+  if (b.recipe?.length) {
+    const ids = [...new Set(b.recipe.map((l) => l.ingredientId))]
+    const found = await query('SELECT id FROM cf_ingredients WHERE id = ANY($1::text[])', [ids])
+    if (found.length !== ids.length) throw badRequest('An ingredient in this recipe no longer exists. Reload the page and try again.')
+  }
   await tx(async (db) => {
     const i = await one(
       `UPDATE cf_items SET name = COALESCE($2, name), short_name = COALESCE($3, short_name), chicken_note = COALESCE($4, chicken_note),
@@ -711,7 +752,7 @@ adminCommunityRouter.post('/community/ingredients', async (req, res) => {
   ok(res, { id: g!.id }, 201)
 })
 adminCommunityRouter.patch('/community/ingredients/:id', async (req, res) => {
-  const b = parse(ingredientBody.partial(), req.body)
+  const b = sent(parse(ingredientBody.partial(), req.body), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_ingredients WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('This ingredient already exists')
   const g = await one(
     `UPDATE cf_ingredients SET name = COALESCE($2, name), unit = COALESCE($3, unit), cost_paise = COALESCE($4, cost_paise), buy_days = COALESCE($5, buy_days),
@@ -763,14 +804,14 @@ adminCommunityRouter.get('/community/purchasing', async (req, res) => {
 })
 
 const purchaseBody = z.object({
-  boughtOn: date,
+  boughtOn: entryDate,
   supplier: text(100).default(''),
   ingredientId: z.string(),
   qty: z.coerce.number().positive('Enter the quantity').max(100000),
   ratePaise: paise.default(0),
   totalPaise: paise.optional(),
   isPaid: z.boolean().default(false),
-  paidOn: date.nullable().optional(),
+  paidOn: entryDate.nullable().optional(),
   method: text(30).default(''),
   notes: text(300).default(''),
 })
@@ -778,6 +819,7 @@ adminCommunityRouter.post('/community/purchases', async (req, res) => {
   const b = parse(purchaseBody, req.body)
   if (!(await one('SELECT 1 FROM cf_ingredients WHERE id = $1', [b.ingredientId]))) throw badRequest('Pick the ingredient')
   const total = b.totalPaise ?? Math.round(b.qty * b.ratePaise)
+  if (total > MAX_PAISE) throw badRequest(TOO_BIG)
   const p = await one(
     `INSERT INTO cf_purchases (bought_on, supplier, ingredient_id, qty, rate_paise, total_paise, is_paid, paid_on, method, notes)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
@@ -786,14 +828,23 @@ adminCommunityRouter.post('/community/purchases', async (req, res) => {
   ok(res, { id: p!.id }, 201)
 })
 adminCommunityRouter.patch('/community/purchases/:id', async (req, res) => {
-  const b = parse(purchaseBody.partial(), req.body)
+  const b = sent(parse(purchaseBody.partial(), req.body), req.body)
+  const was = await one('SELECT qty, rate_paise FROM cf_purchases WHERE id = $1', [req.params.id])
+  if (!was) throw notFound('Purchase not found')
+  if (b.ingredientId && !(await one('SELECT 1 FROM cf_ingredients WHERE id = $1', [b.ingredientId]))) throw badRequest('Pick the ingredient')
+  // Quantity × rate again only when one of them changed: a total typed by hand stays as it was otherwise.
+  const qty = b.qty == null ? Number(was.qty) : r3(b.qty)
+  const rate = b.ratePaise ?? was.rate_paise
+  const changed = qty !== Number(was.qty) || rate !== was.rate_paise
+  const total = b.totalPaise ?? (changed ? Math.round(qty * rate) : null)
+  if (total != null && total > MAX_PAISE) throw badRequest(TOO_BIG)
   const p = await one(
     `UPDATE cf_purchases SET bought_on = COALESCE($2, bought_on), supplier = COALESCE($3, supplier), ingredient_id = COALESCE($4, ingredient_id),
        qty = COALESCE($5, qty), rate_paise = COALESCE($6, rate_paise), total_paise = COALESCE($7, total_paise), is_paid = COALESCE($8, is_paid),
        paid_on = CASE WHEN $8 IS NULL THEN paid_on WHEN $8 THEN COALESCE($9, paid_on, CURRENT_DATE) ELSE NULL END,
        method = COALESCE($10, method), notes = COALESCE($11, notes) WHERE id = $1 RETURNING id`,
     [req.params.id, b.boughtOn ?? null, b.supplier ?? null, b.ingredientId ?? null, b.qty == null ? null : r3(b.qty), b.ratePaise ?? null,
-      b.totalPaise ?? (b.qty != null && b.ratePaise != null ? Math.round(b.qty * b.ratePaise) : null), b.isPaid ?? null, b.paidOn ?? null, b.method ?? null, b.notes ?? null],
+      total, b.isPaid ?? null, b.paidOn ?? null, b.method ?? null, b.notes ?? null],
   )
   if (!p) throw notFound('Purchase not found')
   noContent(res)
@@ -803,7 +854,7 @@ adminCommunityRouter.delete('/community/purchases/:id', async (req, res) => {
   noContent(res)
 })
 adminCommunityRouter.post('/community/stock-counts', async (req, res) => {
-  const b = parse(z.object({ countedOn: date, counts: z.array(z.object({ ingredientId: z.string(), qty: z.coerce.number().min(0).max(1000000) })).min(1) }), req.body)
+  const b = parse(z.object({ countedOn: entryDate, counts: z.array(z.object({ ingredientId: z.string(), qty: z.coerce.number().min(0).max(1000000) })).min(1) }), req.body)
   for (const c of b.counts) {
     await query(
       `INSERT INTO cf_stock_counts (ingredient_id, counted_on, qty) SELECT id, $2, $3 FROM cf_ingredients WHERE id = $1
@@ -835,7 +886,7 @@ adminCommunityRouter.post('/community/staff', async (req, res) => {
   ok(res, { id: s!.id }, 201)
 })
 adminCommunityRouter.patch('/community/staff/:id', async (req, res) => {
-  const b = parse(staffBody.partial(), req.body)
+  const b = sent(parse(staffBody.partial(), req.body), req.body)
   const s = await one(
     `UPDATE cf_staff SET name = COALESCE($2, name), role = COALESCE($3, role), phone = COALESCE($4, phone), salary_paise = COALESCE($5, salary_paise),
        joined_on = COALESCE($6, joined_on), left_on = CASE WHEN $7 THEN $8 ELSE left_on END WHERE id = $1 RETURNING id`,
@@ -862,7 +913,7 @@ adminCommunityRouter.put('/community/attendance', async (req, res) => {
 })
 adminCommunityRouter.post('/community/staff-payments', async (req, res) => {
   const b = parse(
-    z.object({ staffId: z.string(), month, paidOn: date, amountPaise: z.coerce.number().int().positive('Enter the amount'), kind: z.enum(['ADVANCE', 'SALARY']).default('SALARY'), notes: text(200).default('') }),
+    z.object({ staffId: z.string(), month, paidOn: entryDate, amountPaise: paise.refine((v) => v > 0, 'Enter the amount'), kind: z.enum(['ADVANCE', 'SALARY']).default('SALARY'), notes: text(200).default('') }),
     req.body,
   )
   if (!(await one('SELECT 1 FROM cf_staff WHERE id = $1', [b.staffId]))) throw badRequest('Pick the staff member')
@@ -879,19 +930,25 @@ adminCommunityRouter.delete('/community/staff-payments/:id', async (req, res) =>
 adminCommunityRouter.get('/community/dashboard', async (req, res) => {
   const m = qMonth(req)
   const months = Array.from({ length: 6 }, (_, i) => addMonths(m, i - 5))
-  const [items, ingredients, spots, accounts, otherCosts, payments] = await Promise.all([
+  const [items, ingredients, spots, accounts, otherCosts, payments, closes, frozen] = await Promise.all([
     loadItems(),
     loadIngredients(),
     loadSpots(),
     query('SELECT * FROM cf_accounts'),
     setting('otherCosts', { packagingPaise: 50, fuelPaise: 150, miscPaise: 250 }),
     query('SELECT month, sum(amount_paise) AS paid FROM cf_payments WHERE month BETWEEN $1 AND $2 GROUP BY month', [months[0], m]),
+    query('SELECT month FROM cf_month_closes WHERE month BETWEEN $1 AND $2', [months[0], m]),
+    query('SELECT * FROM cf_bills WHERE month BETWEEN $1 AND $2', [months[0], m]),
   ])
+  const closed = new Set(closes.map((c) => c.month))
   const schedule = await loadSchedule(monthStart(months[0]), monthEnd(m))
   const trend = []
   let current: Map<string, any> | null = null
   for (const mm of months) {
-    const bills = await liveBills(mm, accounts, spots, items, schedule)
+    // A closed month shows its frozen bills, the same as Bills & payments (later price or calendar edits don't change it).
+    const bills = closed.has(mm)
+      ? new Map(frozen.filter((b) => b.month === mm).map((b) => [b.account_id as string, frozenBill(b)]))
+      : await liveBills(mm, accounts, spots, items, schedule)
     const kgByItem = new Map<string, number>()
     for (const d of datesBetween(monthStart(mm), monthEnd(mm))) {
       for (const [itemId, v] of dayUse(d, spots, schedule, items).byItem) kgByItem.set(itemId, (kgByItem.get(itemId) ?? 0) + v)
@@ -983,8 +1040,8 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
       staff: z.array(z.object({
         name: text(80).min(1), role: text(80).default(''), salaryPaise: paise.default(0), days: z.array(z.enum(['P', 'A', 'H', ''])).max(31).default([]),
       })).max(200).default([]),
-      balances: z.array(z.object({ name: text(100).min(1), amountPaise: z.number().int() })).max(1000).default([]),
-      payments: z.array(z.object({ name: text(100).min(1), paidOn: date, amountPaise: z.number().int().refine((v) => v !== 0), method: text(30).default('UPI'), reference: text(100).default(''), notes: text(300).default('') })).max(5000).default([]),
+      balances: z.array(z.object({ name: text(100).min(1), amountPaise: signedPaise })).max(1000).default([]),
+      payments: z.array(z.object({ name: text(100).min(1), paidOn: date, amountPaise: signedPaise.refine((v) => v !== 0), method: text(30).default('UPI'), reference: text(100).default(''), notes: text(300).default('') })).max(5000).default([]),
     }),
     req.body,
   )

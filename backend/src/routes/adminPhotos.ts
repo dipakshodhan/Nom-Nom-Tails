@@ -45,7 +45,21 @@ const upload = multer({
   fileFilter: (_req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
 })
 
-/** The stop exists, and a runner without the packing sheet may only photograph a community drop on their run. */
+/** A community runner: a staff login with Community delivery but not shop Orders, shop Delivery or Community packing. */
+export const isCfRunnerOnly = (req: Request) =>
+  req.user!.role === 'STAFF' && !(['orders', 'delivery', 'cf_packing'] as const).some((a) => (req.user!.staff_access as string[]).includes(a))
+
+/**
+ * A community runner may only handle the shop orders and plan deliveries put on their own run that day
+ * (other staff and the owner are not limited). Loaded when needed, as the route planner imports the delivery run.
+ */
+export async function checkCfRunnerShopStop(req: Request, k: 'order' | 'subscription', id: string, d: string) {
+  if (!isCfRunnerOnly(req)) return
+  const { shopStopRunner } = await import('../communityRoutes.js')
+  if ((await shopStopRunner(d, k, id)) !== req.user!.id) throw forbidden('This delivery is not on your run.')
+}
+
+/** The stop exists, and a runner without the packing sheet may only photograph a stop on their run. */
 async function checkStop(req: Request, k: StopKind, ref: string, d: string) {
   if (k === 'cf') {
     const spot = await one('SELECT s.id, r.default_runner_id FROM cf_spots s LEFT JOIN cf_routes r ON r.id = s.route_id WHERE s.id = $1', [ref])
@@ -56,7 +70,11 @@ async function checkStop(req: Request, k: StopKind, ref: string, d: string) {
     }
   } else if (k === 'order') {
     if (!(await one(`SELECT id FROM orders WHERE id = $1 AND kind = 'FOOD'`, [ref]))) throw notFound('Order not found')
-  } else if (!(await one('SELECT id FROM subscriptions WHERE id = $1', [ref]))) throw notFound('Subscription not found')
+    await checkCfRunnerShopStop(req, k, ref, d)
+  } else {
+    if (!(await one('SELECT id FROM subscriptions WHERE id = $1', [ref]))) throw notFound('Subscription not found')
+    await checkCfRunnerShopStop(req, k, ref, d)
+  }
 }
 
 // A runner's phone: the photo of this stop (taking it again replaces the old one).
