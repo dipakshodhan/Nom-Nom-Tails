@@ -77,6 +77,11 @@ describe('runner location', () => {
       schedule: { startDate: todayIST(), rules: [{ kind: 'DAILY', kg: 8 }] },
     })
     assert.equal(spot.status, 201, JSON.stringify(spot.body))
+    // Staff photograph the drop before ticking it delivered.
+    const photo = await request(app).post('/api/admin/delivery-photos').set(auth(tokens.ravi))
+      .field('kind', 'cf').field('ref', spot.body.data.id).field('date', todayIST())
+      .attach('file', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(60)]), { filename: 'photo.jpg', contentType: 'image/jpeg' })
+    assert.equal(photo.status, 201, JSON.stringify(photo.body))
     const tick = await request(app).post(`/api/admin/community/deliveries/${spot.body.data.id}/${todayIST()}`).set(auth(tokens.ravi)).send({ delivered: true })
     assert.equal(tick.status, 204)
     // A repeated tap (or retry) is not a second drop.

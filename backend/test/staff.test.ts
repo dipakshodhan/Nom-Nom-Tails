@@ -20,6 +20,9 @@ const { addDays, todayIST, weekdayOf } = await import('../src/dates.js')
 const app = createApp()
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
 const day2 = addDays(todayIST(), 2)
+/** Staff photograph a stop before ticking it Delivered (delivery proof); tests add the photo directly. */
+const addPhoto = (kind: string, ref: string, day: string) =>
+  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg') ON CONFLICT DO NOTHING`, [day, kind, ref])
 const login = async (email: string, password: string) => request(app).post('/api/auth/login').send({ email, password })
 
 let owner = ''
@@ -139,6 +142,9 @@ describe('server enforces sections', () => {
     assert.equal((await patch({ status: 'CANCELLED' })).status, 403)
     assert.equal((await patch({ adminNote: 'x' })).status, 403)
     assert.equal((await patch({ status: 'IN_DELIVERY' })).status, 200)
+    // No photo of the delivery yet: staff can't tick Delivered.
+    assert.equal((await patch({ status: 'DELIVERED' })).status, 400)
+    await addPhoto('order', orderId, day2)
     const paid = await patch({ status: 'DELIVERED', paidAmount: 40000, paymentMethod: 'CASH' })
     assert.equal(paid.status, 200)
     assert.equal(paid.body.data.settlement.status, 'SETTLED')
@@ -148,6 +154,7 @@ describe('server enforces sections', () => {
     assert.match(lower.body.error.message, /Only the owner/)
     assert.equal((await request(app).patch(`/api/admin/orders/${orderId}`).set(auth(owner)).send({ paidAmount: 0 })).status, 200)
 
+    await addPhoto('subscription', subId, day2)
     const mark = await request(app).put(`/api/admin/subscription-deliveries/${subId}/${day2}`).set(auth(tokens.rider)).send({ status: 'DELIVERED' })
     assert.equal(mark.status, 200)
     const sub = (body: object) => request(app).patch(`/api/admin/subscriptions/${subId}`).set(auth(tokens.rider)).send(body)

@@ -128,6 +128,24 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   return json.data
 }
 
+/** A picture behind the sign-in (delivery photos): fetched with the token, shown from a blob link. */
+const imageCache = new Map()
+export function authImage(path) {
+  if (!imageCache.has(path)) {
+    imageCache.set(path, fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`Photo ${r.status}`))))
+      .then((b) => URL.createObjectURL(b))
+      .catch((e) => { imageCache.delete(path); throw e }))
+  }
+  return imageCache.get(path)
+}
+/** Fills every <img data-auth-src> under root. */
+export function loadAuthImages(root = document) {
+  root.querySelectorAll('img[data-auth-src]').forEach((img) => {
+    authImage(img.dataset.authSrc).then((u) => { img.src = u }).catch(() => img.classList.add('broken'))
+  })
+}
+
 /** Downloads a CSV (or any file) from an admin endpoint that needs the sign-in token. */
 export async function download(path, fallbackName) {
   const res = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${token}` } })

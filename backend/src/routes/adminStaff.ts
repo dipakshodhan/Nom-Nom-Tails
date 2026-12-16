@@ -34,6 +34,10 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   { method: 'POST', path: /^\/community\/deliveries\/[^/]+\/[^/]+\/?$/, areas: ['cf_packing', 'cf_delivery'] },
   // Runner live location: a runner's phone sends where they are (only the owner sees the map, GET /runners).
   { method: 'POST', path: /^\/location(\/stop)?\/?$/, areas: ['delivery', 'cf_delivery'] },
+  // Delivery photos (proof per stop) and shared packed ticks.
+  { method: 'POST', path: /^\/delivery-photos\/?$/, areas: ['delivery', 'cf_delivery', 'cf_packing'] },
+  { method: 'GET', path: /^\/delivery-photos\/[^/]+\/?$/, areas: ['delivery', 'cf_delivery', 'cf_packing'] },
+  { method: 'POST', path: /^\/community\/packed\/?$/, areas: ['cf_packing'] },
 ]
 
 const NO_ACCESS = "Your login doesn't include this section. Ask the owner if you need it."

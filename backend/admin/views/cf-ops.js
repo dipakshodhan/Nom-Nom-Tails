@@ -1,7 +1,7 @@
 // Community food: the production sheet (kitchen) and the packing & delivery sheet (packers, runners).
 import { api, ask, bindDatePicker, rupees, bindSharePdf, contactButtons, datePicker, empty, esc, fmtDay, fmtTime, icon, isOwner, pageHead, plural, refresh, save, sharePdfButton, stat, todayIST, view } from '../lib.js'
 import { kg, qty } from './cf-lib.js'
-import { bindViewSwitch, packingSimple, productionSimple, simpleOn, viewSwitch } from './simple.js'
+import { bindPhotoThumbs, bindViewSwitch, packingSimple, photoThumb, productionSimple, simpleOn, viewSwitch } from './simple.js'
 
 let prodDate = ''
 let packDate = ''
@@ -72,6 +72,7 @@ export async function cfPacking() {
         <div class="pack"><b>Hand over:</b> ${esc(d.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}`).join(', '))}${d.amountDue ? `<br><b>Collect:</b> ${rupees(d.amountDue)}` : '<br><span class="muted">Paid</span>'}</div></div>
       <div class="kgbig">${d.amountDue ? `<small>₹</small>${Math.round(d.amountDue / 100)}` : ''}</div>
       <div class="acts">
+        ${photoThumb(d.photo)}
         ${d.delivered ? `<button class="small ok" disabled>${icon('check')} Delivered</button>` : `<button class="small ghost" data-shopdone="${esc(d.kind)}|${esc(d.id)}|${d.amountDue}|${d.totalAmount}">${icon('check')} Delivered</button>`}
         ${d.mapUrl ? `<a class="btn small ghost" href="${esc(d.mapUrl)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
         ${d.phone ? contactButtons(d.phone) : ''}
@@ -84,6 +85,7 @@ export async function cfPacking() {
         ${d.late.length ? `<div class="late">Changed after lock: ${esc(d.late.join('; '))}</div>` : ''}</div>
       <div class="kgbig">${num1(d.kg)}<small> kg</small></div>
       <div class="acts">
+        ${photoThumb(d.photo)}
         <button class="small ${d.deliveredAt ? 'ok' : 'ghost'}" data-tick="${esc(d.spotId)}" data-on="${d.deliveredAt ? 0 : 1}">${icon('check')} ${d.deliveredAt ? `Delivered ${esc(new Date(d.deliveredAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }))}` : 'Mark delivered'}</button>
         ${d.mapUrl ? `<a class="btn small ghost" href="${esc(d.mapUrl)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
         ${d.phone ? contactButtons(d.phone) : ''}
@@ -117,6 +119,7 @@ export async function cfPacking() {
     ${groups}` : empty(p.mine ? 'No drops given to you for this day.' : 'No drops for this day.', '🚚')}`
   bindDatePicker('kdate', p.date, (d) => { packDate = d; refresh() })
   bindViewSwitch()
+  bindPhotoThumbs()
   bindSharePdf('share-pdf', `/admin/community/packing.pdf?date=${p.date}${routeFilter !== 'all' ? `&route=${encodeURIComponent(routeFilter)}` : ''}`, `community-packing-${p.date}.pdf`, `Packing ${p.date}`)
   view().querySelectorAll('[data-shopdone]').forEach((b) => (b.onclick = async () => {
     const [kind, id, due, total] = b.dataset.shopdone.split('|')

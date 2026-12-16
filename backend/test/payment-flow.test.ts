@@ -15,6 +15,9 @@ const { migrate } = await import('../src/migrate.js')
 const { createApp } = await import('../src/app.js')
 const { hashPassword } = await import('../src/auth.js')
 const { addDays, todayIST, weekdayOf } = await import('../src/dates.js')
+/** Staff photograph a stop before ticking it Delivered (delivery proof); tests add the photo directly. */
+const addPhoto = (kind: string, ref: string, day: string) =>
+  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg') ON CONFLICT DO NOTHING`, [day, kind, ref])
 
 const app = createApp()
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` })
@@ -117,6 +120,7 @@ describe('orders wait for payment', () => {
   test('once confirmed, delivery steps go through and cancelling stays possible', async () => {
     const patch = (body: object, t = owner) => request(app).patch(`/api/admin/orders/${orderId}`).set(auth(t)).send(body)
     assert.equal((await patch({ status: 'IN_DELIVERY' }, tokens.rider)).status, 200)
+    await addPhoto('order', orderId, todayIST())
     assert.equal((await patch({ status: 'DELIVERED' }, tokens.rider)).status, 200)
     const b = (await bell(tokens.desk)).body.data
     assert.equal(b.items[0].title, 'Order delivered · Asha Rao')
