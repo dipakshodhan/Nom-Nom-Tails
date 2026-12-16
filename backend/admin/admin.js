@@ -25,7 +25,7 @@ import { cfBills, cfPayroll, cfPurchasing } from './views/cf-money.js'
 import { cfDashboard, cfRecipes } from './views/cf-setup.js'
 import { navLabel, t as staffWord } from './views/staff-lang.js'
 import { puppy } from './fx.js'
-import { resumeSharing, runnersPage } from './views/runners.js'
+import { resumeSharing, runnersPage, stopSharing } from './views/runners.js'
 
 // Preview photos that fail to load are hidden. Done here because the page's security rules block inline onerror handlers.
 document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-hide-broken')) e.target.style.visibility = 'hidden' }, true)
@@ -182,6 +182,7 @@ $('.login-card h1')?.insertAdjacentHTML('beforebegin', `<div class="login-pup">$
 
 function signOut() {
   stopBell()
+  stopSharing()
   setToken('')
   $('#app').hidden = true
   $('#login').hidden = false

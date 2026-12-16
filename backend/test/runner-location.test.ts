@@ -79,6 +79,9 @@ describe('runner location', () => {
     assert.equal(spot.status, 201, JSON.stringify(spot.body))
     const tick = await request(app).post(`/api/admin/community/deliveries/${spot.body.data.id}/${todayIST()}`).set(auth(tokens.ravi)).send({ delivered: true })
     assert.equal(tick.status, 204)
+    // A repeated tap (or retry) is not a second drop.
+    const again = await request(app).post(`/api/admin/community/deliveries/${spot.body.data.id}/${todayIST()}`).set(auth(tokens.ravi)).send({ delivered: true })
+    assert.equal(again.status, 204)
     const ravi = (await request(app).get('/api/admin/runners').set(owner)).body.data.runners.find((r: any) => r.name === 'ravi')
     assert.equal(ravi.drops.length, 1)
     assert.equal(ravi.drops[0].name, 'Ejipura gate')

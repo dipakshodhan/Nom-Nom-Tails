@@ -126,12 +126,16 @@ adminCommunityRouter.post('/community/deliveries/:spotId/:date', async (req, res
     const row = await one('SELECT runner_id, runner_set FROM cf_deliveries WHERE spot_id = $1 AND date = $2', [spot.id, d])
     if (runnerOf(row, spot.default_runner_id) !== req.user!.id) throw forbidden('This drop is not on your run.')
   }
-  await query(
+  // A tick only changes a drop that isn't delivered yet, in one statement, so a repeated tap or a retry
+  // racing the first request keeps the first tick's time and isn't noted as a second drop.
+  const changed = await query(
     `INSERT INTO cf_deliveries (spot_id, date, delivered_at, delivered_by) VALUES ($1, $2, CASE WHEN $3 THEN now() END, CASE WHEN $3 THEN $4 ELSE '' END)
-     ON CONFLICT (spot_id, date) DO UPDATE SET delivered_at = EXCLUDED.delivered_at, delivered_by = EXCLUDED.delivered_by`,
+     ON CONFLICT (spot_id, date) DO UPDATE SET delivered_at = EXCLUDED.delivered_at, delivered_by = EXCLUDED.delivered_by
+      WHERE NOT $3 OR cf_deliveries.delivered_at IS NULL
+     RETURNING spot_id`,
     [spot.id, d, delivered, who(req)],
   )
-  if (delivered && d === todayIST()) await noteDrop(req.user!, spot.name)
+  if (delivered && changed.length && d === todayIST()) await noteDrop(req.user!, spot.name)
   noContent(res)
 })
 
