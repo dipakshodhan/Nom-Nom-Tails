@@ -95,6 +95,10 @@ describe('linking and payroll', () => {
 
   test('pay = salary ÷ days × days worked from the app; signed in only = to check; owner marks change it', async () => {
     // December 2026, "today" 10 Dec: the cook worked 1-8, only opened the app on the 9th; runner worked 1-3.
+    // Linking sets linked_on to the day it was linked; these tests pretend both were linked on 1 Dec.
+    const linked = (await pool.query(`SELECT linked_on FROM cf_staff WHERE id = $1`, [id.ravi])).rows[0].linked_on
+    assert.equal(linked, todayIST())
+    await pool.query(`UPDATE cf_staff SET linked_on = '2026-12-01'`)
     const add = (u: string, day: string, kind: string) => pool.query(`INSERT INTO staff_work (user_id, day, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [u, day, kind])
     for (let d = 1; d <= 8; d++) await add(id.cook, `2026-12-0${d}`, 'cook')
     await add(id.cook, '2026-12-09', 'seen')
@@ -128,6 +132,17 @@ describe('linking and payroll', () => {
     assert.equal(day.mark, 'H')
     assert.equal(day.auto, 'check')
     assert.equal(day.work[0].kind, 'seen')
+  })
+
+  test('linking mid-month keeps the earlier days as before (blank = worked)', async () => {
+    await pool.query(`UPDATE cf_staff SET linked_on = '2026-12-05' WHERE id = $1`, [id.suresh])
+    await pool.query(`UPDATE cf_staff SET user_id = $2 WHERE id = $1`, [id.suresh, id.runner])
+    const p = await cf.payroll('2026-12', '2026-12-10')
+    const s = p.rows.find((r: any) => r.id === id.suresh)!
+    // 1-3 delivered, 4 nothing but before linking = worked; 5-9 nothing = off.
+    assert.equal(s.days['2026-12-04'].st, 'work')
+    assert.equal(s.days['2026-12-05'].st, 'off')
+    assert.equal(s.workedSoFar, 4)
   })
 
   test('people with no login still work the old way (blank day = worked)', async () => {

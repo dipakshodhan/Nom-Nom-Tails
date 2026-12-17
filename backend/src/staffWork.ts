@@ -85,6 +85,9 @@ export function dayState(opts: { linked: boolean; date: string; today: string; m
   return kinds.includes('seen') ? 'check' : 'off'
 }
 
+/** Whether a day is counted from the app: linked to a login, and on or after the day it was linked. */
+export const linkedOn = (s: { user_id?: string | null; linked_on?: string | null }, date: string) => !!s.user_id && (!s.linked_on || date >= s.linked_on)
+
 /** Work rows for logins between two dates: Map user_id -> Map day -> rows. */
 export async function workBetween(userIds: string[], from: string, to: string) {
   const out = new Map<string, Map<string, { kind: string; n: number; firstAt: string; lastAt: string }[]>>()

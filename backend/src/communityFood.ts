@@ -1,6 +1,6 @@
 import { query, type Queryable, pool } from './db.js'
 import { addDays, todayIST } from './dates.js'
-import { DAY_VALUE, dayState, type DayState, workBetween } from './staffWork.js'
+import { DAY_VALUE, dayState, type DayState, linkedOn, workBetween } from './staffWork.js'
 
 /**
  * Community dog food: the bulk food feeders buy to feed community dogs. Everything is worked out
@@ -638,7 +638,7 @@ export async function payroll(month: string, today = todayIST()) {
     const days: Record<string, { st: DayState; own: boolean; kinds: string[] }> = {}
     for (const d of range) {
       const kinds = [...new Set<string>((mine.get(d) ?? []).map((w: { kind: string }) => w.kind))]
-      days[d] = { st: dayState({ linked, date: d, today, mark: marks[d], kinds }), own: !!marks[d], kinds: kinds.filter((k) => k !== 'seen') }
+      days[d] = { st: dayState({ linked: linkedOn(s, d), date: d, today, mark: marks[d], kinds }), own: !!marks[d], kinds: kinds.filter((k) => k !== 'seen') }
     }
     const soFar = range.filter((d) => d <= today)
     const count = (st: DayState) => soFar.filter((d) => days[d].st === st).length
@@ -654,7 +654,7 @@ export async function payroll(month: string, today = todayIST()) {
     const earnedPaise = Math.round(daily * workedSoFar)
     return {
       id: s.id, name: s.name, role: s.role, phone: s.phone, salaryPaise: s.salary_paise, joinedOn: s.joined_on, leftOn: s.left_on,
-      userId: s.user_id ?? null, login: linked ? { name: s.login_name, email: s.login_email, active: s.login_active } : null,
+      userId: s.user_id ?? null, linkedOn: s.linked_on ?? null, login: linked ? { name: s.login_name, email: s.login_email, active: s.login_active } : null,
       marks, days, dailyPaise: Math.round(daily),
       absences: count('off') + count('absent') + count('half') * 0.5, offDays: count('off') + count('absent'), halfDays: count('half'), toCheck: count('check'),
       workedSoFar, earnedPaise, monthPaise: Math.round(daily * workedMonth), paidPaise, toPayPaise: earnedPaise - paidPaise,

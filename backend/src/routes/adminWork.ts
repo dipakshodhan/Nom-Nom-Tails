@@ -4,7 +4,7 @@ import { one, query } from '../db.js'
 import { todayIST } from '../dates.js'
 import { ok, parse } from '../http.js'
 import { daysInMonth, monthEnd, monthOf, monthStart } from '../communityFood.js'
-import { dayState, logWork, workBetween, type DayState } from '../staffWork.js'
+import { dayState, linkedOn, logWork, workBetween, type DayState } from '../staffWork.js'
 
 /**
  * A staff member's own attendance (no money: runners and kitchen staff never see pay), and work ticks that
@@ -19,7 +19,7 @@ adminWorkRouter.post('/work', async (req, res) => {
 })
 
 adminWorkRouter.get('/work/me', async (req, res) => {
-  const s = await one('SELECT id, user_id, joined_on, left_on FROM cf_staff WHERE user_id = $1', [req.user!.id])
+  const s = await one('SELECT id, user_id, joined_on, left_on, linked_on FROM cf_staff WHERE user_id = $1', [req.user!.id])
   if (!s) return ok(res, { linked: false })
   const today = todayIST()
   const month = monthOf(today)
@@ -35,7 +35,7 @@ adminWorkRouter.get('/work/me', async (req, res) => {
   for (let i = 1; i <= daysInMonth(month); i++) {
     const d = `${month}-${String(i).padStart(2, '0')}`
     if (d < s.joined_on || (s.left_on && d > s.left_on)) { days[d] = 'out'; continue }
-    days[d] = dayState({ linked: true, date: d, today, mark: mark[d], kinds: (mine.get(d) ?? []).map((w: { kind: string }) => w.kind) })
+    days[d] = dayState({ linked: linkedOn(s, d), date: d, today, mark: mark[d], kinds: (mine.get(d) ?? []).map((w: { kind: string }) => w.kind) })
   }
   const todayWork = (mine.get(today) ?? []).filter((w: { kind: string }) => w.kind !== 'seen')
   const firstWork = todayWork.sort((a: { firstAt: string }, b: { firstAt: string }) => a.firstAt.localeCompare(b.firstAt))[0]

@@ -4,6 +4,8 @@
 
 -- 1. Which login belongs to which payroll person (one login per person).
 ALTER TABLE cf_staff ADD COLUMN IF NOT EXISTS user_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+-- Days before linked_on work the old way (blank = worked), so linking mid-month doesn't turn earlier days into days off.
+ALTER TABLE cf_staff ADD COLUMN IF NOT EXISTS linked_on DATE;
 CREATE UNIQUE INDEX IF NOT EXISTS cf_staff_user_key ON cf_staff (user_id) WHERE user_id IS NOT NULL;
 
 -- 2. The owner's own marks per day. Was A (absent) / H (half day); now also P (worked) and O (day off).

@@ -14,7 +14,7 @@ import { noteDrop } from './adminRunners.js'
 import { packedOn, photosOn, requirePacked, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, suggest, tripsFor } from '../communityRoutes.js'
-import { dayState, workBetween } from '../staffWork.js'
+import { dayState, linkedOn, workBetween } from '../staffWork.js'
 
 /**
  * Community dog food section of the admin (/api/admin/community). Owner only, except the staff
@@ -951,8 +951,9 @@ adminCommunityRouter.post('/community/staff', async (req, res) => {
   const b = parse(staffBody, req.body)
   await checkStaffLogin(b.userId, null)
   const s = await one(
-    `INSERT INTO cf_staff (name, role, phone, salary_paise, joined_on, left_on, user_id, sort) VALUES ($1,$2,$3,$4,$5,$6,$7, COALESCE((SELECT max(sort) + 1 FROM cf_staff), 0)) RETURNING id`,
-    [b.name, b.role, b.phone, b.salaryPaise, b.joinedOn, b.leftOn ?? null, b.userId || null],
+    `INSERT INTO cf_staff (name, role, phone, salary_paise, joined_on, left_on, user_id, linked_on, sort)
+     VALUES ($1,$2,$3,$4,$5,$6,$7, CASE WHEN $7::text IS NULL THEN NULL ELSE GREATEST($5::date, $8::date) END, COALESCE((SELECT max(sort) + 1 FROM cf_staff), 0)) RETURNING id`,
+    [b.name, b.role, b.phone, b.salaryPaise, b.joinedOn, b.leftOn ?? null, b.userId || null, todayIST()],
   )
   ok(res, { id: s!.id }, 201)
 })
@@ -967,15 +968,15 @@ adminCommunityRouter.get('/community/staff-logins', async (_req, res) => {
 /** One person's day: what their login did (from the app) and the owner's mark, for the day pop-up. */
 adminCommunityRouter.get('/community/payroll/day', async (req, res) => {
   const d = parse(date, req.query.date)
-  const s = await one('SELECT id, name, user_id FROM cf_staff WHERE id = $1', [String(req.query.staffId ?? '')])
+  const s = await one('SELECT id, name, user_id, linked_on FROM cf_staff WHERE id = $1', [String(req.query.staffId ?? '')])
   if (!s) throw notFound('Staff member not found')
   const mark = await one('SELECT status FROM cf_attendance WHERE staff_id = $1 AND date = $2', [s.id, d])
   const work = s.user_id ? ((await workBetween([s.user_id], d, d)).get(s.user_id)?.get(d) ?? []) : []
   const kinds = work.map((w) => w.kind)
   ok(res, {
-    staffId: s.id, name: s.name, date: d, linked: !!s.user_id, mark: mark?.status ?? null,
-    auto: dayState({ linked: !!s.user_id, date: d, today: todayIST(), kinds }),
-    state: dayState({ linked: !!s.user_id, date: d, today: todayIST(), mark: mark?.status, kinds }),
+    staffId: s.id, name: s.name, date: d, linked: !!s.user_id, linkedOn: s.linked_on, mark: mark?.status ?? null,
+    auto: dayState({ linked: linkedOn(s, d), date: d, today: todayIST(), kinds }),
+    state: dayState({ linked: linkedOn(s, d), date: d, today: todayIST(), mark: mark?.status, kinds }),
     work,
   })
 })
@@ -985,9 +986,10 @@ adminCommunityRouter.patch('/community/staff/:id', async (req, res) => {
   const s = await one(
     `UPDATE cf_staff SET name = COALESCE($2, name), role = COALESCE($3, role), phone = COALESCE($4, phone), salary_paise = COALESCE($5, salary_paise),
        joined_on = COALESCE($6, joined_on), left_on = CASE WHEN $7 THEN $8 ELSE left_on END,
+       linked_on = CASE WHEN NOT $9 THEN linked_on WHEN $10::text IS NULL THEN NULL WHEN user_id IS NULL THEN $11::date ELSE linked_on END,
        user_id = CASE WHEN $9 THEN $10 ELSE user_id END WHERE id = $1 RETURNING id`,
     [req.params.id, b.name ?? null, b.role ?? null, b.phone ?? null, b.salaryPaise ?? null, b.joinedOn ?? null, b.leftOn !== undefined, b.leftOn ?? null,
-      b.userId !== undefined, b.userId || null],
+      b.userId !== undefined, b.userId || null, todayIST()],
   )
   if (!s) throw notFound('Staff member not found')
   noContent(res)
