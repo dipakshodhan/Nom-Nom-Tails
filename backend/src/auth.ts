@@ -6,8 +6,10 @@ import { one } from './db.js'
 import { unauthorized } from './http.js'
 
 /** Admin sections a staff login can be given. Owners (ADMIN) always have all of them. */
-export const STAFF_AREAS = ['orders', 'kitchen', 'delivery', 'cf_production', 'cf_packing', 'cf_delivery'] as const
+export const STAFF_AREAS = ['orders', 'kitchen', 'delivery', 'cf_production', 'cf_packing', 'cf_delivery', 'manager'] as const
 export type StaffArea = (typeof STAFF_AREAS)[number]
+/** A manager also opens the kitchen, community production and the full packing sheet (plus MANAGER_ROUTES). */
+export const MANAGER_IMPLIES: StaffArea[] = ['kitchen', 'cf_production', 'cf_packing']
 
 export interface AuthUser {
   id: string
@@ -64,6 +66,9 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   if (!user || !user.is_active) throw unauthorized()
   // A password reset signs the account out everywhere else.
   if (version !== (user.session_version ?? 0)) throw unauthorized()
+  if (user.role === 'STAFF' && user.staff_access?.includes('manager')) {
+    user.staff_access = [...new Set([...user.staff_access, ...MANAGER_IMPLIES])]
+  }
   req.user = user
   next()
 }

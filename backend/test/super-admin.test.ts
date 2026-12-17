@@ -139,6 +139,27 @@ describe('super admin', () => {
     assert.equal((await request(app).patch(`/api/admin/staff/${sid}`).set(auth(tok)).send({ email: 'x@example.com' })).status, 403)
   })
 
+  test('a manager runs purchasing, stock, kitchen and community planning, but no orders or money', async () => {
+    const r = await request(app).post('/api/admin/staff').set(auth(t.dipak)).send({ name: 'Priya', email: 'priya@example.com', password: 'manager-pass', access: ['manager'] })
+    assert.equal(r.status, 201, JSON.stringify(r.body))
+    assert.deepEqual(r.body.data.access, ['manager'])
+    const tok = (await login('priya@example.com', 'manager-pass')).body.data.token
+    const me = (await request(app).get('/api/admin/me').set(auth(tok))).body.data
+    for (const a of ['manager', 'kitchen', 'cf_production', 'cf_packing']) assert.ok(me.access.includes(a), a)
+    const get = async (path: string) => (await request(app).get(`/api/admin${path}`).set(auth(tok))).status
+    for (const path of ['/kitchen', '/deliveries', '/runners', '/purchases', '/suppliers', '/stock', '/community/calendar', '/community/feeders',
+      '/community/routes', '/community/purchasing', '/community/recipes', '/community/production', '/community/packing']) {
+      assert.equal(await get(path), 200, path)
+    }
+    for (const path of ['/orders', '/payments', '/sales', '/stats', '/accounts/summary', '/money', '/community/bills', '/community/payroll',
+      '/community/dashboard', '/staff', '/users/x', '/subscriptions']) {
+      assert.equal(await get(path), 403, path)
+    }
+    // Can add a supplier; can't make logins.
+    assert.equal((await request(app).post('/api/admin/suppliers').set(auth(tok)).send({ name: 'Chicken Mart' })).status < 300, true)
+    assert.equal((await request(app).post('/api/admin/staff').set(auth(tok)).send({ name: 'X', email: 'x@example.com', password: 'xxxxxxxx', access: ['manager'] })).status, 403)
+  })
+
   test("the super admin's own access can't be removed", async () => {
     for (const body of [{ kind: 'STAFF', access: ['orders'] }, { isActive: false }]) {
       assert.equal((await request(app).patch(`/api/admin/staff/${id.dipak}`).set(auth(t.dipak)).send(body)).status, 403)

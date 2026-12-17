@@ -1,6 +1,6 @@
 // Nom Nom Tails admin app. Plain JavaScript modules talking to this same API under /api/admin.
 // Pages live in views/*.js; lib.js has the shared helpers.
-import { $, $$, api, canOpen, esc, getToken, icon, isOwner, setMe, setRerender, setToken, toast, whenSignedOut } from './lib.js'
+import { $, $$, api, canOpen, esc, getToken, icon, isManager, isOwner, setMe, setRerender, setToken, toast, whenSignedOut } from './lib.js'
 import { today } from './views/today.js'
 import { orders } from './views/orders.js'
 import { kitchen } from './views/kitchen.js'
@@ -37,9 +37,9 @@ import { showOrder } from './views/orders.js'
 const PAGES = [
   { id: 'today', label: 'Today', icon: 'home', group: 'Daily', tab: true, render: today },
   { id: 'orders', label: 'Orders', icon: 'orders', group: 'Daily', tab: true, area: 'orders', render: orders },
-  { id: 'kitchen', label: 'Kitchen', icon: 'bowl', group: 'Daily', tab: true, area: 'kitchen', render: kitchen },
-  { id: 'deliveries', label: 'Deliveries', icon: 'truck', group: 'Daily', tab: true, area: 'delivery', render: deliveries },
-  { id: 'runners', label: 'Where are my runners', short: 'Runners', icon: 'pin', group: 'Daily', render: runnersPage },
+  { id: 'kitchen', label: 'Kitchen', icon: 'bowl', group: 'Daily', tab: true, area: ['kitchen', 'manager'], render: kitchen },
+  { id: 'deliveries', label: 'Deliveries', icon: 'truck', group: 'Daily', tab: true, area: ['delivery', 'manager'], render: deliveries },
+  { id: 'runners', label: 'Where are my runners', short: 'Runners', icon: 'pin', group: 'Daily', area: 'manager', render: runnersPage },
   { id: 'payments', label: 'Payments', icon: 'card', group: 'Daily', render: payments },
   { id: 'subscriptions', label: 'Subscriptions', icon: 'calendar', group: 'Customers', render: subscriptions },
   { id: 'customers', label: 'Customers', icon: 'users', group: 'Customers', render: customers },
@@ -49,20 +49,20 @@ const PAGES = [
   { id: 'announce', label: 'Announce', icon: 'bell', group: 'Grow', render: announce },
   { id: 'seo', label: 'SEO & sharing', short: 'SEO', icon: 'globe', group: 'Grow', render: seo },
   // Community dog food: its own section, separate from website orders. Staff get production / packing / their own deliveries.
-  { id: 'cf-production', label: 'Production', icon: 'bowl', group: 'Community food', tab: 'staff', cfTab: true, area: 'cf_production', render: cfProduction },
-  { id: 'cf-packing', label: 'Packing & delivery', short: 'Packing', icon: 'truck', group: 'Community food', tab: 'staff', cfTab: true, area: ['cf_packing', 'cf_delivery'], render: cfPacking },
-  { id: 'cf-calendar', label: 'Calendar', icon: 'calendar', group: 'Community food', cfTab: true, render: cfCalendar },
-  { id: 'cf-new-month', label: 'New month', icon: 'check', group: 'Community food', render: cfNewMonth },
-  { id: 'cf-customers', label: 'Customers', icon: 'users', group: 'Community food', cfTab: true, render: cfFeeders },
-  { id: 'cf-routes', label: 'Delivery routes', short: 'Routes', icon: 'pin', group: 'Community food', render: cfRoutes },
+  { id: 'cf-production', label: 'Production', icon: 'bowl', group: 'Community food', tab: 'staff', cfTab: true, area: ['cf_production', 'manager'], render: cfProduction },
+  { id: 'cf-packing', label: 'Packing & delivery', short: 'Packing', icon: 'truck', group: 'Community food', tab: 'staff', cfTab: true, area: ['cf_packing', 'cf_delivery', 'manager'], render: cfPacking },
+  { id: 'cf-calendar', label: 'Calendar', icon: 'calendar', group: 'Community food', cfTab: true, area: 'manager', render: cfCalendar },
+  { id: 'cf-new-month', label: 'New month', icon: 'check', group: 'Community food', area: 'manager', render: cfNewMonth },
+  { id: 'cf-customers', label: 'Customers', icon: 'users', group: 'Community food', cfTab: true, area: 'manager', render: cfFeeders },
+  { id: 'cf-routes', label: 'Delivery routes', short: 'Routes', icon: 'pin', group: 'Community food', area: 'manager', render: cfRoutes },
   { id: 'cf-bills', label: 'Bills & payments', short: 'Bills', icon: 'rupee', group: 'Community food', render: cfBills },
-  { id: 'cf-purchasing', label: 'Purchasing & stock', short: 'Buying', icon: 'cart', group: 'Community food', render: cfPurchasing },
-  { id: 'cf-recipes', label: 'Recipes & costs', short: 'Recipes', icon: 'layers', group: 'Community food', render: cfRecipes },
+  { id: 'cf-purchasing', label: 'Purchasing & stock', short: 'Buying', icon: 'cart', group: 'Community food', area: 'manager', render: cfPurchasing },
+  { id: 'cf-recipes', label: 'Recipes & costs', short: 'Recipes', icon: 'layers', group: 'Community food', area: 'manager', render: cfRecipes },
   { id: 'cf-staff', label: 'Staff & payroll', short: 'Payroll', icon: 'staff', group: 'Community food', render: cfPayroll },
   { id: 'cf-dashboard', label: 'Dashboard', icon: 'chart', group: 'Community food', render: cfDashboard },
   { id: 'accounts', label: 'Accounts', icon: 'book', group: 'Money & stock', render: accounts },
-  { id: 'purchases', label: 'Purchasing', icon: 'cart', group: 'Money & stock', render: purchases },
-  { id: 'stock', label: 'Stock', icon: 'archive', group: 'Money & stock', render: stock },
+  { id: 'purchases', label: 'Purchasing', icon: 'cart', group: 'Money & stock', area: 'manager', render: purchases },
+  { id: 'stock', label: 'Stock', icon: 'archive', group: 'Money & stock', area: 'manager', render: stock },
   { id: 'products', label: 'Dishes', icon: 'box', group: 'Menu & setup', render: products },
   { id: 'plans', label: 'Meal plans', icon: 'layers', group: 'Menu & setup', render: plans },
   { id: 'areas', label: 'Delivery areas', short: 'Areas', icon: 'pin', group: 'Menu & setup', render: pincodes },
@@ -225,7 +225,7 @@ async function start() {
   }
   setMe(me)
   // Staff get bigger text and tabs everywhere (simple staff screens).
-  document.body.classList.toggle('staff', !isOwner())
+  document.body.classList.toggle('staff', !isOwner() && !isManager())
   buildNav()
   const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? (me.isSuperAdmin ? 'Super admin' : 'Owner') : 'Staff'}</small>`
   $('#who').innerHTML = who

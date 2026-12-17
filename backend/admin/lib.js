@@ -18,6 +18,8 @@ let me = { role: 'ADMIN', access: [] }
 export const setMe = (m) => { me = m }
 export const getMe = () => me
 export const isOwner = () => me.role === 'ADMIN'
+/** A manager staff login: purchasing, stock, kitchen and community planning, with the full (not simple) screens. */
+export const isManager = () => !isOwner() && (me.access || []).includes('manager')
 /** The one owner who controls logins and access. */
 export const isSuperAdmin = () => isOwner() && !!me.isSuperAdmin
 export const canOpen = (area) => (area === 'super' ? isSuperAdmin() : isOwner() || (me.access || []).includes(area))

@@ -1,31 +1,50 @@
 // Staff logins: only the super admin sees this page. They add owners (everything except this page)
-// and staff, whose access is split in two: home pet food (Orders, Kitchen, Delivery) and community dog
-// food (production, packing, runner). Every field of a login (name, email, phone, password, access) can be edited.
+// and staff, who get one or more roles: home pet food cook, community food cook, packer, runner (own
+// route: community drops + home pet food orders on it) and orders desk. Every field of a login (name, email, phone, password, access) can be edited.
 import { api, empty, esc, getMe, icon, openForm, pageHead, refresh, save, toast, view } from '../lib.js'
 
-/** The two halves of the business. A staff login can have either, or both. */
+/**
+ * Staff roles. Each role is one access key the server checks (see STAFF_ROUTES in adminStaff.ts).
+ * A login can have any mix, e.g. a runner who also packs.
+ */
 const GROUPS = [
   {
-    key: 'pet', label: 'Home pet food', short: 'Pet food', emoji: '🐶',
+    key: 'manage', label: 'Management',
     areas: [
-      { value: 'orders', label: 'Orders', note: 'see and update orders, notes and payments' },
-      { value: 'kitchen', label: 'Kitchen', note: 'kitchen sheet and recipe cards' },
-      { value: 'delivery', label: 'Delivery', note: 'delivery run: on the way, delivered' },
+      { value: 'manager', emoji: '🧭', label: 'Manager', note: 'purchasing, suppliers and stock, kitchen and delivery sheets, runners map, community food planning (calendar, customers, routes, packing, recipes); no orders or money pages' },
     ],
   },
   {
-    key: 'cf', label: 'Community dog food', short: 'Community food', emoji: '🐾',
+    key: 'cook', label: 'Cooking',
     areas: [
-      { value: 'cf_production', label: 'Cooking', note: 'production sheet and vessel recipe' },
-      { value: 'cf_packing', label: 'Packing', note: 'packing sheet for every route, tick deliveries' },
-      { value: 'cf_delivery', label: 'Runner', note: 'only the drops you give them, tick delivered' },
+      { value: 'kitchen', emoji: '🍳', label: 'Home pet food cook', note: 'kitchen sheet and recipes for furbaby orders' },
+      { value: 'cf_production', emoji: '🍲', label: 'Community food cook', note: 'production sheet and vessel recipes for streeties' },
+    ],
+  },
+  {
+    key: 'run', label: 'Packing and delivery',
+    areas: [
+      { value: 'cf_packing', emoji: '📦', label: 'Packer', note: 'packs the bags for every route' },
+      { value: 'cf_delivery', emoji: '🛵', label: 'Runner', note: 'their own route only: community drops and home pet food orders on that route, photo, delivered' },
+      // Old role: home pet food orders now sit on the route they fit, so the Runner delivers them.
+      // Shown only on logins that still have it, so the owner can untick it.
+      { value: 'delivery', emoji: '🚚', label: 'Home deliveries list (old)', note: 'every home pet food delivery of the day; untick and use Runner instead', old: true },
+    ],
+  },
+  {
+    key: 'office', label: 'Office',
+    areas: [
+      { value: 'orders', emoji: '📋', label: 'Orders desk', note: 'home pet food orders, invoices and payments' },
     ],
   },
 ]
-const groupOptions = (g) => g.areas.map((a) => ({ value: a.value, label: `${a.label}: ${a.note}` }))
+const ROLES = GROUPS.flatMap((g) => g.areas)
+const groupOptions = (g, current) => g.areas
+  .filter((a) => !a.old || current.includes(a.value))
+  .map((a) => ({ value: a.value, label: `${a.emoji} ${a.label}: ${a.note}` }))
 /** Form fields: one tick list per half, so pet food and community food access are set separately. */
 const accessFields = (current) => GROUPS.map((g) => ({
-  name: `access_${g.key}`, label: `${g.emoji} ${g.label}`, type: 'checks', options: groupOptions(g),
+  name: `access_${g.key}`, label: g.label, type: 'checks', options: groupOptions(g, current),
   value: current.filter((a) => g.areas.some((x) => x.value === a)),
 }))
 const accessOf = (v) => GROUPS.flatMap((g) => v[`access_${g.key}`] ?? [])
@@ -35,7 +54,7 @@ const formBody = (v) => {
   return body
 }
 const KINDS = [
-  { value: 'STAFF', label: 'Staff: only the sections ticked below' },
+  { value: 'STAFF', label: 'Staff: only the roles ticked below' },
   { value: 'OWNER', label: 'Owner: everything except Staff logins' },
 ]
 const kindOf = (u) => (u.role === 'ADMIN' ? 'OWNER' : 'STAFF')
@@ -56,10 +75,7 @@ function loginCard(u, me) {
     ? '<span class="pill orange">Super admin</span>'
     : u.role === 'ADMIN'
       ? '<span class="pill on">Everything except logins</span>'
-      : GROUPS.map((g) => {
-        const has = g.areas.filter((a) => u.access.includes(a.value))
-        return has.length ? `<span class="pill on">${g.emoji} ${esc(g.short)}: ${has.map((a) => esc(a.label)).join(', ')}</span>` : ''
-      }).join(' ')
+      : ROLES.filter((a) => u.access.includes(a.value)).map((a) => `<span class="pill on">${a.emoji} ${esc(a.label)}</span>`).join(' ')
   return `<div class="item ${u.isActive ? '' : 'done'}">
     <div class="item-top"><div><h3>${esc(u.name)}${you}${off}</h3>
       <span class="item-sub">${esc(u.email)}${u.phone ? ` · ${esc(u.phone)}` : ''}</span></div></div>
@@ -78,9 +94,9 @@ export async function staff() {
         <li><span><b>Super admin</b> (you): everything, plus this page</span></li>
         <li><span><b>Owner</b>: everything except this page</span></li>
       </ul>
-      ${GROUPS.map((g) => `<p style="margin:12px 0 4px"><b>${g.emoji} ${g.label} staff</b></p>
-      <ul class="item-lines" style="margin:0">${g.areas.map((a) => `<li><span><b>${a.label}</b>: ${a.note}</span></li>`).join('')}</ul>`).join('')}
-      <p class="muted" style="margin:10px 0 0">Pet food staff never see community food, and community food staff never see pet food orders, unless you tick both.</p>
+      ${GROUPS.map((g) => `<p style="margin:12px 0 4px"><b>${g.label}</b></p>
+      <ul class="item-lines" style="margin:0">${g.areas.filter((a) => !a.old).map((a) => `<li><span>${a.emoji} <b>${a.label}</b>: ${a.note}</span></li>`).join('')}</ul>`).join('')}
+      <p class="muted" style="margin:10px 0 0">Home pet food orders (paid in advance) go on the route they fit, so the Runner of that route delivers them. Tick more than one role for someone who does more than one job, for example Runner and Packer. Each person sees only the screens of the roles you tick.</p>
       <p class="muted" style="margin:10px 0 0">Everyone signs in at this same admin page with the email and password you set. Staff see customer names, but can't open customer pages, sales, payments or settings.</p></div>
     <div class="section-title"><h2>Owners</h2><span class="muted">full access</span></div>
     <div class="list">${owners.map((u) => loginCard(u, me)).join('')}</div>
@@ -94,7 +110,7 @@ export async function staff() {
       { name: 'phone', label: 'Phone (optional)', type: 'tel', inputmode: 'tel' },
       { name: 'password', label: 'Password (at least 8 characters)', type: 'text', required: true, help: 'Share it with them in person or on WhatsApp. You can reset it any time.' },
       { name: 'kind', label: 'Type of login', type: 'select', options: KINDS, value: 'STAFF' },
-      { type: 'section', label: 'What a staff login can open' },
+      { type: 'section', label: 'Roles (tick one or more)' },
       ...accessFields([]),
     ], 'Create login')
     if (!v) return
@@ -113,7 +129,7 @@ export async function staff() {
       { name: 'password', label: 'New password (leave empty to keep the current one)', type: 'text', help: 'A new password signs them out on every phone.' },
       ...(u.isSuperAdmin ? [] : [
         { name: 'kind', label: 'Type of login', type: 'select', options: KINDS, value: kindOf(u) },
-        { type: 'section', label: 'What a staff login can open' },
+        { type: 'section', label: 'Roles (tick one or more)' },
         ...accessFields(u.role === 'STAFF' ? u.access : []),
       ]),
     ])
