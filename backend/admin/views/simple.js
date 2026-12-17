@@ -33,11 +33,14 @@ const gramsText = (g, unit) => {
   return g >= 1000 ? `${kgText(g / 1000)} kg` : `${Math.round(g)} g`
 }
 
+/** There is no chicken-wing emoji, so wing tips get a small drawn one in the same style. */
+const WING_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -1 66 66" width="1em" height="1em" class="s-ico" aria-hidden="true"><path d="M42 40 61 24 50 52z" fill="#C4621F" stroke="#A9521A" stroke-width="3" stroke-linejoin="round"/><path d="M15 16 25 42 45 46" fill="none" stroke="#A9521A" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 16 25 42 45 46" fill="none" stroke="#DE8130" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 18 20 40M28 37l14 3" fill="none" stroke="#F5B66C" stroke-width="3.5" stroke-linecap="round"/><circle cx="8" cy="5.5" r="4" fill="#FFF3DD" stroke="#D8C3A0" stroke-width="1.2"/><circle cx="4.5" cy="9.5" r="3.6" fill="#FFF3DD" stroke="#D8C3A0" stroke-width="1.2"/><path d="M7 9l4 5" stroke="#FFF3DD" stroke-width="4.5" stroke-linecap="round"/><path d="M17 28l2-1M33 46l1 2M38 47l1 2" stroke="#A9521A" stroke-width="1.8" stroke-linecap="round"/></svg>'
+
 /** A picture for an ingredient, so the name doesn't have to be read. */
 export function foodEmoji(name) {
   const n = String(name).toLowerCase()
   const pick = [
-    [/water/, '💧'], [/chicken|meat|mutton/, '🍗'], [/egg/, '🥚'], [/fish/, '🐟'], [/rice/, '🍚'], [/pumpkin/, '🎃'],
+    [/water/, '💧'], [/wing/, WING_ICON], [/chicken|meat|mutton/, '🍗'], [/egg/, '🥚'], [/fish/, '🐟'], [/rice/, '🍚'], [/pumpkin/, '🎃'],
     [/carrot/, '🥕'], [/spinach|greens|palak|leaf|beans/, '🥬'], [/sweet potato/, '🍠'], [/potato/, '🥔'], [/oil|ghee/, '🫗'],
     [/turmeric|haldi|salt|spice|powder|calcium|supplement/, '🧂'], [/curd|milk|paneer/, '🥛'], [/ragi|oats|millet|dal|lentil/, '🌾'], [/veg/, '🥦'],
   ]
