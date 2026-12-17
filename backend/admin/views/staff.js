@@ -9,6 +9,12 @@ import { api, empty, esc, getMe, icon, openForm, pageHead, refresh, save, toast,
  */
 const GROUPS = [
   {
+    key: 'manage', label: 'Management',
+    areas: [
+      { value: 'manager', emoji: '🧭', label: 'Manager', note: 'purchasing and stock, kitchen and community food planning (calendar, routes, recipes); no orders, payments or accounts' },
+    ],
+  },
+  {
     key: 'cook', label: 'Cooking',
     areas: [
       { value: 'kitchen', emoji: '🍳', label: 'Home pet food cook', note: 'kitchen sheet and recipes for furbaby orders' },
