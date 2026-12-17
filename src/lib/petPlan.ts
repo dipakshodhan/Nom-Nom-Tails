@@ -1,4 +1,5 @@
-import type { Activity, Allergen, MealPlan, Pet, PetInput } from '../types'
+import type { Activity, Allergen, DishSize, MealPlan, Pet, PetInput, PortionStyle, Product } from '../types'
+import { dayPrice, deliveryPerDay, sizeForWeight } from './sizing'
 
 export const ALLERGEN_LABELS: Record<Allergen, string> = {
   chicken: 'Chicken',
@@ -68,15 +69,44 @@ export function mealsPerDay(ageMonths: number) {
   return ageMonths < 6 ? 3 : 2
 }
 
-/** Allergens a plan's dishes contain, from the ticked allergens and from the dish names. */
-export function planAllergens(plan: MealPlan): Set<Allergen> {
+/** Allergens in a list of dishes, from the ticked allergens and from the dish names. */
+function allergensIn(dishes: { name: string; description?: string; allergens?: Allergen[] }[]): Set<Allergen> {
   const found = new Set<Allergen>()
-  for (const d of plan.dishes) {
+  for (const d of dishes) {
     for (const a of d.allergens ?? []) found.add(a)
     const text = `${d.name} ${d.description ?? ''}`
     for (const [a, re] of Object.entries(NAME_HINTS) as [Allergen, RegExp][]) if (re.test(text)) found.add(a)
   }
   return found
+}
+
+/** Allergens a plan's dishes contain, from the ticked allergens and from the dish names. */
+export function planAllergens(plan: MealPlan): Set<Allergen> {
+  return allergensIn(plan.dishes)
+}
+
+/** A dish sized by the dog's weight (EasyBase), in the size that fits this dog. */
+export interface DishPick {
+  product: Product
+  size: DishSize
+  style: PortionStyle
+  meals: number
+  gramsPerMeal: number
+  /** One day's food plus delivery, paise (the price customers see). */
+  perDay: number
+}
+
+/** The size, style and price of a sized dish for this weight, or null when the dog is heavier than every size. */
+export function pickDishSize(product: Product, weightKg: number): DishPick | null {
+  const s = product.sizing
+  if (!s) return null
+  const size = sizeForWeight(s, weightKg)
+  if (!size) return null
+  const style = s.styles.map((x) => x.id).find((id) => size.options[id]) ?? (Object.keys(size.options)[0] as PortionStyle | undefined)
+  const option = style ? size.options[style] : undefined
+  if (!style || !option) return null
+  const meals = s.mealsPerDay
+  return { product, size, style, meals, gramsPerMeal: Math.round(option.grams), perDay: (dayPrice(s, size, style, 0, meals) ?? 0) + deliveryPerDay(s) }
 }
 
 export interface Recommendation {
@@ -85,30 +115,53 @@ export interface Recommendation {
   meals: number
   /** True when the portion uses DEFAULT_KCAL_PER_100G because the dishes don't list calories. */
   estimatedDensity: boolean
+  /** Our pick: a dish sized by weight (the main way to buy), else a meal plan. */
+  dish: DishPick | null
   plan: MealPlan | null
-  /** Plans that contain something the pet is allergic to, with what. */
-  avoid: { plan: MealPlan; allergens: Allergen[] }[]
+  /** Dishes and plans that contain something the pet is allergic to, with what. */
+  avoid: { id: string; name: string; allergens: Allergen[] }[]
+  /** Why nothing fits: the dog is heavier than every size, or every dish has an allergen. */
+  noFit: 'allergy' | 'size' | null
+  /** The heaviest dog our sized dishes are made for (kg), for the "too big" message. */
+  biggestKg: number | null
 }
 
-export function recommend(pet: PetInput | Pet, plans: MealPlan[], density?: (plan: MealPlan) => number | null): Recommendation {
+export function recommend(
+  pet: PetInput | Pet,
+  plans: MealPlan[],
+  density?: (plan: MealPlan) => number | null,
+  sizedDishes: Product[] = [],
+): Recommendation {
   const allergies = new Set(pet.allergies)
-  const scored = plans.map((plan) => {
-    const conflicts = [...planAllergens(plan)].filter((a) => allergies.has(a))
-    return { plan, conflicts }
-  })
+  const conflictsOf = (found: Set<Allergen>) => [...found].filter((a) => allergies.has(a))
+  const scored = plans.map((plan) => ({ plan, conflicts: conflictsOf(planAllergens(plan)) }))
   const safe = scored.filter((s) => s.conflicts.length === 0).map((s) => s.plan)
   // A pet's plan, not a community-dog plan, when there's a choice.
   const isCommunity = (p: MealPlan) => /community|streetie/i.test(`${p.name} ${p.dishes.map((d) => d.name).join(' ')}`)
-  const plan = safe.find((p) => !isCommunity(p)) ?? safe[0] ?? null
+
+  // Dishes sized by the dog's weight come first: they are what customers buy (the meal plan list can be empty).
+  const dishes = sizedDishes.filter((p) => p.isActive && p.sizing && !p.isCommunityMeal)
+  const dishScored = dishes.map((product) => ({ product, conflicts: conflictsOf(allergensIn([product])) }))
+  const fits = dishScored.filter((d) => d.conflicts.length === 0).map((d) => pickDishSize(d.product, pet.weightKg))
+  const dish = fits.find((d) => d != null) ?? null
+  const plan = dish ? null : (safe.find((p) => !isCommunity(p)) ?? safe[0] ?? null)
 
   const kcal = dailyCalories(pet)
   const kcalPer100g = (plan && density?.(plan)) || DEFAULT_KCAL_PER_100G
+  const avoid = [
+    ...dishScored.filter((d) => d.conflicts.length > 0).map((d) => ({ id: d.product.id, name: d.product.name, allergens: d.conflicts })),
+    ...scored.filter((s) => s.conflicts.length > 0).map((s) => ({ id: s.plan.id, name: s.plan.name, allergens: s.conflicts })),
+  ]
+  const tooBig = dishScored.some((d) => d.conflicts.length === 0) && !dish
   return {
     kcal,
-    grams: Math.round((kcal / kcalPer100g) * 10) * 10,
-    meals: mealsPerDay(pet.ageMonths),
-    estimatedDensity: !(plan && density?.(plan)),
+    grams: dish ? dish.gramsPerMeal * dish.meals : Math.round((kcal / kcalPer100g) * 10) * 10,
+    meals: dish ? dish.meals : mealsPerDay(pet.ageMonths),
+    estimatedDensity: !dish && !(plan && density?.(plan)),
+    dish,
     plan,
-    avoid: scored.filter((s) => s.conflicts.length > 0).map((s) => ({ plan: s.plan, allergens: s.conflicts })),
+    avoid,
+    noFit: dish || plan ? null : tooBig ? 'size' : avoid.length ? 'allergy' : null,
+    biggestKg: dishes.length ? Math.max(...dishes.flatMap((p) => p.sizing!.sizes.map((x) => x.maxWeightKg))) : null,
   }
 }
