@@ -145,7 +145,7 @@ describe('delivery photos', () => {
     assert.deepEqual(Object.values((await packing('ravi')).routePack), [{ done: 2, total: 2 }])
   })
 
-  test('the server holds Delivered until the bag is packed at today\'s kg and the photo is sent on WhatsApp', async () => {
+  test('the server holds Delivered until the bag is packed at today\'s kg and has a photo (WhatsApp is optional)', async () => {
     const owner = auth(tokens.owner)
     const route = (await request(app).get('/api/admin/community/routes').set(owner)).body.data
     const item = (await request(app).get('/api/admin/community/feeders').set(owner)).body.data.items[0].id
@@ -161,11 +161,7 @@ describe('delivery photos', () => {
     assert.equal(t1.status, 400)
     assert.match(t1.body.error.message, /not packed/)
     assert.equal((await packAt(5)).status, 204)
-    const t2 = await tick('ravi', spot)
-    assert.equal(t2.status, 400)
-    assert.match(t2.body.error.message, /WhatsApp/)
-    const photo = (await packing('ravi')).drops.find((d: any) => d.spotId === spot).photo
-    assert.equal((await request(app).post(`/api/admin/delivery-photos/${photo.id}/sent`).set(auth(tokens.ravi))).status, 204)
+    // The customer has a phone, but the photo need not be sent before Delivered.
     assert.equal((await tick('ravi', spot)).status, 204)
     // Once Delivered the customer has the link: a new photo would break it, so staff can't retake.
     const retake = await snap('ravi', spot)

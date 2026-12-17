@@ -1003,7 +1003,6 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; flex: none; background: #fff; }
 .s-done-row > span { flex: 1; }
 img.broken { visibility: hidden; }
-.s-next-lock { margin: 12px 0 4px; background: #f1ebe6; color: var(--cocoa); border-radius: 16px; padding: 12px 14px; font-size: 18px; font-weight: 800; text-align: center; }
 .s-wait-pack { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; background: var(--warn-bg); border: 3px dashed #f1c46b; border-radius: 20px; padding: 14px; }
 .s-wait-pack b { display: block; font: 800 21px/1.25 var(--display); color: var(--cocoa); }
 .s-wait-pack span { display: block; font-size: 17px; font-weight: 700; color: var(--muted); margin: 4px 0 10px; }
@@ -1050,3 +1049,11 @@ img.broken { visibility: hidden; }
 .done-bar p { margin: 2px 0 0; color: #f6e3d3; font-size: 13.5px; }
 .callout .act { margin-left: auto; flex: none; }
 @media (max-width: 700px) { .nl { grid-template-columns: 1fr; gap: 10px; } .wk7, .wkh { grid-template-columns: repeat(7, 1fr); } }
+
+/* Whole route for runners: optional WhatsApp, finished route */
+.s-opt.wa { display: flex; align-items: center; gap: 10px; background: #fff; color: #17804a; border: 3px solid #1f9d55; border-radius: 16px; min-height: 60px; padding: 8px 14px; margin-bottom: 12px; text-decoration: none; }
+.s-opt.wa span { font-size: 26px; line-height: 1; }
+.s-opt.wa b { font-size: 18px; font-weight: 800; }
+.s-opt.wa small { margin-left: auto; font-size: 14px; font-weight: 700; color: var(--muted); text-align: right; }
+.s-route-done { background: var(--ok-bg); color: var(--ok); border-radius: 16px; padding: 14px; font-size: 19px; font-weight: 800; text-align: center; margin-bottom: 12px; }
+
