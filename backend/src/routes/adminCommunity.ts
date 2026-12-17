@@ -1014,6 +1014,20 @@ adminCommunityRouter.put('/community/attendance', async (req, res) => {
   }
   noContent(res)
 })
+/** The owner's final pay for a person's month (null = use the app's figure again). */
+adminCommunityRouter.put('/community/final-pay', async (req, res) => {
+  const b = parse(z.object({ staffId: z.string(), month, amountPaise: paise.nullable(), notes: text(200).default('') }), req.body)
+  if (!(await one('SELECT 1 FROM cf_staff WHERE id = $1', [b.staffId]))) throw badRequest('Pick the staff member')
+  if (b.amountPaise === null) await query('DELETE FROM cf_staff_final_pay WHERE staff_id = $1 AND month = $2', [b.staffId, b.month])
+  else {
+    await query(
+      `INSERT INTO cf_staff_final_pay (staff_id, month, amount_paise, notes) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (staff_id, month) DO UPDATE SET amount_paise = EXCLUDED.amount_paise, notes = EXCLUDED.notes, set_at = now()`,
+      [b.staffId, b.month, b.amountPaise, b.notes],
+    )
+  }
+  noContent(res)
+})
 adminCommunityRouter.post('/community/staff-payments', async (req, res) => {
   const b = parse(
     z.object({ staffId: z.string(), month, paidOn: entryDate, amountPaise: paise.refine((v) => v > 0, 'Enter the amount'), kind: z.enum(['ADVANCE', 'SALARY']).default('SALARY'), notes: text(200).default('') }),
