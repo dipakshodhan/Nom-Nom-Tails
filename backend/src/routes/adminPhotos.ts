@@ -209,26 +209,12 @@ export async function packedOn(d: string) {
 export async function requirePhoto(req: Request, k: StopKind, ref: string, d: string | null) {
   if (req.user!.role === 'ADMIN') return
   if (k === 'order' && (req.user!.staff_access as string[]).includes('orders')) return
-  const row = await one<{ sent_at: Date | null }>(
-    `SELECT sent_at FROM delivery_photos WHERE kind = $1 AND ref = $2 AND ($3::date IS NULL OR day = $3::date) ORDER BY taken_at DESC LIMIT 1`,
+  const row = await one(
+    `SELECT 1 FROM delivery_photos WHERE kind = $1 AND ref = $2 AND ($3::date IS NULL OR day = $3::date) ORDER BY taken_at DESC LIMIT 1`,
     [k, ref, d],
   )
+  // Sending the photo to the customer on WhatsApp is optional (Dipak, 2026-12-17); the photo itself is not.
   if (!row) throw badRequest('Take a photo of the delivery first, then tap Delivered.')
-  // When the customer has a phone number, the photo must also go to them on WhatsApp first.
-  if (!row.sent_at && (await customerPhone(k, ref)).replace(/\D/g, '').length >= 10) {
-    throw badRequest('Send the photo to the customer on WhatsApp first, then tap Delivered.')
-  }
-}
-
-/** The number the staff screen sends the WhatsApp message to ('' when there is none). */
-async function customerPhone(k: StopKind, ref: string) {
-  const row =
-    k === 'cf'
-      ? await one(`SELECT COALESCE(NULLIF(s.phone, ''), a.phone) AS phone FROM cf_spots s JOIN cf_accounts a ON a.id = s.account_id WHERE s.id = $1`, [ref])
-      : k === 'order'
-        ? await one(`SELECT COALESCE(NULLIF(u.phone, ''), o.address->>'phone') AS phone FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1`, [ref])
-        : await one(`SELECT u.phone FROM subscriptions s JOIN users u ON u.id = s.user_id WHERE s.id = $1`, [ref])
-  return String(row?.phone ?? '')
 }
 
 /** Staff can't tick a community drop delivered until its bag is packed at today's kg. */
