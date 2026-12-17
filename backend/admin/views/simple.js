@@ -320,20 +320,16 @@ const waText = (photo, cf, name) => {
     ? `🐾 Nom Nom Tails: today's food for the streeties at ${name} was dropped off at ${time}. Photo: ${photoLink(photo)}\nThank you for feeding them! 💛`
     : `🐾 Nom Nom Tails: your furbaby's fresh meal was delivered at ${time}. Photo: ${photoLink(photo)}\nEnjoy! 💛`
 }
-/** Step 2: send the photo to the customer on WhatsApp (no number: the office is told instead). */
+/** Optional: send the photo to the customer on WhatsApp (Dipak: only if needed). No number: nothing to send. */
 const waStep = (photo, phone, text) => {
-  if (!photo) return ''
-  if (!phoneDigits(phone)) return `<div class="s-wait small">📵 ${esc(t('noPhoneTell'))}</div>`
+  if (!photo || !phoneDigits(phone)) return ''
   if (photo.sentAt) return `<div class="s-sent">✅ ${esc(t('sentWa'))}<a class="s-undo" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener" data-wa="${esc(photo.id)}">↻ ${esc(t('sendAgain'))}</a></div>`
-  return `<a class="s-main wa" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener" data-wa="${esc(photo.id)}"><span aria-hidden="true">💬</span>${esc(t('sendWa'))}<small>${esc(t('sendWaNote'))}</small></a>`
+  return `<a class="s-opt wa" href="${esc(waLink(phone, text))}" target="_blank" rel="noopener" data-wa="${esc(photo.id)}"><span aria-hidden="true">💬</span><b>${esc(t('sendWa'))}</b><small>${esc(t('ifNeeded'))}</small></a>`
 }
-/** Step 3: Delivered, greyed out until the photo is taken and sent. */
-const deliveredBtn = (photo, attrs, phone) => (!photo
+/** Last step: Delivered, greyed out until the photo is taken. */
+const deliveredBtn = (photo, attrs) => (!photo
   ? `<button type="button" class="s-main ok" disabled>📷 ${esc(t('photoFirst'))}</button>`
-  : phoneDigits(phone) && !photo.sentAt
-    ? `<button type="button" class="s-main ok" disabled>💬 ${esc(t('sendFirst'))}</button>`
-    : `<button type="button" class="s-main ok" ${attrs}>✓ ${esc(t('delivered'))}</button>`)
-const nextLock = (n) => (n > 0 ? `<div class="s-next-lock">🔒 ${esc(n === 1 ? t('nextLocked1') : t('nextLocked', { x: n }))}</div>` : '')
+  : `<button type="button" class="s-main ok" ${attrs}>✓ ${esc(t('delivered'))}</button>`)
 /** A finished stop: its photo, name and Undo. */
 const doneRowPhoto = (name, attrs, photo) => `<div class="s-done-row">${photo ? `<img class="s-thumb" data-auth-src="${esc(photoSrc(photo))}" alt="">` : ''}<span>✅ ${esc(name)}</span><button type="button" class="s-undo" ${attrs} data-name="${esc(name)}">↩ ${esc(t('undo'))}</button></div>`
 /** Owner's full views: a small photo of the delivery; tapping it opens it big. */
@@ -386,21 +382,19 @@ export function deliveriesSimple(d, setDate, pdf) {
   const done = stops.filter((s) => s.status === 'DELIVERED')
   const waiting = stops.filter((s) => s.status !== 'DELIVERED' && unpaidOrder(s.kind, s.status, s.amountDue))
   const left = stops.filter((s) => s.status !== 'DELIVERED' && !waiting.includes(s))
-  const now = left[0]
-  const card = (s) => {
+  const card = (s, n) => {
     const phone = s.customer.phone || s.address?.phone
     const started = s.status === 'IN_DELIVERY'
     const key = `${s.kind}|${s.id}`
-    return `<div class="s-now">${esc(t('stopOf', { x: `${done.length + 1} / ${done.length + left.length}` }))}</div>
-    <div class="s-card ${started ? 'going' : ''} s-card-now">
-      <div class="s-card-top"><span class="s-no">${done.length + 1}</span><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</span></div>
+    return `<div class="s-card ${started ? 'going' : ''} ${n === 1 ? 's-card-now' : ''}">
+      <div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}${s.pincode ? ` · ${esc(s.pincode)}` : ''}</span></div>
         ${s.kind === 'subscription' ? `<span class="s-tag plan">${esc(t('plan'))}</span>` : ''}</div>
       <ul class="s-items">${s.items.map((it) => `<li><b>${it.quantity} ×</b> ${esc(it.name)}</li>`).join('')}</ul>
       <div class="s-addr">${s.address ? esc(addressText(s.address)) : `⚠️ ${esc(t('noAddress'))}`}</div>
       ${s.note ? `<div class="s-memo">📝 ${esc(s.note)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(mapsLink(s.address, s.area))}${callBtn(phone)}</div>
       ${started
-        ? `${photoStep(s.photo, key)}${waStep(s.photo, phone, s.photo ? waText(s.photo, false, s.customer.name) : '')}${deliveredBtn(s.photo, `data-done="${s.kind}:${esc(s.id)}"`, phone)}`
+        ? `${photoStep(s.photo, key)}${waStep(s.photo, phone, s.photo ? waText(s.photo, false, s.customer.name) : '')}${deliveredBtn(s.photo, `data-done="${s.kind}:${esc(s.id)}"`)}`
         : `<button type="button" class="s-main go" data-go="${s.kind}:${esc(s.id)}">🛵 ${esc(t('startGoing'))}</button>`}
     </div>`
   }
@@ -410,7 +404,7 @@ export function deliveriesSimple(d, setDate, pdf) {
     ${shareCard()}
     ${newBanner(newStops('shop', d.date, stops.map((s) => [`${s.kind}|${s.id}`, s.customer.name])))}
     ${stops.length ? `${progress(done.length, stops.length - waiting.length, t('deliveredCount'))}
-      ${now ? `<div class="s-cards">${card(now)}</div>${nextLock(left.length - 1)}` : ''}
+      ${left.length ? `<div class="s-cards">${left.map((s, i) => card(s, i + 1)).join('')}</div>` : ''}
       ${waiting.length ? `<h3 class="s-sub">⏳ ${esc(t('waitOffice'))}</h3><div class="s-cards">${waiting.map((s) => `<div class="s-card"><div class="s-card-top"><div class="s-card-name"><h3>${esc(s.customer.name)}</h3><span>📍 ${esc(s.area || s.zone)}</span></div></div>${notPaidBox()}</div>`).join('')}</div>` : ''}
       ${done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((s) => doneRowPhoto(s.customer.name, `data-undo="${s.kind}:${esc(s.id)}"`, s.photo)).join('')}</div>` : ''}`
       : emptyBig('😴', t('noDeliveries'))}
@@ -498,12 +492,13 @@ const bagsText = (d) => {
 const MODE_KEY = 'nnt_cf_mode'
 /** The route being packed: packers fill one route's bags, the runner leaves, then the next route. */
 let packRoute = ''
+let goRoute = ''
 /**
  * p: /admin/community/packing. Two jobs, two screens (Dipak): Packing shows only what goes in each bag;
  * Delivery shows the run with Map, Call, a photo and Delivered. Runners (p.mine: only their drops) get Delivery only;
  * packers start on Packing and can switch to Delivery. Packed ticks are saved on the server, so the runner's
- * phone knows when a route is ready: a route's stops open only when every bag on it is packed, and then one
- * stop at a time, each with a photo before Delivered.
+ * phone knows when a route is ready: a route's stops open only when every bag on it is packed. The runner picks a
+ * route and sees all its stops; each needs a photo before Delivered (sending it on WhatsApp is optional).
  */
 export function packingSimple(p, setDate, pdf) {
   const packer = !p.mine
@@ -538,25 +533,25 @@ export function packingSimple(p, setDate, pdf) {
     </div>`
   }
 
-  /** The one open stop: Map, Call, photo, Delivered. */
-  const nowCard = (x, n, total) => {
+  /** An open stop: Map, Call, photo, WhatsApp if needed, Delivered. The first open stop is outlined. */
+  const stopCard = (x, n, first) => {
     const d = x.d
     const key = keyOf(x)
-    const top = `<div class="s-now">${esc(t('stopOf', { x: `${n} / ${total}` }))}</div>`
+    const now = first ? 's-card-now' : ''
     if (x.shop) {
-      return `${top}<div class="s-card shop s-card-now"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
+      return `<div class="s-card shop ${now}"><div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.address || d.area)}</span></div><span class="s-tag shop">${esc(t('homeOrder'))}</span></div>
         <ul class="s-items">${d.items.map((i) => `<li><b>${i.quantity} ×</b> ${esc(i.name)}</li>`).join('')}</ul>
         <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
-        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `${photoStep(d.photo, key)}${waStep(d.photo, d.phone, d.photo ? waText(d.photo, false, d.name) : '')}${deliveredBtn(d.photo, `data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}"`, d.phone)}`}</div>`
+        ${unpaidOrder(d.kind, d.status, d.amountDue) ? notPaidBox() : `${photoStep(d.photo, key)}${waStep(d.photo, d.phone, d.photo ? waText(d.photo, false, d.name) : '')}${deliveredBtn(d.photo, `data-shop="${esc(d.kind)}|${esc(d.id)}" data-name="${esc(d.name)}"`)}`}</div>`
     }
-    return `${top}<div class="s-card s-card-now">
+    return `<div class="s-card ${now}">
       <div class="s-card-top"><span class="s-no">${n}</span><div class="s-card-name"><h3>${esc(d.name)}</h3><span>📍 ${esc(d.area || '')}</span></div><div class="s-kg"><b>${kgText(d.kg)}</b><small>kg</small></div></div>
       <div class="s-small">🛍️ ${esc(bagsText(d))}</div>
       ${d.notes ? `<div class="s-memo">📝 ${esc(d.notes)}</div>` : ''}
       <div class="s-btn-row">${mapBtn(d.mapUrl)}${callBtn(d.phone)}</div>
       ${photoStep(d.photo, key)}
       ${waStep(d.photo, d.phone, d.photo ? waText(d.photo, true, d.name) : '')}
-      ${deliveredBtn(d.photo, `data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}"`, d.phone)}
+      ${deliveredBtn(d.photo, `data-tick="${esc(d.spotId)}" data-name="${esc(d.name)}"`)}
     </div>`
   }
   const waitCard = (id, name) => {
@@ -564,31 +559,37 @@ export function packingSimple(p, setDate, pdf) {
     return `<div class="s-wait-pack">${puppy({ size: 90 })}<div><b>📦 ${esc(t('waitPacking', { x: name }))}</b><span>${esc(t('waitPackingSub', { x: `${c.done} / ${c.total}` }))}</span>
       <button type="button" class="s-main go" data-recheck>🔄 ${esc(t('checkAgain'))}</button></div></div>`
   }
-  /** A runner works through one queue (all their stops, route by route); a packer sees one queue per route. */
-  const queues = p.mine
-    ? [routes.flatMap(([id]) => inRoute(id))]
-    : routes.map(([id]) => inRoute(id))
-  const queueBlock = (list) => {
-    if (!list.length) return ''
+  /** A chosen route shows all its stops at once (Dipak), in drop order, with reload notes between trips. */
+  const routeBlock = (id, name) => {
+    const list = inRoute(id)
     const open = list.filter((x) => !isDone(x))
-    const x = open[0]
-    const routeHead = packer ? `<div class="s-route"><h2>🗺️ ${esc(x?.d.route || list[0].d.route || t('noRoute'))}</h2><span>${esc(t('doneOf', { x: `${list.length - open.length} / ${list.length}` }))}</span></div>` : ''
-    if (!x) return routeHead
-    const i = list.indexOf(x)
-    const prev = list[i - 1]
-    const tripNote = (x.d.trip ?? 1) > 1 && prev && (prev.d.trip ?? 1) !== (x.d.trip ?? 1)
-      ? `<div class="s-reload">🔁 ${esc(t('reload'))}</div><div class="s-trip">🛵 ${esc(t('trip', { x: x.d.trip }))}</div>` : ''
-    const body = routePacked(routeKey(x)) ? nowCard(x, i + 1, list.length) : waitCard(routeKey(x), x.d.route || t('noRoute'))
-    return `${routeHead}${tripNote}<div class="s-cards">${body}</div>${nextLock(open.length - 1)}`
+    const head = `<div class="s-route"><h2>🗺️ ${esc(name)}</h2><span>${esc(t('doneOf', { x: `${list.length - open.length} / ${list.length}` }))}</span></div>`
+    if (!routePacked(id)) return `${head}<div class="s-cards">${waitCard(id, name)}</div>`
+    if (!open.length) return `${head}<div class="s-route-done">✅ ${esc(t('routeAllDone'))}</div>`
+    const cards = open.map((x, i) => {
+      // The trip boundary comes from the full route, so a reload note stays after earlier stops are done.
+      const prev = list[list.indexOf(x) - 1]
+      const trip = (x.d.trip ?? 1) > 1 && prev && (prev.d.trip ?? 1) !== (x.d.trip ?? 1)
+        ? `<div class="s-reload">🔁 ${esc(t('reload'))}</div><div class="s-trip">🛵 ${esc(t('trip', { x: x.d.trip }))}</div>` : ''
+      return `${trip}${stopCard(x, list.indexOf(x) + 1, i === 0)}`
+    }).join('')
+    return `${head}<p class="s-note" style="margin:0 0 10px">${esc(t('stepsHint'))}</p><div class="s-cards">${cards}</div>`
   }
-  const done = all.filter(isDone)
+  if (!packing && !routes.some(([id]) => id === goRoute)) goRoute = (routes.find(([id]) => routePacked(id) && inRoute(id).some((x) => !isDone(x))) ?? routes.find(([id]) => inRoute(id).some((x) => !isDone(x))) ?? routes[0])?.[0] ?? ''
+  const done = all.filter((x) => isDone(x) && routeKey(x) === goRoute)
   const doneList = done.length ? `<h3 class="s-sub">✅ ${esc(t('done'))}</h3><div class="s-done-list">${done.map((x) => doneRowPhoto(x.d.name, `data-undo="${x.shop ? `shop|${esc(x.d.kind)}|${esc(x.d.id)}` : `cf|${esc(x.d.spotId)}`}"`, x.d.photo)).join('')}</div>` : ''
 
   if (packing && !routes.some(([id]) => id === packRoute)) packRoute = (routes.find(([id]) => !routePacked(id)) ?? routes[0])?.[0] ?? ''
-  const routeTabs = () => `<p class="s-note" style="margin:0 0 8px">${esc(t('pickRoute'))}</p><div class="s-route-tabs">${routes.map(([id, name]) => {
-    const c = packCount(id)
-    const full = c.total && c.done === c.total
-    return `<button type="button" class="${id === packRoute ? 'on' : ''} ${full ? 'full' : ''}" data-proute="${esc(id)}"><b>${full ? '✅ ' : ''}${esc(name)}</b><span>${c.done} / ${c.total} · ${kgText(p.drops.filter((d) => (d.routeId ?? 'none') === id).reduce((n, d) => n + d.kg, 0))} kg</span></button>`
+  const routeTabs = () => `<p class="s-note" style="margin:0 0 8px">${esc(t(packing ? 'pickRoute' : 'pickRouteGo'))}</p><div class="s-route-tabs">${routes.map(([id, name]) => {
+    if (packing) {
+      const c = packCount(id)
+      const full = c.total && c.done === c.total
+      return `<button type="button" class="${id === packRoute ? 'on' : ''} ${full ? 'full' : ''}" data-proute="${esc(id)}"><b>${full ? '✅ ' : ''}${esc(name)}</b><span>${c.done} / ${c.total} · ${kgText(p.drops.filter((d) => (d.routeId ?? 'none') === id).reduce((n, d) => n + d.kg, 0))} kg</span></button>`
+    }
+    const list = inRoute(id)
+    const n = list.filter(isDone).length
+    const full = n === list.length
+    return `<button type="button" class="${id === goRoute ? 'on' : ''} ${full ? 'full' : ''}" data-groute="${esc(id)}"><b>${full ? '✅ ' : routePacked(id) ? '' : '📦 '}${esc(name)}</b><span>${routePacked(id) ? `${n} / ${list.length} ${esc(t('deliveredShort'))}` : esc(t('stillPacking'))}</span></button>`
   }).join('')}</div>`
   const packBlock = (id, name) => {
     const list = inRoute(id)
@@ -609,7 +610,7 @@ export function packingSimple(p, setDate, pdf) {
     ${all.length
       ? packing
         ? `${routeTabs()}${routes.filter(([id]) => id === packRoute).map(([id, name]) => packBlock(id, name)).join('')}`
-        : `${progress(doneCount, all.length, t('deliveredCount'))}${queues.map(queueBlock).join('')}${doneList}`
+        : `${progress(doneCount, all.length, t('deliveredCount'))}${routeTabs()}${routes.filter(([id]) => id === goRoute).map(([id, name]) => routeBlock(id, name)).join('')}${doneList}`
       : emptyBig('😴', p.mine ? t('noDeliveriesYou') : t('nothingPack'))}
     ${liveFoot()}`
   bindCommon(setDate, pdf)
@@ -620,6 +621,7 @@ export function packingSimple(p, setDate, pdf) {
     packingSimple(p, setDate, pdf)
   }))
   view().querySelectorAll('[data-recheck]').forEach((b) => (b.onclick = () => refresh()))
+  view().querySelectorAll('[data-groute]').forEach((b) => (b.onclick = () => { goRoute = b.dataset.groute; packingSimple(p, setDate, pdf) }))
   view().querySelectorAll('[data-proute]').forEach((b) => (b.onclick = () => { packRoute = b.dataset.proute; packingSimple(p, setDate, pdf) }))
   // Packed is saved for everyone (the runner's phone waits for it); the screen changes at once and goes back if saving fails.
   view().querySelectorAll('[data-pack]').forEach((b) => (b.onclick = async () => {
