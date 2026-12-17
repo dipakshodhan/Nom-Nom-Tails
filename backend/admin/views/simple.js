@@ -529,7 +529,8 @@ export function packingSimple(p, setDate, pdf) {
     if (!routePacked(id)) return `${head}<div class="s-cards">${waitCard(id, name)}</div>`
     if (!open.length) return `${head}<div class="s-route-done">✅ ${esc(t('routeAllDone'))}</div>`
     const cards = open.map((x, i) => {
-      const prev = open[i - 1]
+      // The trip boundary comes from the full route, so a reload note stays after earlier stops are done.
+      const prev = list[list.indexOf(x) - 1]
       const trip = (x.d.trip ?? 1) > 1 && prev && (prev.d.trip ?? 1) !== (x.d.trip ?? 1)
         ? `<div class="s-reload">🔁 ${esc(t('reload'))}</div><div class="s-trip">🛵 ${esc(t('trip', { x: x.d.trip }))}</div>` : ''
       return `${trip}${stopCard(x, list.indexOf(x) + 1, i === 0)}`
