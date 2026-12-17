@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { loadSchedule, runnerOf } from '../communityFood.js'
 import { config } from '../config.js'
 import { one, query } from '../db.js'
-import { isValidDate } from '../dates.js'
+import { isValidDate, todayIST } from '../dates.js'
 import { badRequest, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import { checkUploadedImage } from '../imageType.js'
 
@@ -44,6 +44,17 @@ const upload = multer({
   limits: { fileSize: 12 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
 })
+
+/** The stop is already ticked Delivered for that day. */
+async function isDelivered(k: StopKind, ref: string, d: string) {
+  const row =
+    k === 'cf'
+      ? await one('SELECT 1 FROM cf_deliveries WHERE spot_id = $1 AND date = $2 AND delivered_at IS NOT NULL', [ref, d])
+      : k === 'order'
+        ? await one(`SELECT 1 FROM orders WHERE id = $1 AND status = 'DELIVERED'`, [ref])
+        : await one(`SELECT 1 FROM subscription_deliveries WHERE subscription_id = $1 AND delivery_date = $2 AND status = 'DELIVERED'`, [ref, d])
+  return !!row
+}
 
 /** A community runner: a staff login with Community delivery but not shop Orders, shop Delivery or Community packing. */
 export const isCfRunnerOnly = (req: Request) =>
@@ -84,6 +95,12 @@ adminPhotosRouter.post('/delivery-photos', upload.single('file'), async (req, re
     const b = parse(z.object({ kind, ref: z.string().trim().min(1).max(100), date: day }), req.body)
     if (!file) throw badRequest('Take a photo first.')
     await checkStop(req, b.kind, b.ref, b.date)
+    if (req.user!.role !== 'ADMIN') {
+      // Staff photograph a stop on its day, not ahead (the photo would show as taken on a later day's list).
+      if (b.date > todayIST()) throw badRequest('Take the photo on the delivery day, at the stop.')
+      // Once Delivered, the customer already has the photo link: a new photo would break that link.
+      if (await isDelivered(b.kind, b.ref, b.date)) throw badRequest('This stop is already marked Delivered, so its photo stays as sent.')
+    }
     const ext = await checkUploadedImage(file.path)
     if (!ext) throw badRequest('That file is not a photo. Take the photo again.')
     const id = randomBytes(12).toString('base64url')
@@ -127,7 +144,8 @@ adminPhotosRouter.get('/delivery-photos/:id', async (req, res) => {
 adminPhotosRouter.post('/delivery-photos/:id/sent', async (req, res) => {
   const row = await one<{ taken_by: string | null }>('SELECT taken_by FROM delivery_photos WHERE id = $1', [req.params.id])
   if (!row) throw notFound('Photo not found')
-  if (isCfRunnerOnly(req) && row.taken_by !== req.user!.id) throw forbidden('This photo is not from your run.')
+  // Staff mark only their own photos as sent (the one who took it is the one at the door with the phone).
+  if (req.user!.role !== 'ADMIN' && row.taken_by !== req.user!.id) throw forbidden('This photo is not from your run.')
   await query('UPDATE delivery_photos SET sent_at = COALESCE(sent_at, now()) WHERE id = $1', [req.params.id])
   noContent(res)
 })
