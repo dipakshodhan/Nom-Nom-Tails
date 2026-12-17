@@ -11,7 +11,7 @@ const GROUPS = [
   {
     key: 'manage', label: 'Management',
     areas: [
-      { value: 'manager', emoji: '🧭', label: 'Manager', note: 'purchasing and stock, kitchen and community food planning (calendar, routes, recipes); no orders, payments or accounts' },
+      { value: 'manager', emoji: '🧭', label: 'Manager', note: 'purchasing, suppliers and stock, kitchen and delivery sheets, runners map, community food planning (calendar, customers, routes, packing, recipes); no orders or money pages' },
     ],
   },
   {

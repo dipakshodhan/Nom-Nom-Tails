@@ -41,6 +41,22 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   { method: 'POST', path: /^\/community\/packed\/?$/, areas: ['cf_packing'] },
 ]
 
+/**
+ * Manager (Dipak, 2026-12-17): everything except orders and money. Purchasing, suppliers, stock, the kitchen
+ * and delivery sheets, the runners map, and community food planning (calendar, new month, customers, routes,
+ * buying, recipes). Not: orders, payments, sales, accounts, community bills/payments, payroll, dashboard, settings.
+ * Kitchen, community production and packing come through MANAGER_IMPLIES in auth.ts.
+ */
+const MANAGER_ROUTES: { methods?: string[]; path: RegExp }[] = [
+  { methods: ['GET'], path: /^\/(kitchen|deliveries)(\.pdf)?\/?$/ },
+  { methods: ['GET'], path: /^\/runners\/?$/ },
+  { path: /^\/(purchases|suppliers|supplier-payments|payables)(\/.*)?$/ },
+  { path: /^\/stock(\/.*)?$/ },
+  {
+    path: /^\/community\/(calendar|new-month|feeders|spots|routes|routes-order|shop-stops|pins|purchasing|purchases|recipes|ingredients|items|kitchen|stock-counts|deliveries\/runner)(\/.*)?$/,
+  },
+]
+
 const NO_ACCESS = "Your login doesn't include this section. Ask the owner if you need it."
 
 /** Runs after requireUser on every /api/admin call. */
@@ -49,6 +65,7 @@ export function adminGate(req: Request, _res: Response, next: NextFunction) {
   if (u.role === 'ADMIN') return next()
   if (u.role !== 'STAFF') throw forbidden('This account is not an admin.')
   const method = req.method === 'HEAD' ? 'GET' : req.method
+  if (u.staff_access.includes('manager') && MANAGER_ROUTES.some((r) => (!r.methods || r.methods.includes(method)) && r.path.test(req.path))) return next()
   const route = STAFF_ROUTES.find((r) => r.method === method && r.path.test(req.path))
   if (!route) throw forbidden(NO_ACCESS)
   if (route.areas.length && !route.areas.some((a) => u.staff_access.includes(a))) throw forbidden(NO_ACCESS)

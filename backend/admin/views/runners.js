@@ -2,7 +2,7 @@
 // Runner side: one big "Share my location" card on the delivery screens. Once on, the phone sends where it is
 // while the admin app is open (a web app can't send from the background), and keeps doing so on every visit.
 // Owner side: the "Runners" page, a street map with each runner's last spot, today's trail and ticked drops.
-import { api, canOpen, esc, getMe, isOwner, pageHead, phoneDigits, telLink, todayIST, view } from '../lib.js'
+import { api, canOpen, esc, getMe, isManager, isOwner, pageHead, phoneDigits, telLink, todayIST, view } from '../lib.js'
 import { lang } from './staff-lang.js'
 
 // ---------------- Runner's phone ----------------
@@ -108,11 +108,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /** The card at the top of the delivery screens. */
 export function shareCard() {
-  if (!isRunner() && !isOwner()) return ''
+  if (!isRunner() && !isOwner() && !isManager()) return ''
   return `<div id="loc-card">${cardInner()}</div>`
 }
 function cardInner() {
-  if (isOwner()) {
+  if (isOwner() || isManager()) {
     return `<div class="s-loc off"><span class="s-loc-emoji" aria-hidden="true">📍</span><div><b>${esc(T('shareTitle'))}</b><small>${esc(T('preview'))}</small></div></div>`
   }
   const s = live.state

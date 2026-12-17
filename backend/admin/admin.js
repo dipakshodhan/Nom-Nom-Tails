@@ -1,6 +1,6 @@
 // Nom Nom Tails admin app. Plain JavaScript modules talking to this same API under /api/admin.
 // Pages live in views/*.js; lib.js has the shared helpers.
-import { $, $$, api, canOpen, esc, getToken, icon, isOwner, setMe, setRerender, setToken, toast, whenSignedOut } from './lib.js'
+import { $, $$, api, canOpen, esc, getToken, icon, isManager, isOwner, setMe, setRerender, setToken, toast, whenSignedOut } from './lib.js'
 import { today } from './views/today.js'
 import { orders } from './views/orders.js'
 import { kitchen } from './views/kitchen.js'
@@ -225,7 +225,7 @@ async function start() {
   }
   setMe(me)
   // Staff get bigger text and tabs everywhere (simple staff screens).
-  document.body.classList.toggle('staff', !isOwner())
+  document.body.classList.toggle('staff', !isOwner() && !isManager())
   buildNav()
   const who = `${esc(me.name)}<small>${me.role === 'ADMIN' ? (me.isSuperAdmin ? 'Super admin' : 'Owner') : 'Staff'}</small>`
   $('#who').innerHTML = who

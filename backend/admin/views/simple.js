@@ -1,7 +1,7 @@
 // Simple staff screens: big text, pictures, one clear button per job, in English, Hindi or Kannada (views/staff-lang.js).
 // Runners never collect money (Dipak), so these screens show no amounts and record no payments.
 // Staff logins always get these for Kitchen, Deliveries, Production and Packing; the owner can peek with "Staff view".
-import { $, addDays, addressText, api, authImage, bindSharePdf, esc, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view, waLink } from '../lib.js'
+import { $, addDays, addressText, api, authImage, bindSharePdf, esc, isManager, isOwner, loadAuthImages, mapsLink, phoneDigits, refresh, telLink, toast, todayIST, view, waLink } from '../lib.js'
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
@@ -10,12 +10,12 @@ import { LANGS, dayLabel, foodWord, lang, setLang, t, timeLabel } from './staff-
 const PREVIEW_KEY = 'nnt_staff_view'
 /** Staff always; the owner only while previewing the staff view. */
 export const simpleOn = () => {
-  if (!isOwner()) return true
+  if (!isOwner() && !isManager()) return true
   try { return localStorage.getItem(PREVIEW_KEY) === '1' } catch { return false }
 }
 /** The owner's switch between the full page and what staff see. */
 export const viewSwitch = () =>
-  isOwner() ? `<button class="ghost s-switch" id="view-switch">${simpleOn() ? '↩ Full view' : '👀 Staff view'}</button>` : ''
+  isOwner() || isManager() ? `<button class="ghost s-switch" id="view-switch">${simpleOn() ? '↩ Full view' : '👀 Staff view'}</button>` : ''
 export function bindViewSwitch() {
   const b = document.getElementById('view-switch')
   if (!b) return
