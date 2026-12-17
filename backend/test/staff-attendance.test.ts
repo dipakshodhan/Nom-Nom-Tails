@@ -182,5 +182,8 @@ describe('staff phones', () => {
     await pool.query('UPDATE cf_staff SET user_id = NULL WHERE user_id = $1', [id.runner])
     assert.equal((await request(app).get('/api/admin/work/me').set(auth(t.runner))).body.data.linked, false)
     assert.equal((await request(app).post('/api/admin/work').set(auth(t.runner)).send({ kind: 'office' })).status, 400)
+    // A login can only tick work from its own sections.
+    assert.equal((await request(app).post('/api/admin/work').set(auth(t.runner)).send({ kind: 'cook' })).status, 403)
+    assert.equal((await request(app).post('/api/admin/work').set(auth(t.cook)).send({ kind: 'kitchen' })).status, 403)
   })
 })

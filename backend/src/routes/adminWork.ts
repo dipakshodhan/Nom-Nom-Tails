@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { one, query } from '../db.js'
 import { todayIST } from '../dates.js'
-import { ok, parse } from '../http.js'
+import { forbidden, ok, parse } from '../http.js'
 import { daysInMonth, monthEnd, monthOf, monthStart } from '../communityFood.js'
 import { dayState, linkedOn, logWork, workBetween, type DayState } from '../staffWork.js'
 
@@ -11,10 +11,14 @@ import { dayState, linkedOn, logWork, workBetween, type DayState } from '../staf
  * are kept on the phone (pots done, kitchen weighing and bags), so those count as work for the day too.
  */
 export const adminWorkRouter = Router()
+const TICK_AREA = { cook: 'cf_production', kitchen: 'kitchen', pack: 'cf_packing' } as const
 
 adminWorkRouter.post('/work', async (req, res) => {
   const { kind } = parse(z.object({ kind: z.enum(['cook', 'kitchen', 'pack']) }), req.body)
-  await logWork(req.user!.id, kind)
+  // Only work the login's own sections can do: a cook's pot ticks, the pet food kitchen's ticks, a packer's bags.
+  const u = req.user!
+  if (u.role !== 'ADMIN' && !(u.staff_access as string[]).includes(TICK_AREA[kind])) throw forbidden("Your login doesn't include this work.")
+  await logWork(u.id, kind)
   ok(res, { counted: true })
 })
 
