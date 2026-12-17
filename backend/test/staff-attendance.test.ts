@@ -156,6 +156,27 @@ describe('linking and payroll', () => {
   })
 })
 
+describe('final pay', () => {
+  test("the owner's final pay replaces the app's figure for To pay and the total; clearing it goes back", async () => {
+    const before = await cf.payroll('2026-12', '2026-12-10')
+    const ravi = (p: any) => p.rows.find((r: any) => r.id === id.ravi)
+    assert.equal(ravi(before).finalPaise, null)
+    const put = (amountPaise: number | null) => request(app).put('/api/admin/community/final-pay').set(owner()).send({ staffId: id.ravi, month: '2026-12', amountPaise, notes: 'Bonus for extra pots' })
+    assert.equal((await put(1500000)).status, 204)
+    const after = await cf.payroll('2026-12', '2026-12-10')
+    assert.equal(ravi(after).finalPaise, 1500000)
+    assert.equal(ravi(after).finalNote, 'Bonus for extra pots')
+    assert.equal(ravi(after).appMonthPaise, ravi(before).monthPaise)
+    assert.equal(ravi(after).monthPaise, 1500000)
+    assert.equal(ravi(after).toPayPaise, 1500000 - ravi(after).paidPaise)
+    assert.equal(after.totalPaise, before.totalPaise - ravi(before).monthPaise + 1500000)
+    assert.equal((await put(null)).status, 204)
+    assert.equal(ravi(await cf.payroll('2026-12', '2026-12-10')).finalPaise, null)
+    // Staff can't set pay.
+    assert.equal((await request(app).put('/api/admin/community/final-pay').set(auth(t.cook)).send({ staffId: id.ravi, month: '2026-12', amountPaise: 1 })).status, 403)
+  })
+})
+
 describe('staff phones', () => {
   test('work done in the app is noted for today; their own days show without money', async () => {
     let me = (await request(app).get('/api/admin/work/me').set(auth(t.cook))).body.data

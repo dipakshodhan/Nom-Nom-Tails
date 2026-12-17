@@ -625,6 +625,7 @@ export async function payroll(month: string, today = todayIST()) {
     query('SELECT * FROM cf_attendance WHERE date BETWEEN $1 AND $2', [from, to]),
     query('SELECT * FROM cf_staff_payments WHERE month = $1 ORDER BY paid_on', [month]),
   ])
+  const finals = await query('SELECT * FROM cf_staff_final_pay WHERE month = $1', [month])
   const work = await workBetween(staff.filter((s) => s.user_id).map((s) => s.user_id), from, to)
   const dim = daysInMonth(month)
   const rows = staff.map((s) => {
@@ -652,12 +653,17 @@ export async function payroll(month: string, today = todayIST()) {
     const paid = pays.filter((p) => p.staff_id === s.id)
     const paidPaise = paid.reduce((n, p) => n + p.amount_paise, 0)
     const earnedPaise = Math.round(daily * workedSoFar)
+    const monthPaise = Math.round(daily * workedMonth)
+    // The owner's final pay for the month replaces the app's figure (which is only a suggestion).
+    const final = finals.find((f) => f.staff_id === s.id)
+    const finalPaise: number | null = final ? final.amount_paise : null
     return {
       id: s.id, name: s.name, role: s.role, phone: s.phone, salaryPaise: s.salary_paise, joinedOn: s.joined_on, leftOn: s.left_on,
       userId: s.user_id ?? null, linkedOn: s.linked_on ?? null, login: linked ? { name: s.login_name, email: s.login_email, active: s.login_active } : null,
       marks, days, dailyPaise: Math.round(daily),
       absences: count('off') + count('absent') + count('half') * 0.5, offDays: count('off') + count('absent'), halfDays: count('half'), toCheck: count('check'),
-      workedSoFar, earnedPaise, monthPaise: Math.round(daily * workedMonth), paidPaise, toPayPaise: earnedPaise - paidPaise,
+      workedSoFar, earnedPaise, appMonthPaise: monthPaise, monthPaise: finalPaise ?? monthPaise, finalPaise, finalNote: final?.notes ?? '',
+      paidPaise, toPayPaise: (finalPaise ?? earnedPaise) - paidPaise,
       payments: paid.map((p) => ({ id: p.id, paidOn: p.paid_on, amountPaise: p.amount_paise, kind: p.kind, notes: p.notes })),
     }
   })
