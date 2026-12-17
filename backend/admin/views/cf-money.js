@@ -178,51 +178,114 @@ async function stockCount(p) {
 
 let payMonth = ''
 
+// Automatic attendance (Dipak, 2026-12-17): a person linked to their app login gets a day counted when that login
+// does work (cooks, packs, delivers, kitchen, orders). Pay = salary ÷ days in the month × days worked.
+const WORK_ICON = { cook: '🔥', kitchen: '🍲', pack: '📦', deliver: '🛵', photo: '🛵', orders: '🧾', office: '🗂️' }
+const WORK_WORD = { seen: 'Opened the app', cook: 'Cooking', kitchen: 'Pet food kitchen', pack: 'Packing', deliver: 'Deliveries', photo: 'Delivery photos', orders: 'Orders', office: 'Office work' }
+const workCount = (w) => ({ cook: `Cooking: ${plural(w.n, 'tick')}`, kitchen: `Pet food kitchen: ${plural(w.n, 'tick')}`, pack: `Packed ${plural(w.n, 'bag')}`, deliver: `Delivered ${plural(w.n, 'stop')}`, photo: `${plural(w.n, 'delivery photo')}`, orders: `${plural(w.n, 'order update')}`, office: `${plural(w.n, 'change')} in the app` })[w.kind] ?? WORK_WORD[w.kind]
+const workIcon = (kinds) => WORK_ICON[['deliver', 'photo', 'cook', 'kitchen', 'pack', 'orders', 'office'].find((k) => kinds.includes(k))] ?? '✓'
+const timeOf = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).toLowerCase()
+const DAY_CELL = {
+  work: ['p', ''], half: ['h', '½'], off: ['off', 'Off'], absent: ['a', 'A'], check: ['q', '?'], wait: ['future', '·'], '': ['future', ''],
+}
+const STATE_WORD = { work: 'Worked', half: 'Half day', off: 'Day off, not paid', absent: 'Absent, not paid', check: 'Signed in, but no work marked', wait: 'No work yet today', '': 'Not yet' }
+
 export async function cfPayroll() {
   payMonth ||= curMonth()
   const p = await api(`/admin/community/payroll?month=${payMonth}`)
-  const today = todayIST()
+  const today = p.today || todayIST()
   const dates = Array.from({ length: p.days }, (_, i) => `${payMonth}-${String(i + 1).padStart(2, '0')}`)
-  const inRange = (r, d) => d >= r.joinedOn && (!r.leftOn || d <= r.leftOn)
-  const absences = p.rows.reduce((n, r) => n + r.absences, 0)
-  view().innerHTML = `${pageHead('Staff & payroll', 'Everyone is present unless marked. Tap a day to switch present → absent → half day. Pay = monthly salary ÷ days in the month × days worked.',
+  const toCheck = p.rows.reduce((n, r) => n + r.toCheck, 0)
+  const thisMonth = payMonth === curMonth()
+  const linked = p.rows.filter((r) => r.userId)
+  const workedToday = p.rows.filter((r) => r.days[today] && ['work', 'half'].includes(r.days[today].st) && (r.userId || r.days[today].own)).length
+  const cell = (r, d) => {
+    const day = r.days[d]
+    if (!day) return '<td class="zero">·</td>'
+    const [cls, text] = DAY_CELL[day.st]
+    const shown = day.st === 'work' ? (r.userId && day.kinds.length ? workIcon(day.kinds) : 'P') : text
+    return `<td class="${cls} ${day.st === 'work' && r.userId && day.kinds.length ? 'auto' : ''} ${day.own ? 'own' : ''} ${d === today ? 'today' : ''}"><button type="button" data-day="${esc(r.id)}|${d}" aria-label="${esc(r.name)} ${d}: ${esc(STATE_WORD[day.st])}">${shown}</button></td>`
+  }
+  view().innerHTML = `${pageHead('Staff & payroll', 'Pet food and community food staff. Days fill in by themselves when staff work in the app with their login. Tap any day to see what they did or change it.',
     `<button class="primary" id="add">${icon('plus')} Add staff</button>`)}
     ${monthPicker('smonth', payMonth)}
-    <div class="stats">${stat('Payroll this month', money(p.totalPaise), 'if attendance stays as it is', 'hot')}${stat('Staff', String(p.rows.length))}${stat('Absences', `${num(absences, 1)} days`)}${stat('Paid so far', money(p.rows.reduce((n, r) => n + r.paidPaise, 0)))}</div>
+    <div class="stats">${stat('Payroll this month', money(p.totalPaise), thisMonth ? 'if the rest of the month goes the same way' : '', 'hot')}
+      ${thisMonth ? stat('Worked today', `${workedToday} of ${p.rows.length}`, p.rows.length - linked.length ? `${plural(p.rows.length - linked.length, 'person', 'people')} with no login: you mark` : '') : stat('Staff', String(p.rows.length))}
+      ${stat('Please check', plural(toCheck, 'day'), 'signed in but no work marked', toCheck ? 'warn' : '')}
+      ${stat('Paid so far', money(p.rows.reduce((n, r) => n + r.paidPaise, 0)))}</div>
+    <div class="payrule">🗓️ <b>How pay works:</b> monthly salary ÷ ${p.days} days × <b>days worked</b>. A day counts as worked when they cook, pack, deliver or mark kitchen or order work with their login. A day with no work is a <b>day off, not paid</b>. "?" means they signed in but marked no work: tap it and choose. Staff with no login linked are marked by you (blank = worked).</div>
+    <div class="att-legend"><span><i class="auto">🔥</i>Cooked</span><span><i class="auto">🍲</i>Pet food kitchen</span><span><i class="auto">📦</i>Packed</span><span><i class="auto">🛵</i>Delivered</span><span><i class="auto">🧾</i>Orders / office</span><span><i class="lp">P</i>Worked (no login)</span><span><i class="off">Off</i>Day off, not paid</span><span><i class="a">A</i>Absent</span><span><i class="h">½</i>Half day</span><span><i class="q">?</i>To check</span><span><i class="own"></i>Changed by you</span></div>
     ${p.rows.length ? `<div class="card cf-scroll" style="padding:0"><table class="calgrid att"><thead><tr><th class="name">Staff</th>${dates.map((d) => `<th class="${d === today ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}</tr></thead><tbody>
-      ${p.rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${esc(r.role)}</small></td>${dates.map((d) => {
-        if (!inRange(r, d)) return '<td class="zero">·</td>'
-        const m = r.marks[d]
-        const cls = m === 'A' ? 'a' : m === 'H' ? 'h' : d > today ? 'future' : 'p'
-        return `<td class="${cls} ${d === today ? 'today' : ''}"><button type="button" data-att="${esc(r.id)}|${d}|${m || 'P'}" aria-label="${esc(r.name)} ${d}">${m === 'A' ? 'A' : m === 'H' ? '½' : 'P'}</button></td>`
-      }).join('')}</tr>`).join('')}</tbody></table></div>
-    <div class="card" style="margin-top:14px;padding:4px 10px"><div class="table-wrap"><table class="rows"><thead><tr><th>Staff</th><th class="num">Days worked</th><th class="num">Salary</th><th class="num">Earned so far</th><th class="num">Paid</th><th class="num">To pay</th><th></th></tr></thead><tbody>
-      ${p.rows.map((r) => `<tr><td><b>${esc(r.name)}</b><div class="muted">${money(r.dailyPaise)}/day</div></td><td class="num">${num(r.workedSoFar, 1)}</td><td class="num">${money(r.salaryPaise)}</td><td class="num">${money(r.earnedPaise)}</td>
+      ${p.rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${r.userId ? `🔑 ${esc(r.role || r.login?.name || 'App login')}` : 'No login · you mark'}</small></td>${dates.map((d) => cell(r, d)).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="card pay-table" style="margin-top:14px;padding:4px 10px"><div class="table-wrap"><table class="rows"><thead><tr><th>Staff</th><th class="num">Worked</th><th class="num">Days off</th><th class="num">Salary</th><th class="num">Earned so far</th><th class="num">Paid</th><th class="num">To pay</th><th></th></tr></thead><tbody>
+      ${p.rows.map((r) => `<tr><td><b>${esc(r.name)}</b><div class="muted">${money(r.dailyPaise)}/day</div></td><td class="num">${num(r.workedSoFar, 1)}${r.toCheck ? `<div class="to-check">+${r.toCheck} to check</div>` : ''}</td><td class="num">${num(r.offDays, 1)}${r.halfDays ? `<div class="muted">${plural(r.halfDays, 'half day')}</div>` : ''}</td><td class="num">${money(r.salaryPaise)}</td><td class="num">${money(r.earnedPaise)}</td>
         <td class="num">${money(r.paidPaise)}${r.payments.length ? `<div class="muted">${r.payments.map((x) => `${x.kind === 'ADVANCE' ? 'Advance' : 'Salary'} ${esc(fmtDay(x.paidOn))}`).join('<br>')}</div>` : ''}</td><td class="num"><b>${money(r.toPayPaise)}</b></td>
         <td class="num"><div class="item-actions" style="justify-content:flex-end"><button class="small ghost" data-pay="${esc(r.id)}">${icon('rupee')} Pay</button><button class="small ghost" data-edit="${esc(r.id)}">Edit</button></div></td></tr>`).join('')}
-    </tbody></table></div></div>` : empty('No staff yet. Add the kitchen and delivery team to track attendance and pay.', '🧑‍🍳')}`
+    </tbody></table></div></div>
+    <div class="pay-cards">${p.rows.map((r) => `<div class="card"><div class="pay-card-top"><div><b>${esc(r.name)}</b><div class="muted">${r.userId ? `🔑 ${esc(r.role || 'App login')}` : 'No login · you mark'}</div></div><div class="num"><b>${money(r.toPayPaise)}</b><div class="muted">to pay so far</div></div></div>
+      <div class="pay-pills"><span class="pill s-settled">${num(r.workedSoFar, 1)} worked</span><span class="pill">${num(r.offDays, 1)} off</span>${r.toCheck ? `<span class="pill s-partial">${r.toCheck} to check</span>` : ''}<span class="pill">${money(r.earnedPaise)} earned</span></div>
+      <div class="item-actions"><button class="small ghost" data-pay="${esc(r.id)}">${icon('rupee')} Pay</button><button class="small ghost" data-edit="${esc(r.id)}">Edit</button></div></div>`).join('')}</div>`
+    : empty('No staff yet. Add the kitchen and delivery team, and link each one to their app login, to track attendance and pay.', '🧑‍🍳')}`
   bindMonthPicker('smonth', payMonth, (m) => { payMonth = m; refresh() })
   document.getElementById('add').onclick = () => staffForm()
-  view().querySelectorAll('[data-att]').forEach((b) => (b.onclick = async () => {
-    const [staffId, date, cur] = b.dataset.att.split('|')
-    const next = { P: 'A', A: 'H', H: 'P' }[cur]
-    try { await api('/admin/community/attendance', { method: 'PUT', body: { staffId, date, status: next } }); refresh() } catch (err) { toast(err.message) }
+  view().querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => {
+    const [staffId, date] = b.dataset.day.split('|')
+    dayForm(p.rows.find((r) => r.id === staffId), date)
   }))
   view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => staffForm(p.rows.find((r) => r.id === b.dataset.edit))))
   view().querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => payForm(p.rows.find((r) => r.id === b.dataset.pay))))
 }
 
+/** One person's day: what their login did, and Worked / Half day / Day off / Absent for the owner. */
+async function dayForm(r, date) {
+  let d
+  try { d = await api(`/admin/community/payroll/day?staffId=${encodeURIComponent(r.id)}&date=${date}`) } catch (err) { return toast(err.message) }
+  const seen = d.work.find((w) => w.kind === 'seen')
+  const work = d.work.filter((w) => w.kind !== 'seen')
+  const last = d.work.reduce((m, w) => (w.lastAt > m ? w.lastAt : m), '')
+  const CHOICES = [['P', 'Worked'], ['H', 'Half day'], ['O', 'Day off'], ['A', 'Absent']]
+  const current = { work: 'P', half: 'H', off: 'O', absent: 'A' }[d.state]
+  const body = `<p style="margin:0"><span class="pill ${['work', 'half'].includes(d.state) ? 's-settled' : d.state === 'check' ? 's-partial' : ''}">${d.state === 'work' && !d.mark && d.linked ? '✓ Worked, from the app' : esc(STATE_WORD[d.state])}${d.mark ? ' · set by you' : ''}</span></p>
+    ${d.linked ? `<div class="daylog">
+      ${d.work.length ? `${seen || work.length ? `<div><span>🔑</span><div>${seen ? `Opened the app ${timeOf(seen.firstAt)}` : `First work ${timeOf(work[0].firstAt)}`}<small>last seen ${timeOf(last)}</small></div></div>` : ''}
+        ${work.map((w) => `<div><span>${WORK_ICON[w.kind]}</span><div>${esc(workCount(w))}<small>${timeOf(w.firstAt)}${w.lastAt !== w.firstAt ? ` to ${timeOf(w.lastAt)}` : ''}</small></div></div>`).join('')}`
+        : `<div><span>😴</span><div>Nothing in the app this day</div></div>`}
+    </div>` : '<p class="muted" style="margin:0">No app login linked, so you mark this person\'s days. Edit them to link their login.</p>'}
+    <p class="muted" style="margin:6px 0 0;font-weight:700">Change this day (only you can)</p>
+    <div class="choose">${CHOICES.map(([v, l]) => `<button type="button" class="${v === current ? '' : 'ghost'}" data-set="${v}">${l}</button>`).join('')}</div>
+    ${d.mark && d.linked ? `<button type="button" class="ghost small" data-set="AUTO">↩ Go back to what the app shows (${esc(STATE_WORD[d.auto])})</button>` : ''}
+    <p class="muted" style="font-size:13px;margin:0">Worked = paid. Half day = half pay. Day off or Absent = not paid (Absent means they were meant to come).</p>`
+  dialogForm(`${r.name} · ${fmtDay(date)}`, body, {
+    submit: '',
+    bind: (form) => form.querySelectorAll('[data-set]').forEach((b) => (b.onclick = async () => {
+      try {
+        await api('/admin/community/attendance', { method: 'PUT', body: { staffId: r.id, date, status: b.dataset.set } })
+        form.closest('dialog').close()
+        refresh()
+      } catch (err) { toast(err.message) }
+    })),
+  })
+}
+
+const AREA_WORD = { orders: 'Orders', kitchen: 'Pet food kitchen', delivery: 'Pet food delivery', cf_production: 'Community cooking', cf_packing: 'Packing', cf_delivery: 'Runner' }
+
 async function staffForm(s) {
+  let logins = []
+  try { logins = await api('/admin/community/staff-logins') } catch {}
+  const loginOpts = [{ value: '', label: 'No login (I mark their days)' },
+    ...logins.filter((l) => l.active || l.id === s?.userId).filter((l) => !l.staffId || l.staffId === s?.id)
+      .map((l) => ({ value: l.id, label: `${l.name} (${l.role === 'ADMIN' ? 'owner' : l.access.map((a) => AREA_WORD[a] || a).join(', ') || 'staff'})` }))]
   const v = await openForm(s ? `Edit ${s.name}` : 'Add staff', [
     { name: 'name', label: 'Name', value: s?.name ?? '', required: true },
-    { name: 'role', label: 'Work', value: s?.role ?? '', list: ['Food Production', 'Packing and Delivery', 'Cleaning', 'Admin and Food Production'] },
+    { name: 'role', label: 'Work', value: s?.role ?? '', list: ['Food Production', 'Packing and Delivery', 'Runner', 'Home pet food cook', 'Cleaning', 'Admin and Food Production'] },
     { name: 'phone', label: 'Phone', value: s?.phone ?? '', inputmode: 'tel' },
+    { name: 'userId', label: 'Their app login', type: 'select', value: s?.userId ?? '', options: loginOpts, help: 'Days fill in by themselves when this login does work in the app. Pick "No login" to mark days yourself.' },
     { name: 'salary', label: 'Monthly salary (₹)', type: 'number', step: '1', value: s ? s.salaryPaise / 100 : '', required: true },
     { name: 'joinedOn', label: 'Joined on', type: 'date', value: s?.joinedOn ?? todayIST(), required: true },
     { name: 'leftOn', label: 'Left on (leave blank if still working)', type: 'date', value: s?.leftOn ?? '' },
   ])
   if (!v) return
-  const body = { name: v.name, role: v.role, phone: v.phone, salaryPaise: toPaise(v.salary), joinedOn: v.joinedOn, leftOn: v.leftOn || null }
+  const body = { name: v.name, role: v.role, phone: v.phone, userId: v.userId || null, salaryPaise: toPaise(v.salary), joinedOn: v.joinedOn, leftOn: v.leftOn || null }
   save(() => api(s ? `/admin/community/staff/${s.id}` : '/admin/community/staff', { method: s ? 'PATCH' : 'POST', body }))
 }
 
