@@ -16,7 +16,7 @@ const { pool } = await import('../src/db.js')
 const { migrate } = await import('../src/migrate.js')
 const { createApp } = await import('../src/app.js')
 const { hashPassword } = await import('../src/auth.js')
-const { todayIST } = await import('../src/dates.js')
+const { addDays, todayIST } = await import('../src/dates.js')
 const { prunePhotos } = await import('../src/routes/adminPhotos.js')
 
 const app = createApp()
@@ -119,8 +119,9 @@ describe('delivery photos', () => {
     assert.equal((await request(app).post(`/api/admin/delivery-photos/${drop.photo.id}/sent`).set(auth(tokens.ravi))).status, 204)
     drop = (await packing('ravi')).drops.find((d: any) => d.spotId === ids['Ejipura gate'])
     assert.ok(drop.photo.sentAt)
-    // Taking the photo again gives a new link that must be sent again; the old link stops working.
+    // Taking the photo again (after undoing Delivered) gives a new link that must be sent again; the old link stops working.
     const old = drop.photo.token
+    assert.equal((await tick('ravi', ids['Ejipura gate'], false)).status, 204)
     assert.equal((await snap('ravi', ids['Ejipura gate'])).status, 201)
     drop = (await packing('ravi')).drops.find((d: any) => d.spotId === ids['Ejipura gate'])
     assert.notEqual(drop.photo.token, old)
@@ -166,6 +167,23 @@ describe('delivery photos', () => {
     const photo = (await packing('ravi')).drops.find((d: any) => d.spotId === spot).photo
     assert.equal((await request(app).post(`/api/admin/delivery-photos/${photo.id}/sent`).set(auth(tokens.ravi))).status, 204)
     assert.equal((await tick('ravi', spot)).status, 204)
+    // Once Delivered the customer has the link: a new photo would break it, so staff can't retake.
+    const retake = await snap('ravi', spot)
+    assert.equal(retake.status, 400)
+    assert.match(retake.body.error.message, /already marked Delivered/)
+  })
+
+  test("staff can't photograph a later day's stop, or mark another login's photo as sent", async () => {
+    const ahead = await request(app).post('/api/admin/delivery-photos').set(auth(tokens.ravi))
+      .field('kind', 'cf').field('ref', ids['Forum lane']).field('date', addDays(today, 1))
+      .attach('file', JPEG, { filename: 'photo.jpg', contentType: 'image/jpeg' })
+    assert.equal(ahead.status, 400)
+    assert.match(ahead.body.error.message, /delivery day/)
+    // The packer may photograph a drop, but only the login that took a photo marks it sent.
+    assert.equal((await snap('packer', ids['Forum lane'])).status, 201)
+    const photo = (await packing('owner')).drops.find((d: any) => d.spotId === ids['Forum lane']).photo
+    assert.equal((await request(app).post(`/api/admin/delivery-photos/${photo.id}/sent`).set(auth(tokens.ravi))).status, 403)
+    assert.equal((await request(app).post(`/api/admin/delivery-photos/${photo.id}/sent`).set(auth(tokens.packer))).status, 204)
   })
 
   test('the owner can tick Delivered without a photo', async () => {
