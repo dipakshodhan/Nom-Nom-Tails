@@ -9,7 +9,7 @@ export function lang() {
 export function setLang(l) {
   try { localStorage.setItem(KEY, l) } catch {}
 }
-const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' }
+export const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' }
 
 /** "Tue, 16 Dec" in the chosen language. */
 export const dayLabel = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(LOCALE[lang()], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -164,6 +164,44 @@ const W = {
   repack: ['Changed after packing: was {x} kg, now {y} kg', 'पैकिंग के बाद बदला: पहले {x} kg, अब {y} kg', 'ಪ್ಯಾಕಿಂಗ್ ನಂತರ ಬದಲಾಗಿದೆ: ಮೊದಲು {x} kg, ಈಗ {y} kg'],
   repackSub: ['Pack this bag again.', 'यह थैला फिर से पैक करें।', 'ಈ ಚೀಲ ಮತ್ತೆ ಪ್ಯಾಕ್ ಮಾಡಿ.'],
   waitOffice: ['Waiting for the office', 'ऑफ़िस का इंतज़ार', 'ಆಫೀಸ್‌ಗಾಗಿ ಕಾಯುತ್ತಿದೆ'],
+  // easier screens (2026-12-17): help guide, read aloud, numbered steps, one open card, change stop order
+  help: ['Help', 'मदद', 'ಸಹಾಯ'],
+  listen: ['Listen', 'सुनें', 'ಕೇಳಿ'],
+  gotIt: ['OK, got it', 'ठीक है, समझ गया', 'ಸರಿ, ಅರ್ಥವಾಯಿತು'],
+  howTo: ['How to use this page', 'यह पेज कैसे चलाएँ', 'ಈ ಪುಟ ಹೇಗೆ ಬಳಸುವುದು'],
+  nowStep: ['Do this now', 'अभी यह करें', 'ಈಗ ಇದು ಮಾಡಿ'],
+  stDelivered: ['Tap Delivered', 'डिलीवर दबाएँ', 'ಡೆಲಿವರಿ ಒತ್ತಿ'],
+  photoOptional: ['Photo is saved. Sending it is optional.', 'फ़ोटो सेव हो गई। भेजना ज़रूरी नहीं।', 'ಫೋಟೋ ಉಳಿಸಲಾಗಿದೆ. ಕಳುಹಿಸುವುದು ಬೇಕಾದರೆ ಮಾತ್ರ.'],
+  otherStops: ['Other stops. Tap a name to open it.', 'बाकी स्टॉप। खोलने के लिए नाम दबाएँ।', 'ಉಳಿದ ಸ್ಟಾಪ್. ತೆರೆಯಲು ಹೆಸರು ಒತ್ತಿ.'],
+  stopNo: ['Stop {x}', 'स्टॉप {x}', 'ಸ್ಟಾಪ್ {x}'],
+  changeOrder: ['Change order', 'क्रम बदलें', 'ಕ್ರಮ ಬದಲಿಸಿ'],
+  orderHint: ['Move the stops up or down to the order you ride. Then tap Save.', 'जिस क्रम में आप जाते हैं, स्टॉप को ऊपर या नीचे करें। फिर सेव दबाएँ।', 'ನೀವು ಹೋಗುವ ಕ್ರಮಕ್ಕೆ ಸ್ಟಾಪ್ ಮೇಲೆ ಅಥವಾ ಕೆಳಗೆ ಸರಿಸಿ. ನಂತರ ಉಳಿಸಿ ಒತ್ತಿ.'],
+  saveOrder: ['Save order', 'क्रम सेव करें', 'ಕ್ರಮ ಉಳಿಸಿ'],
+  cancel: ['Cancel', 'रद्द करें', 'ರದ್ದು'],
+  orderSaved: ['Order saved. It stays the same next time.', 'क्रम सेव हो गया। अगली बार भी यही रहेगा।', 'ಕ್ರಮ ಉಳಿಸಲಾಗಿದೆ. ಮುಂದಿನ ಸಲವೂ ಇದೇ ಇರುತ್ತದೆ.'],
+  up: ['Up', 'ऊपर', 'ಮೇಲೆ'],
+  down: ['Down', 'नीचे', 'ಕೆಳಗೆ'],
+  bagsLeft: ['Bags still to pack. Tap one to open it.', 'बाकी थैले। खोलने के लिए दबाएँ।', 'ಉಳಿದ ಚೀಲ. ತೆರೆಯಲು ಒತ್ತಿ.'],
+  packedList: ['Packed', 'पैक हो गए', 'ಪ್ಯಾಕ್ ಆಗಿದೆ'],
+  kWhat: ['What to make', 'क्या बनाना है', 'ಏನು ಮಾಡಬೇಕು'],
+  nextTo: ['Next: {x}', 'अगला: {x}', 'ಮುಂದೆ: {x}'],
+  stepOf: ['Step {x} of {y}', 'स्टेप {x} / {y}', 'ಹಂತ {x} / {y}'],
+  g_run1: ['Pick your route. Wait until all its bags are packed.', 'अपना रूट चुनें। उसके सारे थैले पैक होने तक रुकें।', 'ನಿಮ್ಮ ರೂಟ್ ಆರಿಸಿ. ಎಲ್ಲಾ ಚೀಲ ಪ್ಯಾಕ್ ಆಗುವವರೆಗೆ ಕಾಯಿರಿ.'],
+  g_run2: ['Only one stop is open. Tap Map to find the place. Tap Call if you cannot find it.', 'एक समय में एक स्टॉप खुला रहता है। जगह ढूँढने के लिए मैप दबाएँ। न मिले तो फ़ोन दबाएँ।', 'ಒಂದು ಸಲಕ್ಕೆ ಒಂದು ಸ್ಟಾಪ್ ತೆರೆದಿರುತ್ತದೆ. ಸ್ಥಳ ಹುಡುಕಲು ನಕ್ಷೆ ಒತ್ತಿ. ಸಿಗದಿದ್ದರೆ ಕರೆ ಒತ್ತಿ.'],
+  g_run3: ['Put the food down. Take a photo of it.', 'खाना रखें। उसकी फ़ोटो खींचें।', 'ಊಟ ಇಡಿ. ಅದರ ಫೋಟೋ ತೆಗೆಯಿರಿ.'],
+  g_run4: ['Tap the green Delivered button. The next stop opens by itself.', 'हरा "डिलीवर हो गया" बटन दबाएँ। अगला स्टॉप अपने आप खुलेगा।', 'ಹಸಿರು "ಡೆಲಿವರಿ ಆಯಿತು" ಬಟನ್ ಒತ್ತಿ. ಮುಂದಿನ ಸ್ಟಾಪ್ ತಾನಾಗಿ ತೆರೆಯುತ್ತದೆ.'],
+  g_run5: ['You ride in a different order? Tap Change order and move the stops up or down.', 'आप अलग क्रम में जाते हैं? "क्रम बदलें" दबाकर स्टॉप ऊपर-नीचे करें।', 'ನೀವು ಬೇರೆ ಕ್ರಮದಲ್ಲಿ ಹೋಗುತ್ತೀರಾ? "ಕ್ರಮ ಬದಲಿಸಿ" ಒತ್ತಿ ಸ್ಟಾಪ್ ಮೇಲೆ-ಕೆಳಗೆ ಸರಿಸಿ.'],
+  g_go1: ['Tap Start going when you leave. The customer gets a message.', 'निकलते समय "निकलें" दबाएँ। ग्राहक को खबर जाएगी।', 'ಹೊರಡುವಾಗ "ಹೊರಡಿ" ಒತ್ತಿ. ಗ್ರಾಹಕರಿಗೆ ಸಂದೇಶ ಹೋಗುತ್ತದೆ.'],
+  g_pack1: ['Pick a route at the top. Pack one route at a time.', 'ऊपर एक रूट चुनें। एक बार में एक रूट पैक करें।', 'ಮೇಲೆ ಒಂದು ರೂಟ್ ಆರಿಸಿ. ಒಂದು ಸಲಕ್ಕೆ ಒಂದು ರೂಟ್ ಪ್ಯಾಕ್ ಮಾಡಿ.'],
+  g_pack2: ['The big card is one place: how many bags, and how many kg.', 'बड़ा कार्ड एक जगह का है: कितने थैले और कितने kg।', 'ದೊಡ್ಡ ಕಾರ್ಡ್ ಒಂದು ಸ್ಥಳದ್ದು: ಎಷ್ಟು ಚೀಲ, ಎಷ್ಟು kg.'],
+  g_pack3: ['Pack the bags, then tap the green Packed button. The next place opens.', 'थैले पैक करें, फिर हरा "पैक हो गया" दबाएँ। अगली जगह खुलेगी।', 'ಚೀಲ ಪ್ಯಾಕ್ ಮಾಡಿ, ನಂತರ ಹಸಿರು "ಪ್ಯಾಕ್ ಆಯಿತು" ಒತ್ತಿ. ಮುಂದಿನ ಸ್ಥಳ ತೆರೆಯುತ್ತದೆ.'],
+  g_pack4: ['When every bag on the route is packed, the runner can go.', 'रूट के सारे थैले पैक होने पर रनर जा सकता है।', 'ರೂಟ್‌ನ ಎಲ್ಲಾ ಚೀಲ ಪ್ಯಾಕ್ ಆದ ಮೇಲೆ ರನ್ನರ್ ಹೋಗಬಹುದು.'],
+  g_kit1: ['Step 1: see what to make.', 'पहला: देखें क्या बनाना है।', 'ಹಂತ 1: ಏನು ಮಾಡಬೇಕು ನೋಡಿ.'],
+  g_kit2: ['Step 2: weigh each thing. Tap it when it is weighed.', 'दूसरा: हर चीज़ तौलें। तौलने के बाद उसे दबाएँ।', 'ಹಂತ 2: ಪ್ರತಿಯೊಂದನ್ನು ತೂಕ ಮಾಡಿ. ತೂಕ ಆದ ಮೇಲೆ ಅದನ್ನು ಒತ್ತಿ.'],
+  g_kit3: ['Step 3: pack each customer\'s bag. Tap Packed.', 'तीसरा: हर ग्राहक का थैला पैक करें। "पैक हो गया" दबाएँ।', 'ಹಂತ 3: ಪ್ರತಿ ಗ್ರಾಹಕರ ಚೀಲ ಪ್ಯಾಕ್ ಮಾಡಿ. "ಪ್ಯಾಕ್ ಆಯಿತು" ಒತ್ತಿ.'],
+  g_cook1: ['Tap Start cooking when you start.', 'खाना बनाना शुरू करते समय "शुरू करें" दबाएँ।', 'ಅಡುಗೆ ಶುರು ಮಾಡುವಾಗ "ಶುರು ಮಾಡಿ" ಒತ್ತಿ.'],
+  g_cook2: ['Every pot gets the same things, in the amounts shown.', 'हर बर्तन में यही चीज़ें, इतनी ही मात्रा में डालें।', 'ಪ್ರತಿ ಪಾತ್ರೆಗೆ ಇದೇ ವಸ್ತುಗಳು, ತೋರಿಸಿದಷ್ಟು ಹಾಕಿ.'],
+  g_cook3: ['When a pot is cooked, tap Pot done.', 'बर्तन पक जाए तो "बर्तन हो गया" दबाएँ।', 'ಪಾತ್ರೆ ಬೆಂದ ಮೇಲೆ "ಪಾತ್ರೆ ಮುಗಿಯಿತು" ಒತ್ತಿ.'],
 }
 const IDX = { en: 0, hi: 1, kn: 2 }
 
