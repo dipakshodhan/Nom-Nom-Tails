@@ -24,7 +24,7 @@ const login = async (email: string) => (await request(app).post('/api/auth/login
 const today = todayIST()
 /** Staff photograph a stop before ticking it Delivered (delivery proof); tests add the photo directly. */
 const addPhoto = (kind: string, ref: string, day: string) =>
-  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file, sent_at) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg', now()) ON CONFLICT DO NOTHING`, [day, kind, ref])
+  pool.query(`INSERT INTO delivery_photos (id, day, kind, ref, file) VALUES (gen_random_uuid()::text, $1, $2, $3, 'test.jpg') ON CONFLICT DO NOTHING`, [day, kind, ref])
 const cur = cf.monthOf(today)
 const prev = cf.addMonths(cur, -1)
 const t: Record<string, string> = {}
