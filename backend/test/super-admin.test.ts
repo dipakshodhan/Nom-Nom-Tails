@@ -111,6 +111,34 @@ describe('super admin', () => {
     assert.equal((await request(app).delete(`/api/admin/staff/${owner.body.data.id}`).set(auth(t.dipak))).status, 204)
   })
 
+  test('every field of a staff login can be edited, email included', async () => {
+    const r = await request(app).post('/api/admin/staff').set(auth(t.dipak)).send({ name: 'Runnr', email: 'runer@example.com', password: 'runner-pass', access: ['cf_delivery'] })
+    assert.equal(r.status, 201)
+    const sid = r.body.data.id
+    // Typos fixed in place: name, email, phone, password and access in one save.
+    const fixed = await request(app).patch(`/api/admin/staff/${sid}`).set(auth(t.dipak))
+      .send({ name: 'Runner Ravi', email: ' Ravi@Example.com ', phone: '9900000000', password: 'new-runner-pass', access: ['cf_packing', 'cf_delivery'] })
+    assert.equal(fixed.status, 200, JSON.stringify(fixed.body))
+    assert.equal(fixed.body.data.email, 'ravi@example.com')
+    assert.equal(fixed.body.data.name, 'Runner Ravi')
+    assert.equal(fixed.body.data.phone, '9900000000')
+    assert.deepEqual(fixed.body.data.access, ['cf_packing', 'cf_delivery'])
+    assert.equal((await login('runer@example.com', 'runner-pass')).status, 401)
+    const tok = (await login('ravi@example.com', 'new-runner-pass')).body.data.token
+    assert.ok(tok)
+    // Community food staff can't open pet food orders or kitchen.
+    assert.equal((await request(app).get('/api/admin/orders').set(auth(tok))).status, 403)
+    assert.equal((await request(app).get('/api/admin/kitchen').set(auth(tok))).status, 403)
+    assert.equal((await request(app).get('/api/admin/community/packing').set(auth(tok))).status, 200)
+    // Keeping the same email is fine; another login's or a customer's email is refused.
+    assert.equal((await request(app).patch(`/api/admin/staff/${sid}`).set(auth(t.dipak)).send({ email: 'ravi@example.com' })).status, 200)
+    assert.equal((await request(app).patch(`/api/admin/staff/${sid}`).set(auth(t.dipak)).send({ email: 'asha@example.com' })).status, 409)
+    assert.equal((await request(app).patch(`/api/admin/staff/${sid}`).set(auth(t.dipak)).send({ email: 'nomnomtails@gmail.com' })).status, 409)
+    assert.equal((await request(app).patch(`/api/admin/staff/${sid}`).set(auth(t.dipak)).send({ email: 'not-an-email' })).status, 400)
+    // Only the super admin edits logins.
+    assert.equal((await request(app).patch(`/api/admin/staff/${sid}`).set(auth(tok)).send({ email: 'x@example.com' })).status, 403)
+  })
+
   test("the super admin's own access can't be removed", async () => {
     for (const body of [{ kind: 'STAFF', access: ['orders'] }, { isActive: false }]) {
       assert.equal((await request(app).patch(`/api/admin/staff/${id.dipak}`).set(auth(t.dipak)).send(body)).status, 403)

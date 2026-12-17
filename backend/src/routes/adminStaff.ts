@@ -112,6 +112,19 @@ const NEEDS_SECTION = 'Tick at least one section for a staff login'
 
 adminStaffRouter.use('/staff', requireSuperAdmin)
 
+/** A login's email must not belong to anyone else (a customer account included). */
+async function emailFree(email: string, self?: string) {
+  const taken = await one('SELECT id, role FROM users WHERE lower(email) = $1 AND id IS DISTINCT FROM $2', [email, self ?? null])
+  if (taken) {
+    throw conflict(
+      taken.role === 'CUSTOMER'
+        ? 'A customer account already uses this email. Use a different email for the staff login.'
+        : 'A login with this email already exists.',
+      [{ path: 'email', message: 'Email already in use' }],
+    )
+  }
+}
+
 adminStaffRouter.get('/staff', async (_req, res) => {
   const rows = await query(
     `${STAFF_SELECT} WHERE u.role IN ('ADMIN', 'STAFF') ORDER BY u.role, u.is_super_admin DESC, u.is_active DESC, lower(u.name)`,
@@ -135,15 +148,7 @@ adminStaffRouter.post('/staff', async (req, res) => {
     req.body,
   )
   if (body.kind === 'STAFF' && !body.access.length) throw badRequest(NEEDS_SECTION, [{ path: 'access', message: NEEDS_SECTION }])
-  const taken = await one('SELECT id, role FROM users WHERE lower(email) = $1', [body.email])
-  if (taken) {
-    throw conflict(
-      taken.role === 'CUSTOMER'
-        ? 'A customer account already uses this email. Use a different email for the staff login.'
-        : 'A login with this email already exists.',
-      [{ path: 'email', message: 'Email already in use' }],
-    )
-  }
+  await emailFree(body.email)
   const row = await one(
     `INSERT INTO users (name, email, phone, password_hash, role, staff_access) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
     [body.name, body.email, body.phone || null, await hashPassword(body.password), roleOf(body.kind), body.kind === 'STAFF' ? body.access : []],
@@ -162,6 +167,7 @@ adminStaffRouter.patch('/staff/:id', async (req, res) => {
   const body = parse(
     z.object({
       name: z.string().trim().min(1).max(100).optional(),
+      email: z.string().trim().toLowerCase().email('Enter a valid email address').optional(),
       phone,
       kind: kind.optional(),
       access: access.optional(),
@@ -175,13 +181,15 @@ adminStaffRouter.patch('/staff/:id', async (req, res) => {
   if (current.is_super_admin && (role !== 'ADMIN' || body.isActive === false)) {
     throw forbidden("The super admin's own access can't be changed or switched off.")
   }
+  const email = body.email ?? current.email
+  if (email !== current.email.toLowerCase()) await emailFree(email, current.id)
   const staffAccess = role === 'STAFF' ? (body.access ?? (current.role === 'STAFF' ? current.staff_access : [])) : []
   if (role === 'STAFF' && !staffAccess.length) throw badRequest(NEEDS_SECTION, [{ path: 'access', message: NEEDS_SECTION }])
   const signOut = body.password !== undefined || body.isActive === false
   await query(
     `UPDATE users SET name = $2, phone = $3, role = $4, staff_access = $5, is_active = $6,
             password_hash = COALESCE($7, password_hash),
-            session_version = session_version + CASE WHEN $8 THEN 1 ELSE 0 END, updated_at = now()
+            session_version = session_version + CASE WHEN $8 THEN 1 ELSE 0 END, email = $9, updated_at = now()
       WHERE id = $1`,
     [
       current.id,
@@ -192,6 +200,7 @@ adminStaffRouter.patch('/staff/:id', async (req, res) => {
       body.isActive ?? current.is_active,
       body.password ? await hashPassword(body.password) : null,
       signOut,
+      email,
     ],
   )
   ok(res, staffJson(await one(`${STAFF_SELECT} WHERE u.id = $1`, [current.id])))
