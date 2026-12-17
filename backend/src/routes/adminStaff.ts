@@ -35,6 +35,8 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   { method: 'POST', path: /^\/community\/production\/lock\/?$/, areas: ['cf_production'] },
   { method: 'GET', path: /^\/community\/packing(\.pdf)?\/?$/, areas: ['cf_packing', 'cf_delivery'] },
   { method: 'POST', path: /^\/community\/deliveries\/[^/]+\/[^/]+\/?$/, areas: ['cf_packing', 'cf_delivery'] },
+  // Runners move stops up and down to match how they ride the route (only their own stops, checked in the handler).
+  { method: 'PUT', path: /^\/community\/routes\/[^/]+\/order\/?$/, areas: ['cf_delivery', 'cf_packing'] },
   // Runner live location: a runner's phone sends where they are (only the owner sees the map, GET /runners).
   { method: 'POST', path: /^\/location(\/stop)?\/?$/, areas: ['delivery', 'cf_delivery'] },
   // Delivery photos (proof per stop) and shared packed ticks.

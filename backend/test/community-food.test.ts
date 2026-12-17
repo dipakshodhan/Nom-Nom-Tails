@@ -188,6 +188,21 @@ describe('packing, runners and staff access', () => {
     assert.equal((await request(app).get(`/api/admin/community/packing.pdf?date=${today}`).set(auth(t.packer))).status, 200)
   })
 
+  test('runners move their own stops up and down; packers any stop on the route; cooks cannot', async () => {
+    const order = async () => (await pool.query('SELECT id FROM cf_spots WHERE route_id = $1 ORDER BY drop_order', [id.r0])).rows.map((r) => r.id)
+    const put = (who: string, keys: string[]) => request(app).put(`/api/admin/community/routes/${id.r0}/order`).set(auth(t[who])).send({ date: today, keys })
+    // Avipsa 2 rides with Yuvraj today, so Prem can't move it.
+    assert.equal((await put('prem', [id.avipsa2, id.avipsa1])).status, 403)
+    assert.equal((await put('prem', [])).status, 403)
+    assert.equal((await put('cook', [id.avipsa1])).status, 403)
+    assert.equal((await put('prem', [id.avipsa1])).status, 204)
+    assert.deepEqual(await order(), [id.avipsa1, id.avipsa2])
+    assert.equal((await put('packer', [id.avipsa2, id.avipsa1])).status, 204)
+    assert.deepEqual(await order(), [id.avipsa2, id.avipsa1])
+    assert.equal((await put('packer', [id.avipsa1, id.avipsa2])).status, 204)
+    assert.deepEqual(await order(), [id.avipsa1, id.avipsa2])
+  })
+
   test('staff only open the community pages they were given', async () => {
     assert.equal((await request(app).get(`/api/admin/community/bills?month=${cur}`).set(auth(t.packer))).status, 403)
     assert.equal((await request(app).get(`/api/admin/community/production?date=${today}`).set(auth(t.prem))).status, 403)

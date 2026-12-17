@@ -237,6 +237,14 @@ adminCommunityRouter.put('/community/routes/:id/order', async (req, res) => {
   const b = parse(z.object({ date, keys: z.array(z.string().max(80)).max(1000) }), req.body)
   const routeId = req.params.id === 'none' ? null : req.params.id
   if (routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [routeId]))) throw notFound('Route not found')
+  // Runners and packers (Dipak) may reorder the stops they see on this route that day; owner and manager any stop.
+  const u = req.user!
+  if (u.role !== 'ADMIN' && !(u.staff_access as string[]).includes('manager')) {
+    const p = await packingFor(req, b.date)
+    const rk = routeId ?? 'none'
+    const allowed = new Set([...p.drops.filter((x) => (x.routeId ?? 'none') === rk).map((x) => x.spotId), ...p.shop.filter((x) => (x.routeId ?? 'none') === rk).map((x) => x.key)])
+    if (!b.keys.length || b.keys.some((k) => !allowed.has(k))) throw forbidden('You can only move the stops on your own route.')
+  }
   await applyOrder(routeId, b.date, b.keys)
   noContent(res)
 })
