@@ -14,6 +14,7 @@ import { noteDrop } from './adminRunners.js'
 import { packedOn, photosOn, requirePacked, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
 import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, suggest, tripsFor } from '../communityRoutes.js'
+import { dayState, workBetween } from '../staffWork.js'
 
 /**
  * Community dog food section of the admin (/api/admin/community). Owner only, except the staff
@@ -935,21 +936,58 @@ const staffBody = z.object({
   salaryPaise: paise,
   joinedOn: date,
   leftOn: date.nullable().optional(),
+  // Their app login: days fill in by themselves when it does work. null = no login, the owner marks days.
+  userId: z.string().max(80).nullable().optional(),
 })
+/** Checks the login exists and isn't a customer, and isn't already someone else's on the payroll. */
+async function checkStaffLogin(userId: string | null | undefined, staffId: string | null) {
+  if (!userId) return
+  const u = await one(`SELECT id FROM users WHERE id = $1 AND role IN ('ADMIN', 'STAFF')`, [userId])
+  if (!u) throw badRequest('Pick one of the staff logins')
+  const taken = await one('SELECT name FROM cf_staff WHERE user_id = $1 AND id IS DISTINCT FROM $2', [userId, staffId])
+  if (taken) throw conflict(`That login is already linked to ${taken.name}`)
+}
 adminCommunityRouter.post('/community/staff', async (req, res) => {
   const b = parse(staffBody, req.body)
+  await checkStaffLogin(b.userId, null)
   const s = await one(
-    `INSERT INTO cf_staff (name, role, phone, salary_paise, joined_on, left_on, sort) VALUES ($1,$2,$3,$4,$5,$6, COALESCE((SELECT max(sort) + 1 FROM cf_staff), 0)) RETURNING id`,
-    [b.name, b.role, b.phone, b.salaryPaise, b.joinedOn, b.leftOn ?? null],
+    `INSERT INTO cf_staff (name, role, phone, salary_paise, joined_on, left_on, user_id, sort) VALUES ($1,$2,$3,$4,$5,$6,$7, COALESCE((SELECT max(sort) + 1 FROM cf_staff), 0)) RETURNING id`,
+    [b.name, b.role, b.phone, b.salaryPaise, b.joinedOn, b.leftOn ?? null, b.userId || null],
   )
   ok(res, { id: s!.id }, 201)
 })
+/** Logins the owner can link to payroll people (owners and staff, not customers), and who each is linked to. */
+adminCommunityRouter.get('/community/staff-logins', async (_req, res) => {
+  const rows = await query(
+    `SELECT u.id, u.name, u.email, u.role, u.staff_access, u.is_active, s.id AS staff_id, s.name AS staff_name
+     FROM users u LEFT JOIN cf_staff s ON s.user_id = u.id WHERE u.role IN ('ADMIN', 'STAFF') ORDER BY u.role DESC, lower(u.name)`,
+  )
+  ok(res, rows.map((r) => ({ id: r.id, name: r.name, email: r.email, role: r.role, access: r.staff_access, active: r.is_active, staffId: r.staff_id, staffName: r.staff_name })))
+})
+/** One person's day: what their login did (from the app) and the owner's mark, for the day pop-up. */
+adminCommunityRouter.get('/community/payroll/day', async (req, res) => {
+  const d = parse(date, req.query.date)
+  const s = await one('SELECT id, name, user_id FROM cf_staff WHERE id = $1', [String(req.query.staffId ?? '')])
+  if (!s) throw notFound('Staff member not found')
+  const mark = await one('SELECT status FROM cf_attendance WHERE staff_id = $1 AND date = $2', [s.id, d])
+  const work = s.user_id ? ((await workBetween([s.user_id], d, d)).get(s.user_id)?.get(d) ?? []) : []
+  const kinds = work.map((w) => w.kind)
+  ok(res, {
+    staffId: s.id, name: s.name, date: d, linked: !!s.user_id, mark: mark?.status ?? null,
+    auto: dayState({ linked: !!s.user_id, date: d, today: todayIST(), kinds }),
+    state: dayState({ linked: !!s.user_id, date: d, today: todayIST(), mark: mark?.status, kinds }),
+    work,
+  })
+})
 adminCommunityRouter.patch('/community/staff/:id', async (req, res) => {
   const b = sent(parse(staffBody.partial(), req.body), req.body)
+  await checkStaffLogin(b.userId, req.params.id)
   const s = await one(
     `UPDATE cf_staff SET name = COALESCE($2, name), role = COALESCE($3, role), phone = COALESCE($4, phone), salary_paise = COALESCE($5, salary_paise),
-       joined_on = COALESCE($6, joined_on), left_on = CASE WHEN $7 THEN $8 ELSE left_on END WHERE id = $1 RETURNING id`,
-    [req.params.id, b.name ?? null, b.role ?? null, b.phone ?? null, b.salaryPaise ?? null, b.joinedOn ?? null, b.leftOn !== undefined, b.leftOn ?? null],
+       joined_on = COALESCE($6, joined_on), left_on = CASE WHEN $7 THEN $8 ELSE left_on END,
+       user_id = CASE WHEN $9 THEN $10 ELSE user_id END WHERE id = $1 RETURNING id`,
+    [req.params.id, b.name ?? null, b.role ?? null, b.phone ?? null, b.salaryPaise ?? null, b.joinedOn ?? null, b.leftOn !== undefined, b.leftOn ?? null,
+      b.userId !== undefined, b.userId || null],
   )
   if (!s) throw notFound('Staff member not found')
   noContent(res)
@@ -960,8 +998,12 @@ adminCommunityRouter.delete('/community/staff/:id', async (req, res) => {
   noContent(res)
 })
 adminCommunityRouter.put('/community/attendance', async (req, res) => {
-  const b = parse(z.object({ staffId: z.string(), date, status: z.enum(['P', 'A', 'H']) }), req.body)
-  if (b.status === 'P') await query('DELETE FROM cf_attendance WHERE staff_id = $1 AND date = $2', [b.staffId, b.date])
+  // P worked, H half day, O day off, A absent; AUTO = take the owner's mark away (back to what the app shows).
+  const b = parse(z.object({ staffId: z.string(), date, status: z.enum(['P', 'A', 'H', 'O', 'AUTO']) }), req.body)
+  const s = await one('SELECT user_id FROM cf_staff WHERE id = $1', [b.staffId])
+  if (!s) throw notFound('Staff member not found')
+  // Without a login a blank day already counts as worked, so "worked" needs no mark.
+  if (b.status === 'AUTO' || (b.status === 'P' && !s.user_id)) await query('DELETE FROM cf_attendance WHERE staff_id = $1 AND date = $2', [b.staffId, b.date])
   else {
     await query(
       `INSERT INTO cf_attendance (staff_id, date, status) SELECT id, $2, $3 FROM cf_staff WHERE id = $1 ON CONFLICT (staff_id, date) DO UPDATE SET status = EXCLUDED.status`,

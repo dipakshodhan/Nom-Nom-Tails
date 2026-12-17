@@ -624,6 +624,39 @@ td a[data-edit]:hover { text-decoration: underline; }
 .att .h { background: var(--warn-bg); color: var(--warn); }
 .att .p { color: var(--ok); }
 .att .future { color: #d8cbc1; }
+/* Automatic attendance (staff & payroll): days filled from the app, the owner's marks, the day pop-up. */
+.att .auto { background: #e6f4ea; }
+.att .auto button, .att-legend i.auto { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-size: 15px; font-weight: 400; }
+.att .off { background: #f1ece7; color: #8a776b; }
+.att .off button { font-size: 10.5px; }
+.att .q { background: #fff4d6; color: #a06a00; }
+.att .own button { box-shadow: inset 0 0 0 2px var(--orange); }
+.att-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 10px 4px 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.att-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.att-legend i { display: inline-grid; place-items: center; min-width: 24px; height: 22px; border-radius: 6px; font-style: normal; font-size: 12px; font-weight: 800; }
+.att-legend i.auto { background: #e6f4ea; font-size: 13px; }
+.att-legend i.lp { color: var(--ok); background: #fff; border: 1px solid var(--line); }
+.att-legend i.off { background: #f1ece7; color: #8a776b; }
+.att-legend i.a { background: var(--bad-bg); color: var(--bad); }
+.att-legend i.h { background: var(--warn-bg); color: var(--warn); }
+.att-legend i.q { background: #fff4d6; color: #a06a00; }
+.att-legend i.own { box-shadow: inset 0 0 0 2px var(--orange); }
+.payrule { background: #fff7ee; border: 1.5px solid #ffd9ad; border-radius: 14px; padding: 10px 14px; margin: 0 0 6px; font-size: 14px; line-height: 1.45; }
+.payrule b { color: var(--cocoa); }
+.to-check { color: #a06a00; font-weight: 700; font-size: 12px; }
+.daylog { display: grid; gap: 8px; }
+.daylog > div { display: flex; gap: 10px; align-items: center; background: #faf6f2; border-radius: 12px; padding: 10px 12px; font-weight: 700; }
+.daylog > div > span { font-size: 22px; }
+.daylog small { display: block; color: var(--muted); font-weight: 600; }
+.choose { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.choose button { padding: 10px 4px; font-size: 14px; }
+@media (max-width: 420px) { .choose { grid-template-columns: repeat(2, 1fr); } }
+.pay-cards { display: none; gap: 10px; margin-top: 14px; }
+.pay-cards .card { padding: 12px 14px; display: grid; gap: 8px; }
+.pay-card-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.pay-card-top b { font-size: 16px; }
+.pay-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) { .pay-table { display: none; } .pay-cards { display: grid; } }
 .spot { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
 .spot-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .route-list .drop-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -1050,3 +1083,25 @@ img.broken { visibility: hidden; }
 .done-bar p { margin: 2px 0 0; color: #f6e3d3; font-size: 13.5px; }
 .callout .act { margin-left: auto; flex: none; }
 @media (max-width: 700px) { .nl { grid-template-columns: 1fr; gap: 10px; } .wk7, .wkh { grid-template-columns: repeat(7, 1fr); } }
+
+/* Automatic attendance on the simple staff screens: today counted, my days this month (no money). */
+.s-att-today { display: flex; align-items: center; gap: 12px; border-radius: 18px; padding: 12px 14px; margin: 0 0 10px; border: 2px solid transparent; }
+.s-att-today > span { font-size: 30px; line-height: 1; }
+.s-att-today b { display: block; font-family: var(--display); font-size: 21px; line-height: 1.15; }
+.s-att-today div span { font-weight: 700; font-size: 15px; }
+.s-att-today.yes { background: #e6f4ea; border-color: #1e7a3c33; color: #1e5f33; }
+.s-att-today.no { background: #fff4d6; border-color: #e8b54a55; color: #7a5200; }
+.s-att-days { background: #fff; border-radius: 18px; padding: 12px 14px; box-shadow: var(--shadow); margin: 0 0 14px; }
+.s-att-days summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; font-size: 17px; list-style: none; }
+.s-att-days summary::-webkit-details-marker { display: none; }
+.s-att-days summary span { font-weight: 800; color: #1e7a3c; }
+.s-att-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 12px; }
+.s-att-grid i { display: grid; place-items: center; height: 34px; border-radius: 10px; font-style: normal; font-weight: 800; font-size: 13px; background: #f1ece7; color: #8a776b; }
+.s-att-grid i.w { background: #1e7a3c; color: #fff; }
+.s-att-grid i.h { background: linear-gradient(135deg, #1e7a3c 50%, #f1ece7 50%); color: #fff; }
+.s-att-grid i.f { background: #fff; color: #d8cbc1; border: 1px dashed #e5d9cf; }
+.s-att-grid i.x, .s-att-grid i.pad { background: transparent; color: transparent; }
+.s-att-grid i.t { outline: 3px solid var(--orange); }
+.s-att-count { display: flex; gap: 8px; margin-top: 10px; }
+.s-att-count div { flex: 1; background: #faf6f2; border-radius: 14px; padding: 8px; text-align: center; font-weight: 700; color: var(--muted); font-size: 14px; }
+.s-att-count b { display: block; font-family: var(--display); font-size: 28px; color: var(--cocoa); }

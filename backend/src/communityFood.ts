@@ -1,5 +1,6 @@
 import { query, type Queryable, pool } from './db.js'
 import { addDays, todayIST } from './dates.js'
+import { DAY_VALUE, dayState, type DayState, workBetween } from './staffWork.js'
 
 /**
  * Community dog food: the bulk food feeders buy to feed community dogs. Everything is worked out
@@ -615,31 +616,50 @@ export async function stockAndNeeds(today = todayIST()) {
 export async function payroll(month: string, today = todayIST()) {
   const from = monthStart(month)
   const to = monthEnd(month)
-  const [staff, absences, pays] = await Promise.all([
-    query('SELECT * FROM cf_staff WHERE joined_on <= $2 AND (left_on IS NULL OR left_on >= $1) ORDER BY sort, lower(name)', [from, to]),
+  const [staff, marksRows, pays] = await Promise.all([
+    query(
+      `SELECT s.*, u.name AS login_name, u.email AS login_email, u.is_active AS login_active FROM cf_staff s LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.joined_on <= $2 AND (s.left_on IS NULL OR s.left_on >= $1) ORDER BY s.sort, lower(s.name)`,
+      [from, to],
+    ),
     query('SELECT * FROM cf_attendance WHERE date BETWEEN $1 AND $2', [from, to]),
     query('SELECT * FROM cf_staff_payments WHERE month = $1 ORDER BY paid_on', [month]),
   ])
+  const work = await workBetween(staff.filter((s) => s.user_id).map((s) => s.user_id), from, to)
   const dim = daysInMonth(month)
   const rows = staff.map((s) => {
     const first = s.joined_on > from ? s.joined_on : from
     const last = s.left_on && s.left_on < to ? s.left_on : to
-    const marks = Object.fromEntries(absences.filter((a) => a.staff_id === s.id).map((a) => [a.date, a.status]))
-    const off = (d: string) => (marks[d] === 'A' ? 1 : marks[d] === 'H' ? 0.5 : 0)
+    const linked = !!s.user_id
+    const marks: Record<string, string> = Object.fromEntries(marksRows.filter((a) => a.staff_id === s.id).map((a) => [a.date, a.status]))
+    const mine = work.get(s.user_id) ?? new Map()
     const range = datesBetween(first, last)
+    // Per day: state, whether the owner set it, and the kinds of work the login did (for the icons).
+    const days: Record<string, { st: DayState; own: boolean; kinds: string[] }> = {}
+    for (const d of range) {
+      const kinds = [...new Set<string>((mine.get(d) ?? []).map((w: { kind: string }) => w.kind))]
+      days[d] = { st: dayState({ linked, date: d, today, mark: marks[d], kinds }), own: !!marks[d], kinds: kinds.filter((k) => k !== 'seen') }
+    }
     const soFar = range.filter((d) => d <= today)
+    const count = (st: DayState) => soFar.filter((d) => days[d].st === st).length
+    const workedSoFar = soFar.reduce((n, d) => n + DAY_VALUE[days[d].st], 0)
+    // The month's pay if the rest goes the same way: unlinked staff count later days as worked (as before);
+    // linked staff at the rate they worked so far (finished months: exactly what they worked).
+    const future = range.length - soFar.length
+    const done = soFar.filter((d) => days[d].st !== 'wait').length
+    const workedMonth = linked ? workedSoFar + (done ? (future + soFar.length - done) * (workedSoFar / done) : 0) : workedSoFar + future
     const daily = s.salary_paise / dim
-    const workedSoFar = soFar.length - soFar.reduce((n, d) => n + off(d), 0)
-    const workedMonth = range.length - range.reduce((n, d) => n + off(d), 0)
     const paid = pays.filter((p) => p.staff_id === s.id)
     const paidPaise = paid.reduce((n, p) => n + p.amount_paise, 0)
     const earnedPaise = Math.round(daily * workedSoFar)
     return {
       id: s.id, name: s.name, role: s.role, phone: s.phone, salaryPaise: s.salary_paise, joinedOn: s.joined_on, leftOn: s.left_on,
-      marks, dailyPaise: Math.round(daily), absences: range.reduce((n, d) => n + off(d), 0),
+      userId: s.user_id ?? null, login: linked ? { name: s.login_name, email: s.login_email, active: s.login_active } : null,
+      marks, days, dailyPaise: Math.round(daily),
+      absences: count('off') + count('absent') + count('half') * 0.5, offDays: count('off') + count('absent'), halfDays: count('half'), toCheck: count('check'),
       workedSoFar, earnedPaise, monthPaise: Math.round(daily * workedMonth), paidPaise, toPayPaise: earnedPaise - paidPaise,
       payments: paid.map((p) => ({ id: p.id, paidOn: p.paid_on, amountPaise: p.amount_paise, kind: p.kind, notes: p.notes })),
     }
   })
-  return { month, days: dim, rows, totalPaise: rows.reduce((n, r) => n + r.monthPaise, 0) }
+  return { month, days: dim, today, rows, totalPaise: rows.reduce((n, r) => n + r.monthPaise, 0) }
 }
