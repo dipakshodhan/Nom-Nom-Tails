@@ -17,6 +17,9 @@ const STAFF_ROUTES: { method: string; path: RegExp; areas: StaffArea[] }[] = [
   // The notification bell (each login sees only its own sections' updates, filtered in the handler).
   { method: 'GET', path: /^\/notifications\/?$/, areas: [] },
   { method: 'POST', path: /^\/notifications\/read\/?$/, areas: [] },
+  // Their own attendance this month (no money) and work ticks kept on the phone (automatic attendance).
+  { method: 'GET', path: /^\/work\/me\/?$/, areas: [] },
+  { method: 'POST', path: /^\/work\/?$/, areas: [] },
   { method: 'GET', path: /^\/orders\/?$/, areas: ['orders'] },
   // Delivery staff may only mark on the way / delivered and record money collected (checked in the handler).
   { method: 'PATCH', path: /^\/orders\/[^/]+\/?$/, areas: ['orders', 'delivery', 'cf_delivery'] },

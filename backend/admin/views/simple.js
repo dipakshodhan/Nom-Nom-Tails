@@ -5,7 +5,7 @@ import { $, addDays, addressText, api, authImage, bindSharePdf, esc, isManager, 
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
-import { LANGS, dayLabel, foodWord, lang, setLang, t, timeLabel } from './staff-lang.js'
+import { LANGS, dayLabel, foodWord, lang, monthWord, setLang, t, timeLabel } from './staff-lang.js'
 
 const PREVIEW_KEY = 'nnt_staff_view'
 /** Staff always; the owner only while previewing the staff view. */
@@ -86,9 +86,44 @@ function bindLang() {
 
 let pupShown = false
 /** Page title, and the puppy with a thank-you line: community staff feed streeties, shop staff feed furbabies. */
-const head = (emoji, title, sub = '', mission = 'shop') => `${langSwitch()}<div class="s-head"><span class="s-head-emoji" aria-hidden="true">${emoji}</span>
+const head = (emoji, title, sub = '', mission = 'shop') => `${langSwitch()}<div id="s-att">${attHtml()}</div><div class="s-head"><span class="s-head-emoji" aria-hidden="true">${emoji}</span>
   <div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${viewSwitch()}</div>
   <div class="s-mission">${puppy({ size: 70, peek: true, cls: pupShown ? '' : 'pup-peek-in' })}<p>${esc(t(mission === 'cf' ? 'missionCf' : 'missionShop'))}</p></div>`
+
+// ---- Automatic attendance (Dipak): a day counts when the staff member does work in the app. Days only, never money. ----
+
+let att = null
+const ATT_WORK = { cook: () => t('cooking'), kitchen: () => t('kitchen'), pack: () => t('packing'), deliver: () => t('deliveries'), photo: () => t('deliveries'), orders: () => t('wkOrders'), office: () => t('wkOffice') }
+const attOpen = () => { try { return localStorage.getItem('nnt_att_open') === '1' } catch { return false } }
+function attHtml() {
+  const a = att?.d
+  if (!a?.linked) return ''
+  const counted = a.todayCounted
+  const dates = Object.keys(a.days)
+  const lead = (new Date(`${dates[0]}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday first
+  return `<div class="s-att-today ${counted ? 'yes' : 'no'}"><span aria-hidden="true">${counted ? '✅' : '⏳'}</span><div><b>${esc(counted ? t('attToday') : t('attNotYet'))}</b>
+      <span>${counted && a.firstAt ? esc(`${t('attFirst', { x: new Date(a.firstAt).toLocaleTimeString(lang() === 'en' ? 'en-IN' : `${lang()}-IN`, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) })}${ATT_WORK[a.firstKind] ? ` · ${ATT_WORK[a.firstKind]()}` : ''}`) : counted ? '' : esc(t('attHow'))}</span></div></div>
+    <details class="s-att-days" ${attOpen() ? 'open' : ''}><summary><b>${esc(t('myDays', { x: monthWord(a.month) }))}</b><span>${esc(t('workedShort', { x: a.worked }))}</span></summary>
+      <div class="s-att-grid">${'<i class="pad"></i>'.repeat(lead)}${dates.map((d) => `<i class="${{ work: 'w', half: 'h', off: 'o', absent: 'o', check: 'o', wait: 'f', '': 'f', out: 'x' }[a.days[d]]} ${d === a.today ? 't' : ''}">${Number(d.slice(8))}</i>`).join('')}</div>
+      <div class="s-att-count"><div><b>${a.worked}</b>${esc(t('daysWorked'))}</div><div><b>${a.off}</b>${esc(t('daysOff'))}</div><div><b>${a.left}</b>${esc(t('daysLeft'))}</div></div></details>`
+}
+/** Fills the attendance strip; asks the server again until today is counted, then once a minute. */
+async function fillAttendance() {
+  if (isOwner()) return // the owner previewing the staff view isn't on the payroll
+  const fresh = att && att.d.todayCounted && att.d.today === todayIST() && Date.now() - att.at < 60000
+  if (!fresh) {
+    try { att = { at: Date.now(), d: await api('/admin/work/me') } } catch { return }
+  }
+  const box = document.getElementById('s-att')
+  if (!box) return
+  box.innerHTML = attHtml()
+  box.querySelector('details')?.addEventListener('toggle', (e) => { try { localStorage.setItem('nnt_att_open', e.target.open ? '1' : '0') } catch {} })
+}
+/** Ticks kept on the phone (pots, weighing, bags) also tell the server, so the day counts. */
+function markWork(kind) {
+  if (isOwner()) return
+  api('/admin/work', { method: 'POST', body: { kind } }).then(() => { if (!att?.d?.todayCounted) { att = null; fillAttendance() } }).catch(() => {})
+}
 
 /** Two big day buttons instead of a calendar. Another date (owner picked it) shows as a third, selected button. */
 function dayButtons(value, first) {
@@ -102,6 +137,7 @@ function bindCommon(setDate, pdf) {
   view().querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => setDate(b.dataset.day)))
   bindLang()
   bindViewSwitch()
+  fillAttendance()
   bindSharePdf('share-pdf', ...pdf)
 }
 
@@ -219,6 +255,7 @@ export function kitchenSimple(k, setDate, pdf) {
     const id = b.dataset.tick
     const was = tk.has(id)
     tk.toggle(id)
+    if (!was) markWork('kitchen')
     const set = id.startsWith('b') ? bags.map((x) => x.id) : weighLines.map((x) => x.id)
     tickFx(b, was, set.every((x) => tk.has(x)), id.startsWith('b') ? t('cheerAllBags') : t('cheerWeighed'))
     kitchenSimple(k, setDate, pdf)
@@ -435,6 +472,7 @@ export function productionSimple(p, setDate, pdf) {
   view().querySelectorAll('[data-pot]').forEach((b) => (b.onclick = () => {
     const was = tk.has(b.dataset.pot)
     tk.toggle(b.dataset.pot)
+    if (!was) markWork('cook')
     const all = pots.every((i) => tk.has(i))
     tickFx(b, was, all, t('cheerAllPots'))
     if (!was && !all) celebrate(t('cheerPot'), '', { ms: 1400 })

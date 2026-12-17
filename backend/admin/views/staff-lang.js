@@ -13,6 +13,8 @@ const LOCALE = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' }
 
 /** "Tue, 16 Dec" in the chosen language. */
 export const dayLabel = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString(LOCALE[lang()], { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+/** Month name in the chosen language. */
+export const monthWord = (m) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString(LOCALE[lang()], { month: 'long', timeZone: 'UTC' })
 export const timeLabel = (d) => new Date(d).toLocaleString(LOCALE[lang()], { hour: 'numeric', minute: '2-digit' })
 
 // [English, Hindi, Kannada]. {x} is filled in.
@@ -102,6 +104,18 @@ const W = {
   noRoute: ['No route', 'कोई रूट नहीं', 'ರೂಟ್ ಇಲ್ಲ'],
   production: ['Production', 'खाना बनाना', 'ಅಡುಗೆ'],
   notPaid: ['Not paid yet. Do not deliver. Ask the office.', 'अभी पैसे नहीं मिले। डिलीवरी न करें। ऑफिस से पूछें।', 'ಇನ್ನೂ ಹಣ ಬಂದಿಲ್ಲ. ಡೆಲಿವರಿ ಮಾಡಬೇಡಿ. ಆಫೀಸ್‌ನಲ್ಲಿ ಕೇಳಿ.'],
+  // automatic attendance (no money is shown to staff)
+  attToday: ['Today is counted ✓', 'आज का दिन गिना गया ✓', 'ಇಂದಿನ ದಿನ ಎಣಿಕೆಯಾಗಿದೆ ✓'],
+  attFirst: ['First work {x}', 'पहला काम {x}', 'ಮೊದಲ ಕೆಲಸ {x}'],
+  attNotYet: ['Today is not counted yet', 'आज का दिन अभी गिना नहीं गया', 'ಇಂದಿನ ದಿನ ಇನ್ನೂ ಎಣಿಕೆಯಾಗಿಲ್ಲ'],
+  attHow: ['It counts when you tick your first work.', 'पहला काम टिक करते ही गिना जाएगा।', 'ಮೊದಲ ಕೆಲಸ ಟಿಕ್ ಮಾಡಿದಾಗ ಎಣಿಕೆಯಾಗುತ್ತದೆ.'],
+  myDays: ['My days · {x}', 'मेरे दिन · {x}', 'ನನ್ನ ದಿನಗಳು · {x}'],
+  daysWorked: ['Days worked', 'काम के दिन', 'ಕೆಲಸದ ದಿನಗಳು'],
+  daysOff: ['Days off', 'छुट्टी', 'ರಜೆ'],
+  daysLeft: ['Days left', 'बाकी दिन', 'ಉಳಿದ ದಿನಗಳು'],
+  workedShort: ['{x} worked', '{x} दिन काम', '{x} ದಿನ ಕೆಲಸ'],
+  wkOrders: ['Orders', 'ऑर्डर', 'ಆರ್ಡರ್'],
+  wkOffice: ['Office work', 'ऑफिस का काम', 'ಕಚೇರಿ ಕೆಲಸ'],
   missionCf: ['Every bag you pack feeds a hungry streetie. Thank you! 🐾', 'आपका हर पैकेट एक भूखे गली के कुत्ते का पेट भरता है। धन्यवाद! 🐾', 'ನೀವು ಪ್ಯಾಕ್ ಮಾಡುವ ಪ್ರತಿ ಚೀಲ ಒಂದು ಹಸಿದ ಬೀದಿ ನಾಯಿಯ ಹೊಟ್ಟೆ ತುಂಬಿಸುತ್ತದೆ. ಧನ್ಯವಾದ! 🐾'],
   missionShop: ['Fresh, healthy food for furbabies, made with your care. Thank you! 🐾', 'आपकी मेहनत से पालतू कुत्तों को ताज़ा, पौष्टिक खाना मिलता है। धन्यवाद! 🐾', 'ನಿಮ್ಮ ಶ್ರಮದಿಂದ ಸಾಕು ನಾಯಿಗಳಿಗೆ ತಾಜಾ, ಪೌಷ್ಟಿಕ ಊಟ ಸಿಗುತ್ತದೆ. ಧನ್ಯವಾದ! 🐾'],
   cheerCfDelivered: ['Thank you! Streeties at {x} eat today 💛', 'धन्यवाद! {x} के कुत्तों को आज खाना मिला 💛', 'ಧನ್ಯವಾದ! {x} ನ ನಾಯಿಗಳಿಗೆ ಇಂದು ಊಟ ಸಿಕ್ಕಿತು 💛'],

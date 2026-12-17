@@ -26,6 +26,8 @@ import { adminStockRouter } from './adminStock.js'
 import { adminCommunityRouter } from './adminCommunity.js'
 import { adminRunnersRouter, noteDrop } from './adminRunners.js'
 import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
+import { adminWorkRouter } from './adminWork.js'
+import { workLog } from '../staffWork.js'
 import { addCredit, rewardReferrer } from '../offers.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
@@ -38,7 +40,7 @@ import { pageMeta, productSeoSchema, seoSettings, seoSettingsSchema, slugSchema,
 
 export const adminRouter = Router()
 // Owners open everything; staff logins only the sections the owner gave them (see adminStaff.ts).
-adminRouter.use(requireUser, adminGate)
+adminRouter.use(requireUser, adminGate, workLog)
 
 // Who is signed in, and staff logins (owner only)
 adminRouter.use(adminStaffRouter)
@@ -58,6 +60,8 @@ adminRouter.use(adminRunnersRouter)
 // Delivery photos (proof per stop, kept 30 days) and shared packed ticks.
 adminRouter.use(adminPhotosRouter)
 adminRouter.use(adminPurchasesRouter)
+// Automatic attendance: a staff member's own days, and work ticks kept on the phone.
+adminRouter.use(adminWorkRouter)
 adminRouter.use(adminAccountsRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
 adminRouter.use(adminInvoicesRouter)
