@@ -486,6 +486,11 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     }
     assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/p1', withOsm as any), { lat: 13.0637, lng: 77.5938 })
     assert.deepEqual(osmAsked, ['315, Sneha Nagar, Byatarayanapura, Bengaluru, Karnataka 560092', 'Sneha Nagar, Byatarayanapura, Bengaluru, Karnataka 560092'])
+    // Never just the city/PIN (that is the city centre); then the first part (the locality) in Bengaluru.
+    const asked: string[] = []
+    const none = async (url: string) => { asked.push(decodeURIComponent(url.split('q=')[1])); return Response.json(asked.length === 3 ? [{ lat: '13.0579', lon: '77.6722' }] : []) }
+    assert.deepEqual(await geo.pinFromAddress('Byrathi, Rammana Layout, Bengaluru, Karnataka 560077', none as any), { lat: 13.0579, lng: 77.6722 })
+    assert.deepEqual(asked, ['Byrathi, Rammana Layout, Bengaluru, Karnataka 560077', 'Rammana Layout, Bengaluru, Karnataka 560077', 'Byrathi, Bengaluru'])
     // Busy, "unusual traffic" or unreachable: try again later, never "not readable".
     const busy = async () => new Response(null, { status: 302, headers: { location: 'https://www.google.com/sorry/index?continue=x' } })
     await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', busy as any), geo.PinRetryLater)

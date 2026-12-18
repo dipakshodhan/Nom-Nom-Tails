@@ -148,14 +148,20 @@ async function osmTurn() {
 /**
  * A Maps page with no exact place in it (links shared from the Maps app for an address): look the
  * address up on OpenStreetMap, near Bengaluru, dropping leading parts (house number, shop or building
- * name, street) one at a time until a place is known. Only a Bengaluru pin counts.
+ * name, street) one at a time (never down to just the city or PIN), then the first part (often the locality).
+ * Only a Bengaluru pin counts.
  */
 export async function pinFromAddress(text: string, fetcher: Fetcher = fetch): Promise<Pin | null> {
   const parts = text.split(',').map((x) => x.trim()).filter(Boolean)
   if (parts.length < 2) return null
-  for (let i = 0; i < Math.min(parts.length - 2, 6); i++) {
+  // Full address, then without its leading parts, then its first part (often the locality) in Bengaluru.
+  // A try that is only the city/state/PIN would give the city centre: never a drop's pin.
+  const cityOnly = /^(bengaluru|bangalore|karnataka|india|\d{6})\b/i
+  const suffixes = parts.slice(0, -1).map((_, i) => parts.slice(i)).filter((p) => !cityOnly.test(p[0])).map((p) => p.join(', '))
+  const tries = [...new Set([...suffixes.slice(0, 6), `${parts[0]}, Bengaluru`])]
+  for (const text of tries) {
     await osmTurn()
-    const q = encodeURIComponent(parts.slice(i).join(', '))
+    const q = encodeURIComponent(text)
     let res: Response
     try {
       res = await fetcher(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&viewbox=77.3,13.3,77.9,12.7&q=${q}`, {
