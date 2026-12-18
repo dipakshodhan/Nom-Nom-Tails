@@ -472,6 +472,25 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/x', page('x;window.APP_INITIALIZATION_STATE=[[[3886.6,77.638799,13.0608571],[0,0,0]') as any), { lat: 13.0608571, lng: 77.638799 })
     assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/x', page('"https://www.google.com/maps/vt/sxforms?v" … !1s0x3bae!8m2!3d13.06!4d77.63') as any), { lat: 13.06, lng: 77.63 })
     assert.equal(await geo.resolvePin('https://maps.app.goo.gl/x', page('<html>no place here</html>') as any), null)
+    // A page with no exact place opens on the viewer's own area (the server's: Mumbai): never a pin.
+    assert.equal(await geo.resolvePin('https://maps.app.goo.gl/x', page('x;window.APP_INITIALIZATION_STATE=[[[3886.6,72.87835265,19.08150745],[0,0,0]') as any), null)
+    assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/x', page('x;window.APP_INITIALIZATION_STATE=[[[3886.6,72.878,19.081],[0,0,0]];<meta content="https://maps.google.com/maps/api/staticmap?center=13.0608571%2C77.638799&amp;zoom=17" property="og:image">') as any), { lat: 13.0608571, lng: 77.638799 })
+    assert.equal(await geo.resolvePin('https://www.google.com/maps/place/X/@19.08,72.87,17z', fake as any), null)
+    assert.equal(geo.inServiceArea({ lat: 13.06, lng: 77.59 }), true)
+    // ...and then the address in the link is looked up on OpenStreetMap instead.
+    const osmAsked: string[] = []
+    const withOsm = async (url: string) => {
+      if (url.includes('goo.gl')) return new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/315,+Sneha+Nagar,+Byatarayanapura,+Bengaluru,+Karnataka+560092/data=!4m2!3m1!1s0x3bae:0xf50d' } })
+      if (url.includes('nominatim')) { osmAsked.push(decodeURIComponent(url.split('q=')[1])); return Response.json(osmAsked.length === 1 ? [] : [{ lat: '13.0637', lon: '77.5938' }]) }
+      return new Response('x;window.APP_INITIALIZATION_STATE=[[[3886.6,72.878,19.081],[0,0,0]]', { status: 200 })
+    }
+    assert.deepEqual(await geo.resolvePin('https://maps.app.goo.gl/p1', withOsm as any), { lat: 13.0637, lng: 77.5938 })
+    assert.deepEqual(osmAsked, ['315, Sneha Nagar, Byatarayanapura, Bengaluru, Karnataka 560092', 'Sneha Nagar, Byatarayanapura, Bengaluru, Karnataka 560092'])
+    // Never just the city/PIN (that is the city centre); then the first part (the locality) in Bengaluru.
+    const asked: string[] = []
+    const none = async (url: string) => { asked.push(decodeURIComponent(url.split('q=')[1])); return Response.json(asked.length === 3 ? [{ lat: '13.0579', lon: '77.6722' }] : []) }
+    assert.deepEqual(await geo.pinFromAddress('Byrathi, Rammana Layout, Bengaluru, Karnataka 560077', none as any), { lat: 13.0579, lng: 77.6722 })
+    assert.deepEqual(asked, ['Byrathi, Rammana Layout, Bengaluru, Karnataka 560077', 'Rammana Layout, Bengaluru, Karnataka 560077', 'Byrathi, Bengaluru'])
     // Busy, "unusual traffic" or unreachable: try again later, never "not readable".
     const busy = async () => new Response(null, { status: 302, headers: { location: 'https://www.google.com/sorry/index?continue=x' } })
     await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', busy as any), geo.PinRetryLater)
