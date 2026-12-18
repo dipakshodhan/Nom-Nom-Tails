@@ -1,5 +1,5 @@
 import { one, query, tx } from './db.js'
-import { bestTrips, isMapsLink, pinFromText, PinRetryLater, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
+import { bestTrips, inServiceArea, isMapsLink, pinFromText, PinRetryLater, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
 import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, packing, r2, setting } from './communityFood.js'
 import { deliveryRun } from './routes/adminOps.js'
 
@@ -45,6 +45,7 @@ export async function ensurePins(spotIds?: string[], limit = 150, resolve = reso
         if (!pin) {
           try {
             pin = isMapsLink(url) ? await resolve(url) : pinFromText(url)
+            if (!inServiceArea(pin)) pin = null
           } catch (e) {
             // Busy or unreachable: leave these drops to be tried again next time.
             retryLater += ids.length
@@ -68,10 +69,16 @@ export async function ensurePins(spotIds?: string[], limit = 150, resolve = reso
  */
 async function recheckOldMisses() {
   const done = await setting('pins_recheck', { v: 0 })
-  if (done.v >= 1) return
+  if (done.v >= 2) return
   await tx(async (c) => {
-    await c.query(`UPDATE cf_spots SET pin_from = '' WHERE lat IS NULL AND map_url <> ''`)
-    await c.query(`INSERT INTO cf_settings (key, value) VALUES ('pins_recheck', '{"v":1}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+    if (done.v < 1) await c.query(`UPDATE cf_spots SET pin_from = '' WHERE lat IS NULL AND map_url <> ''`)
+    // v2: pins read from a page's starting view could land where the server is (Mumbai). Drop any
+    // pin far from Bengaluru and look those links up again.
+    const far = (await c.query('SELECT id, lat, lng FROM cf_spots WHERE lat IS NOT NULL')).rows
+      .filter((r: { lat: unknown; lng: unknown }) => !inServiceArea({ lat: Number(r.lat), lng: Number(r.lng) }))
+      .map((r: { id: string }) => r.id)
+    if (far.length) await c.query(`UPDATE cf_spots SET lat = NULL, lng = NULL, pin_from = '' WHERE id = ANY($1)`, [far])
+    await c.query(`INSERT INTO cf_settings (key, value) VALUES ('pins_recheck', '{"v":2}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
   })
 }
 
@@ -79,6 +86,7 @@ export async function saveKitchen(mapUrl: string, capacityKg?: number, resolve =
   const was = await setting('kitchen', NO_KITCHEN)
   // Same link as before: keep the pin already read.
   const pin = !mapUrl ? null : mapUrl === was.mapUrl && kitchenPin(was) ? kitchenPin(was) : isMapsLink(mapUrl) ? await resolve(mapUrl).catch(() => null) : pinFromText(mapUrl)
+  if (pin && !inServiceArea(pin)) return null
   if (mapUrl && !pin) return null
   const value: Kitchen = { mapUrl, lat: pin?.lat ?? null, lng: pin?.lng ?? null, capacityKg: capacityKg ?? was.capacityKg }
   await query(`INSERT INTO cf_settings (key, value) VALUES ('kitchen', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(value)])

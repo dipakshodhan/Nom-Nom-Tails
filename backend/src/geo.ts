@@ -7,6 +7,15 @@ export type Pin = { lat: number; lng: number }
 
 const valid = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)
 
+/**
+ * Every drop and the kitchen are in and around Bengaluru. A pin read from a map link that lands
+ * further away is wrong: a Maps page with no exact place in it opens on the viewer's own area, and
+ * for the server that is Mumbai. Such a pin is never saved.
+ */
+export const SERVICE_CENTRE: Pin = { lat: 12.9716, lng: 77.5946 }
+export const SERVICE_KM = 100
+export const inServiceArea = (p: Pin | null): p is Pin => !!p && km(SERVICE_CENTRE, p) <= SERVICE_KM
+
 /** Coordinates written in a Google Maps link, if any. The exact place (!3d…!4d…) wins over the map centre (@…). */
 export function pinFromText(text: string): Pin | null {
   const s = decodeURIComponent(text.replace(/\+/g, ' '))
@@ -57,7 +66,8 @@ export function pinFromPage(html: string): Pin | null {
     if (!m) return null
     const lat = Number(m[latAt])
     const lng = Number(m[lngAt])
-    return valid(lat, lng) ? { lat, lng } : null
+    // The map's starting view can be the viewer's own area: only a pin near Bengaluru counts.
+    return valid(lat, lng) && inServiceArea({ lat, lng }) ? { lat, lng } : null
   }
   const num = '(-?\\d{1,3}\\.\\d+)'
   return (
@@ -82,6 +92,11 @@ const BROWSER_HEADERS = {
  * reached, was busy, or sent a "too many requests" / consent page.
  */
 export async function resolvePin(url: string, fetcher: Fetcher = fetch): Promise<Pin | null> {
+  const pin = await followPin(url, fetcher)
+  return inServiceArea(pin) ? pin : null
+}
+
+async function followPin(url: string, fetcher: Fetcher): Promise<Pin | null> {
   const direct = pinFromText(url)
   if (direct) return direct
   if (!isMapsLink(url)) return null
@@ -107,7 +122,54 @@ export async function resolvePin(url: string, fetcher: Fetcher = fetch): Promise
     if (res.status === 429 || res.status >= 500) throw new PinRetryLater(`Google answered ${res.status}`)
     if (!res.ok) return null
     const body = (await res.text()).slice(0, 2_000_000)
-    return pinFromPage(body)
+    return pinFromPage(body) ?? (await pinFromAddress(placeText(next), fetcher))
+  }
+  return null
+}
+
+/** The place name or address in a ".../maps/place/<text>/..." link, if any. */
+export function placeText(url: string) {
+  try {
+    const m = new URL(url).pathname.match(/\/maps\/place\/([^/]+)/)
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() : ''
+  } catch {
+    return ''
+  }
+}
+
+// OpenStreetMap's free address search allows about one lookup a second.
+let osmNext = 0
+async function osmTurn() {
+  const wait = osmNext - Date.now()
+  osmNext = Math.max(Date.now(), osmNext) + 1100
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+}
+
+/**
+ * A Maps page with no exact place in it (links shared from the Maps app for an address): look the
+ * address up on OpenStreetMap, near Bengaluru, dropping leading parts (house number, shop or building
+ * name, street) one at a time until a place is known. Only a Bengaluru pin counts.
+ */
+export async function pinFromAddress(text: string, fetcher: Fetcher = fetch): Promise<Pin | null> {
+  const parts = text.split(',').map((x) => x.trim()).filter(Boolean)
+  if (parts.length < 2) return null
+  for (let i = 0; i < Math.min(parts.length - 2, 6); i++) {
+    await osmTurn()
+    const q = encodeURIComponent(parts.slice(i).join(', '))
+    let res: Response
+    try {
+      res = await fetcher(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&viewbox=77.3,13.3,77.9,12.7&q=${q}`, {
+        headers: { 'user-agent': 'NomNomTails-admin/1.0 (route pins)' },
+        signal: AbortSignal.timeout(8000),
+      })
+    } catch {
+      throw new PinRetryLater('could not reach OpenStreetMap')
+    }
+    if (res.status === 429 || res.status >= 500) throw new PinRetryLater(`OpenStreetMap answered ${res.status}`)
+    if (!res.ok) return null
+    const hit = ((await res.json().catch(() => [])) as { lat?: string; lon?: string }[])[0]
+    const pin = hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null
+    if (pin && valid(pin.lat, pin.lng) && inServiceArea(pin)) return pin
   }
   return null
 }
