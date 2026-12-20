@@ -13,6 +13,7 @@ import { addonsText, lineId } from '../lib/addons'
 import { showFallbackImage } from '../lib/fallbackImage'
 import EmptyArt from '../components/EmptyArt'
 import PageHero from '../components/PageHero'
+import VetNote from '../components/VetNote'
 import Puppy from '../components/Puppy'
 
 const productsApi = new ProductsApi()
@@ -126,6 +127,7 @@ export default function Cart() {
             </div>
           )
         })}
+        <VetNote className="mt-1" />
       </div>
       <div className="lg:sticky lg:top-24">
       <PincodeChecker title="Check delivery to your pincode" compact className="mb-4">

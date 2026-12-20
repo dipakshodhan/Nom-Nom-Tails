@@ -15,6 +15,7 @@ import { usePlanCatalog } from '../hooks/usePlanCatalog'
 import { lastReorderable } from '../hooks/useReorder'
 import { OrdersApi, PetsApi, ProductsApi, SubscriptionsApi } from '../lib/api'
 import { dayPrice, deliveryPerDay, mealOptions, rupees, sizeForWeight } from '../lib/sizing'
+import VetNote from '../components/VetNote'
 import type { Order, Pet, Product, Subscription } from '../types'
 
 const productsApi = new ProductsApi()
@@ -270,6 +271,7 @@ export default function Premium() {
             })}
           </div>
         )}
+        <VetNote className="mt-4 md:max-w-3xl" />
       </Section>
 
       {/* 4. Meal plans: only when the kitchen has set some up */}
