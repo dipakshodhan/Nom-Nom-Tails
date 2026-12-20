@@ -8,9 +8,9 @@ export const VET_NOTE =
 export const VET_NOTE_PROMISE =
   "We're here to make life easier for pet parents and love working with you. Every order also helps feed our community dogs."
 
-export default function VetNote() {
+export default function VetNote({ className = 'mb-5' }: { className?: string }) {
   return (
-    <section className="flex items-start gap-3 bg-sky-50/70 ring-1 ring-sky-100 rounded-2xl px-3.5 py-3 mb-5" aria-label="Nutrition note">
+    <section className={`flex items-start gap-3 bg-sky-50/70 ring-1 ring-sky-100 rounded-2xl px-3.5 py-3 ${className}`} aria-label="Nutrition note">
       <span className="w-8 h-8 shrink-0 rounded-xl bg-white text-sky-700 ring-1 ring-sky-100 flex items-center justify-center" aria-hidden>
         <GiStethoscope size={17} />
       </span>
