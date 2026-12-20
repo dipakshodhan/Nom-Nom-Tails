@@ -1,0 +1,19 @@
+import { GiStethoscope } from 'react-icons/gi'
+
+/** Shared nutrition disclaimer for every home pet food dish (same wording as the EasyBase master sheets). */
+export const VET_NOTE =
+  "Every furbaby is different. Please ask your veterinarian or a pet nutritionist about your furbaby's specific nutrition needs, and use suitable supplements where needed to meet them for a long, healthy life. Our home-made meals do not replace veterinary advice."
+
+export default function VetNote() {
+  return (
+    <section className="flex items-start gap-3 bg-sky-50/70 ring-1 ring-sky-100 rounded-2xl px-3.5 py-3 mb-5" aria-label="Nutrition note">
+      <span className="w-8 h-8 shrink-0 rounded-xl bg-white text-sky-700 ring-1 ring-sky-100 flex items-center justify-center" aria-hidden>
+        <GiStethoscope size={17} />
+      </span>
+      <div>
+        <h2 className="text-[13px] font-extrabold text-cocoa leading-tight mb-0.5">Ask your vet</h2>
+        <p className="text-xs text-gray-600 leading-relaxed">{VET_NOTE}</p>
+      </div>
+    </section>
+  )
+}
