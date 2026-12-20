@@ -58,6 +58,7 @@ export default function Cart() {
           Browse menu
         </button>
         <PopularPicks />
+        <VetNote className="mt-6 w-full text-left" />
       </div>
     )
   }
