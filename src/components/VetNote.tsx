@@ -4,6 +4,10 @@ import { GiStethoscope } from 'react-icons/gi'
 export const VET_NOTE =
   "Every furbaby is different. Please ask your veterinarian or a pet nutritionist about your furbaby's specific nutrition needs, and use suitable supplements where needed to meet them for a long, healthy life. Our home-made meals do not replace veterinary advice."
 
+/** Second line Dipak added: why we do this. */
+export const VET_NOTE_PROMISE =
+  "We're here to make life easier for pet parents and love working with you. Every order also helps feed our community dogs."
+
 export default function VetNote() {
   return (
     <section className="flex items-start gap-3 bg-sky-50/70 ring-1 ring-sky-100 rounded-2xl px-3.5 py-3 mb-5" aria-label="Nutrition note">
@@ -13,6 +17,7 @@ export default function VetNote() {
       <div>
         <h2 className="text-[13px] font-extrabold text-cocoa leading-tight mb-0.5">Ask your vet</h2>
         <p className="text-xs text-gray-600 leading-relaxed">{VET_NOTE}</p>
+        <p className="text-xs text-cocoa font-semibold leading-relaxed mt-1.5">{VET_NOTE_PROMISE} 🐾</p>
       </div>
     </section>
   )
