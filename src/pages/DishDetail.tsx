@@ -14,6 +14,7 @@ import SizedDishPicker from '../components/SizedDishPicker'
 import AddonPicker from '../components/AddonPicker'
 import ImageCarousel from '../components/ImageCarousel'
 import BenefitsList from '../components/BenefitsList'
+import VetNote from '../components/VetNote'
 import ShareButton from '../components/ShareButton'
 import { pageUrl } from '../lib/share'
 import { addonsPrice, chosenAddons, defaultPicks, lineId, missingGroup } from '../lib/addons'
@@ -229,6 +230,9 @@ export default function DishDetail() {
               <span className="font-semibold text-gray-700">Contains:</span> {allergens.map((a) => ALLERGEN_LABELS[a]).join(', ')}
             </p>
           )}
+
+          {/* Pet food only: the community (streetie) meals are not home pet food. */}
+          {!item.isCommunityMeal && <VetNote />}
 
           {!hasDetails && (
             <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 text-sm text-gray-600">
