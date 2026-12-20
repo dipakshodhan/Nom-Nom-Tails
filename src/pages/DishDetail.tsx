@@ -231,8 +231,9 @@ export default function DishDetail() {
             </p>
           )}
 
-          {/* Pet food only: the community (streetie) meals are not home pet food. */}
-          {!item.isCommunityMeal && <VetNote />}
+          {/* Pet food only. Weight-sized dishes are always pet food, even when ticked "Feeds community dogs"
+              (that tick only counts orders towards the dogs-fed meter). */}
+          {(item.sizing || !item.isCommunityMeal) && <VetNote />}
 
           {!hasDetails && (
             <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 text-sm text-gray-600">

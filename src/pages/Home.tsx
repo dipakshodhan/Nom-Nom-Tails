@@ -11,6 +11,7 @@ import LocationSheet from '../components/LocationSheet'
 import ProductCard from '../components/ProductCard'
 import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
 import SponsorBanner from '../components/SponsorBanner'
+import VetNote from '../components/VetNote'
 import FivePercentPromise from '../components/FivePercentPromise'
 import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
@@ -206,6 +207,7 @@ export default function Home() {
                 </div>
               ))}
             </div>
+            <VetNote className="mt-5 md:max-w-3xl" />
           </>
         )}
         <FivePercentPromise className="mt-8 mb-5 md:mt-12 md:mb-8" />
