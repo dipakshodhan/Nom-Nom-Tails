@@ -140,7 +140,8 @@ export function recommend(
   const isCommunity = (p: MealPlan) => /community|streetie/i.test(`${p.name} ${p.dishes.map((d) => d.name).join(' ')}`)
 
   // Dishes sized by the dog's weight come first: they are what customers buy (the meal plan list can be empty).
-  const dishes = sizedDishes.filter((p) => p.isActive && p.sizing && !p.isCommunityMeal)
+  // Sized dishes are always pet food, even when ticked "Feeds community dogs" (that only counts towards the meter).
+  const dishes = sizedDishes.filter((p) => p.isActive && p.sizing)
   const dishScored = dishes.map((product) => ({ product, conflicts: conflictsOf(allergensIn([product])) }))
   const fits = dishScored.filter((d) => d.conflicts.length === 0).map((d) => pickDishSize(d.product, pet.weightKg))
   const dish = fits.find((d) => d != null) ?? null

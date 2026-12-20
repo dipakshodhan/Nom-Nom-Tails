@@ -14,6 +14,7 @@ export const products: Product[] = [
     // SAMPLE sized dish (like EasyBase) so the weight-band pages can be previewed in demo mode.
     id: 'demo-easybase',
     slug: 'easybase',
+    isCommunityMeal: true, // like live: ticked so orders count towards the dogs-fed meter
     name: 'EasyBase: Chicken Gravy with Rice',
     description: 'Fresh chicken gravy with rice, portioned to your dog\'s weight. One or two meals a day.',
     price: 5300,
