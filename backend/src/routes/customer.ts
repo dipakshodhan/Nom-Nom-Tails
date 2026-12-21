@@ -10,7 +10,7 @@ import { roundRupee } from '../money.js'
 import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
 import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
-import { campaigns, orders, subscription } from '../serializers.js'
+import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
 import { daysPerDelivery, offeredTerms, portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion, type Term } from '../sizing.js'
 import { addonChoice, addonsPrice, jsonList, readAddons, resolveAddons, withAddonsName } from '../addons.js'
 import { resumeDuePauses } from '../subscriptions.js'
@@ -23,6 +23,17 @@ customerRouter.post(['/orders', '/sponsorships', '/subscriptions', '/subscriptio
 
 const date = z.string().refine(isValidDate, 'Use a date like 2026-12-01')
 const weekday = z.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'])
+
+// Delivery time slots are switched off: customers pick only a delivery date (orders) or weekday
+// (subscriptions). The current app no longer calls this. It stays, read-only, only so app builds
+// from before the change can still check out; the timeSlotId they send is accepted and ignored.
+customerRouter.get('/timeslots', async (_req, res) => {
+  const rows = await query(
+    `SELECT * FROM time_slots WHERE is_active
+      ORDER BY array_position(ARRAY['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'], day), start_time`,
+  )
+  ok(res, rows.map(timeSlot))
+})
 
 // ---- Orders ----
 
@@ -138,6 +149,7 @@ customerRouter.post('/orders', async (req, res) => {
         .max(50),
       deliveryDate: date,
       addressId: z.string().min(1, 'Choose a delivery address'),
+      timeSlotId: z.string().optional(), // ignored: slots are switched off
       couponCode: z.string().trim().max(40).optional(),
       /** Spend the customer's referral credit on this order. */
       useCredit: z.boolean().default(false),
@@ -416,6 +428,7 @@ customerRouter.post('/subscriptions', async (req, res) => {
     z.object({
       mealPlanId: z.string().min(1),
       deliveryDay: weekday.optional(),
+      timeSlotId: z.string().optional(), // older app builds: only used to work out the weekday
       startDate: date,
       endDate: date,
       isAutoRenew: z.boolean().default(false),
@@ -428,7 +441,10 @@ customerRouter.post('/subscriptions', async (req, res) => {
   if (body.endDate > addDays(body.startDate, 366)) throw badRequest('A plan can run for up to 12 months.', [{ path: 'endDate', message: 'Pick an earlier end date' }])
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')
-  const deliveryDay = body.deliveryDay
+  let deliveryDay = body.deliveryDay ?? null
+  if (!deliveryDay && body.timeSlotId) {
+    deliveryDay = (await one('SELECT day FROM time_slots WHERE id = $1', [body.timeSlotId]))?.day ?? null
+  }
   if (!deliveryDay) throw badRequest('Choose a delivery day.', [{ path: 'deliveryDay', message: 'Choose a delivery day' }])
   const result = await tx(async (db) => {
     const same = await sameNewPlan(

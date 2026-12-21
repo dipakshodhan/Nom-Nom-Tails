@@ -178,6 +178,7 @@ describe('Nom Nom Tails API', () => {
     })
     assert.equal(res.status, 201, JSON.stringify(res.body))
     const order = res.body.data
+    assert.equal(order.timeSlotId, null)
     assert.equal(order.status, 'PENDING')
     assert.equal(order.settlement.totalAmount, 7000)
     assert.equal(order.items[0].dish.name, 'Classic Chicken Bowl')
@@ -205,7 +206,7 @@ describe('Nom Nom Tails API', () => {
     assert.equal(list.body.data.length, 1)
     assert.equal(list.body.data[0].customer.email, 'asha@example.com')
 
-    // An unknown extra field (like the old timeSlotId) is ignored.
+    // A timeSlotId from an older app build is ignored, even one that doesn't exist.
     const legacy = await request(app).post('/api/customer/orders').set(auth(customer)).send({
       items: [{ dishId: productId, quantity: 1 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: 'no-such-slot',
     })
