@@ -39,7 +39,7 @@ export async function cfFeeders() {
       ${a.notes ? `<p class="muted" style="margin:0">${esc(a.notes)}</p>` : ''}
       ${a.spots.map(spotHtml).join('')}
       <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button>${a.phone ? contactButtons(a.phone) : ''}</div>
-    </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', '🐕')}`
+    </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', 'heart')}`
     list$.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => spotForm(f, all.find((s) => s.id === b.dataset.spot))))
     list$.querySelectorAll('[data-addspot]').forEach((b) => (b.onclick = () => spotForm(f, null, b.dataset.addspot)))
     list$.querySelectorAll('[data-sched]').forEach((b) => (b.onclick = () => scheduleForm(all.find((s) => s.id === b.dataset.sched))))

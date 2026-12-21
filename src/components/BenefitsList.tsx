@@ -34,7 +34,7 @@ export default function BenefitsList({ text }: { text: string }) {
   return (
     <section className="relative bg-orange-50 border border-orange-100 rounded-2xl p-4 mb-5 mt-8">
       <Puppy peek size={58} className="pup-peek-in absolute right-4 -top-[38px] pointer-events-none" />
-      <h2 className="brand-label text-[11px] text-orange-800 mb-3 flex items-center gap-1.5">
+      <h2 className="brand-label text-xs text-orange-800 mb-3 flex items-center gap-1.5">
         <GiPawPrint aria-hidden /> Why it's good for your furbaby
       </h2>
       {structured ? (

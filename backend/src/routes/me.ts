@@ -38,6 +38,12 @@ meRouter.patch('/', async (req, res) => {
     const taken = await one('SELECT id FROM users WHERE lower(email) = $1 AND id <> $2', [body.email, user.id])
     if (taken) throw conflict('That email is already used by another account.', [{ path: 'email', message: 'Email already registered' }])
   }
+  // A new email (or password) needs the current password, so a phone left signed in can't be used to take the account.
+  if (body.email && body.email !== user.email.toLowerCase() && !(body.currentPassword && (await checkPassword(body.currentPassword, user.password_hash)))) {
+    throw badRequest('Enter your current password to change your email. Signed up with Google? Use "Forgot password" on the login page to set one first.', [
+      { path: 'currentPassword', message: 'Enter your current password' },
+    ])
+  }
   let passwordHash = user.password_hash
   if (body.newPassword) {
     if (!body.currentPassword || !(await checkPassword(body.currentPassword, user.password_hash))) {

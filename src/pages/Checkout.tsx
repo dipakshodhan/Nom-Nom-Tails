@@ -1,20 +1,7 @@
+import { GiPawPrint } from 'react-icons/gi'
 import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-  FiBriefcase,
-  FiCalendar,
-  FiCheck,
-  FiChevronDown,
-  FiChevronUp,
-  FiHeart,
-  FiHome,
-  FiLoader,
-  FiMapPin,
-  FiNavigation,
-  FiPlus,
-  FiTag,
-  FiX,
-} from 'react-icons/fi'
+import { FiAward, FiBriefcase, FiCalendar, FiCheck, FiChevronDown, FiChevronUp, FiCreditCard, FiGift, FiHeart, FiHome, FiLoader, FiMapPin, FiNavigation, FiPackage, FiPlus, FiTag, FiX } from 'react-icons/fi'
 import PayOnlineButton from '../components/PayOnlineButton'
 import PinLocation, { hasPin } from '../components/PinLocation'
 import AddressField, { emptyAddress, validateAddress } from '../components/AddressField'
@@ -358,7 +345,7 @@ export default function Checkout() {
                 <FiCheck size={18} className="text-white" strokeWidth={3} />
               </span>
             </div>
-            <h2 className="text-2xl font-black text-gray-900 mb-1">Order received! 🎉</h2>
+            <h2 className="text-2xl font-black text-gray-900 mb-1">Order received</h2>
             <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">
               Awaiting payment
             </span>
@@ -377,7 +364,7 @@ export default function Checkout() {
             <ol className="text-sm text-gray-600 space-y-1.5 list-decimal list-inside">
               <li>We WhatsApp you an invoice with a UPI QR code.</li>
               <li>Pay by UPI (any app: GPay, PhonePe, Paytm).</li>
-              <li>We confirm your order and start cooking. 🍲</li>
+              <li>We confirm your order and start cooking.</li>
             </ol>
             {placedDates.length === 1 && orderId && (
               <PayOnlineButton kind="order" id={orderId} className="mt-3" onPaid={() => navigate('/orders')} />
@@ -389,10 +376,10 @@ export default function Checkout() {
           >
             <div className="p-5">
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-11 h-11 bg-orange-500 rounded-xl flex items-center justify-center text-xl flex-shrink-0">🌱</div>
+                <div className="w-11 h-11 bg-orange-500 rounded-xl flex items-center justify-center text-xl flex-shrink-0"><GiPawPrint size={22} className="text-white" aria-hidden /></div>
                 <div>
                   <p className="font-bold text-white text-sm">Your kindness meter</p>
-                  <p className="text-xs text-orange-300">You just made a difference!</p>
+                  <p className="text-xs text-orange-300">You just made a difference</p>
                 </div>
               </div>
               <MealsTicker variant="dark" className="mb-4" />
@@ -418,10 +405,10 @@ export default function Checkout() {
               </div>
               <div className="rounded-xl p-3" style={{ background: 'rgba(255,255,255,0.07)' }}>
                 <p className="text-xs text-orange-100 leading-relaxed">
-                  🐕 <span className="text-orange-400 font-bold">Your ₹{thisOrderKindness} from this order</span>
+                  <GiPawPrint className="inline-block align-[-0.125em] text-orange-400" aria-hidden /> <span className="text-orange-400 font-bold">Your ₹{thisOrderKindness} from this order</span>
                   {placedMeals > 0
-                    ? ` feeds ${placedMeals} community dog${placedMeals === 1 ? '' : 's'} a fresh meal once it's paid. Thank you!`
-                    : ' helps fund care for community dogs in Bengaluru once it’s paid. Thank you!'}
+                    ? ` feeds ${placedMeals} community dog${placedMeals === 1 ? '' : 's'} a fresh meal once it's paid. Thank you.`
+                    : ' helps fund care for community dogs in Bengaluru once it’s paid. Thank you.'}
                 </p>
               </div>
             </div>
@@ -431,13 +418,13 @@ export default function Checkout() {
               onClick={shareBadge}
               className="w-full border-2 border-orange-500 text-orange-700 font-bold py-4 rounded-2xl text-sm transition-colors hover:bg-orange-50"
             >
-              🏅 Share My Kindness Badge
+              <FiAward aria-hidden /> Share my kindness badge
             </button>
             <button
               onClick={() => navigate('/orders')}
               className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl transition-colors text-sm"
             >
-              📦 Track My Order
+              <FiPackage aria-hidden /> Track my order
             </button>
           </div>
         </div>
@@ -653,7 +640,7 @@ export default function Checkout() {
                         s.includes(dateStr) ? s.filter((d) => d !== dateStr) : hasTrial ? [dateStr] : [...s, dateStr].sort(),
                       )
                     }
-                    className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
+                    className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-colors
                         ${
                           selected
                             ? 'bg-orange-500 text-cocoa'
@@ -722,7 +709,7 @@ export default function Checkout() {
           )}
           {mealCount > 0 && (
             <div className="flex justify-between text-sm">
-              <span className="text-gray-600">🐕 Feed a community dog × {mealCount}</span>
+              <span className="text-gray-600">Feed a community dog × {mealCount}</span>
               <span className="font-medium text-gray-800">₹{toRupees(mealsPaise)}</span>
             </div>
           )}
@@ -789,7 +776,7 @@ export default function Checkout() {
         )}
         {couponError && <p className="text-xs text-red-600 mt-2">{couponError}</p>}
         {!coupon && (rewards?.welcomeDiscount ?? 0) > 0 && placedDates.length === 0 && (
-          <p className="text-xs text-green-700 mt-2">🎁 A friend invited you: ₹{toRupees(Math.min(rewards!.welcomeDiscount, totalPrice))} off this order.</p>
+          <p className="text-xs text-green-700 mt-2"><FiGift className="inline-block align-[-0.125em]" aria-hidden /> A friend invited you: ₹{toRupees(Math.min(rewards!.welcomeDiscount, totalPrice))} off this order.</p>
         )}
         {creditBalance > 0 && (
           <label className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100 cursor-pointer">
@@ -809,16 +796,16 @@ export default function Checkout() {
       {/* Kindness contribution */}
       <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-4">
         <div className="flex items-center gap-2 mb-2">
-          <span className="text-lg">🌱</span>
+          <GiPawPrint size={18} className="text-orange-700" aria-hidden />
           <h3 className="text-sm font-bold text-orange-700">Your kindness contribution</h3>
         </div>
         <div className="flex items-baseline gap-1 mb-0.5">
           <span className="text-2xl font-black text-gray-900">₹{kindness}</span>
-          <span className="text-xs text-gray-500">from this order → feeding community dogs 🐕</span>
+          <span className="text-xs text-gray-500">from this order, feeding community dogs</span>
         </div>
         <p className="text-[11px] text-gray-400 mt-0.5">5% of every order helps feed community dogs, at no extra charge</p>
         {pastKindness > 0 && (
-          <p className="text-xs text-orange-700 font-bold mt-2">You've raised ₹{pastKindness.toLocaleString('en-IN')} total! 🐾</p>
+          <p className="text-xs text-orange-700 font-bold mt-2">You've raised ₹{pastKindness.toLocaleString('en-IN')} total</p>
         )}
       </div>
 
@@ -863,7 +850,7 @@ export default function Checkout() {
                   {c.imageUrl ? (
                     <img src={c.imageUrl} alt={c.name} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
                   ) : (
-                    <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0 text-xl">🐾</div>
+                    <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0 text-xl"><GiPawPrint size={20} className="text-orange-700" aria-hidden /></div>
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
@@ -887,10 +874,10 @@ export default function Checkout() {
       )}
 
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-        💳 After you place the order, we'll WhatsApp you an invoice with a UPI QR code. Your order is confirmed once it's paid.
+        <FiCreditCard className="inline-block align-[-0.125em] mr-1" aria-hidden />After you place the order, we'll WhatsApp you an invoice with a UPI QR code. Your order is confirmed once it's paid.
         {campaign && (
           <p className="mt-1 text-xs text-orange-700">
-            ❤️ Includes ₹{toRupees(campaign.costAmount)} contribution to "{campaign.name}"
+            <FiHeart className="inline-block align-[-0.125em] mr-1" aria-hidden />Includes ₹{toRupees(campaign.costAmount)} contribution to "{campaign.name}"
           </p>
         )}
       </div>
@@ -989,7 +976,7 @@ function CommunityMealPicker({ price, count, onChange }: { price: number; count:
       </div>
       {count > 0 && (
         <p className="px-4 py-2 bg-orange-50 text-xs font-bold text-orange-700">
-          ❤️ You're feeding {count} community dog{count === 1 ? '' : 's'} (₹{count * rupees}). Thank you!
+          <FiHeart className="inline-block align-[-0.125em] mr-1" aria-hidden />You're feeding {count} community dog{count === 1 ? '' : 's'} (₹{count * rupees}). Thank you!
         </p>
       )}
     </div>

@@ -34,7 +34,7 @@ export default function TopNav() {
               end={item.to === '/'}
               className={({ isActive }) =>
                 `relative flex items-center gap-2 px-3.5 py-2 rounded-full text-sm font-semibold transition-colors ${
-                  isActive ? 'bg-orange-500 text-cocoa shadow-sm shadow-orange-200' : 'text-gray-600 hover:bg-orange-50 hover:text-orange-700'
+                  isActive ? 'bg-orange-500 text-cocoa shadow-sm shadow-black/10' : 'text-gray-600 hover:bg-orange-50 hover:text-orange-700'
                 }`
               }
             >

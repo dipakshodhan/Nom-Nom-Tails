@@ -75,6 +75,14 @@ describe('Nom Nom Tails API', () => {
 
     const short = await request(app).post('/api/auth/register').send({ name: 'B', email: 'b@example.com', password: 'short' })
     assert.equal(short.status, 400)
+
+    // A double tap on "Create account": one account, and the other tap gets the friendly answer, not a 500.
+    const taps = await Promise.all(
+      [1, 2].map(() => request(app).post('/api/auth/register').send({ name: 'Tap', email: 'tap@example.com', password: 'kindness123' })),
+    )
+    assert.deepEqual(taps.map((r) => r.status).sort(), [201, 409])
+    assert.equal(taps.find((r) => r.status === 409)!.body.error.message, 'An account with this email already exists.')
+    await pool.query("DELETE FROM users WHERE email = 'tap@example.com'") // keep later customer counts unchanged
   })
 
   test('customers cannot use admin endpoints', async () => {

@@ -643,13 +643,13 @@ adminCommunityRouter.put('/community/calendar', async (req, res) => {
       const before = dates.map((d) => schedule.kg(spotId, d))
       if (b.kg == null) await query('DELETE FROM cf_overrides WHERE spot_id = $1 AND date BETWEEN $2 AND $3', [spotId, b.from, to], db)
       else {
-        for (const d of dates) {
-          await query(
-            `INSERT INTO cf_overrides (spot_id, date, kg) VALUES ($1,$2,$3) ON CONFLICT (spot_id, date) DO UPDATE SET kg = EXCLUDED.kg, updated_at = now()`,
-            [spotId, d, b.kg],
-            db,
-          )
-        }
+        // Every day of the range in one statement (100 spots × a month was 3,000+ separate saves).
+        await query(
+          `INSERT INTO cf_overrides (spot_id, date, kg) SELECT $1, d::date, $4 FROM generate_series($2::date, $3::date, interval '1 day') d
+           ON CONFLICT (spot_id, date) DO UPDATE SET kg = EXCLUDED.kg, updated_at = now()`,
+          [spotId, b.from, to, b.kg],
+          db,
+        )
       }
       const was = [...new Set(before)].map((v) => `${v}`).join('/')
       const now = b.kg == null ? 'back to schedule' : `${b.kg} kg`

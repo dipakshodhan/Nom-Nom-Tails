@@ -90,7 +90,7 @@ export default function Cart() {
                 />
               ) : (
                 <div className="w-16 h-16 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0">
-                  <span className="text-2xl">🛍️</span>
+                  <FiShoppingBag size={24} className="text-orange-700" aria-hidden />
                 </div>
               )}
               <div className="flex-1 min-w-0">

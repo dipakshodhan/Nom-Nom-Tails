@@ -89,7 +89,7 @@ export default function ImageCarousel({ images, name, className = '' }: { images
               onClick={() => go(i)}
               aria-label={`Show photo ${i + 1}`}
               aria-current={i === index}
-              className={`h-2 rounded-full transition-all ${i === index ? 'w-5 bg-orange-500' : 'w-2 bg-gray-300'}`}
+              className={`h-2 rounded-full transition-colors ${i === index ? 'w-5 bg-orange-500' : 'w-2 bg-gray-300'}`}
             />
           ))}
         </div>

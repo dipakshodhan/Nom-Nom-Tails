@@ -450,7 +450,7 @@ export async function campaigns() {
   ]
   const toBody = (v) => ({ ...v, costAmount: toPricePaise(v.costAmount), imageUrl: v.imageUrl || null })
   view().innerHTML = `${pageHead('Kindness', 'What customers can add at checkout to feed community dogs.', `<button id="add">${icon('plus')} Add campaign</button>`)}
-    <div class="card community-card"><div class="card-head"><h2>🐕 Feed a community dog</h2>${pill(meal.enabled, 'Shown at checkout', 'Paused')}</div>
+    <div class="card community-card"><div class="card-head"><h2>${icon('heart')} Feed a community dog</h2>${pill(meal.enabled, 'Shown at checkout', 'Paused')}</div>
       <p class="muted" style="margin:6px 0 0">Customers add as many meals as they like to their order, at ${rupees(meal.price)} a meal. Paid meals count on their kindness meter and as dogs fed.</p>
       <p class="muted" style="margin:6px 0 0">Monthly goal on the Kindness page: <b>${Number(meal.monthlyGoal || 5000).toLocaleString('en-IN')} streetie meals</b>.</p>
       <div class="actions"><button class="small ghost" id="meal-edit">Change price, goal or pause</button></div></div>
@@ -458,7 +458,7 @@ export async function campaigns() {
     <div class="list">${list.map((c) => `<div class="item"><div class="item-top"><div><h3>${esc(c.name)} ${pill(c.isActive)}</h3><span class="item-sub">${esc(c.description)}</span></div>
       <div style="text-align:right"><div class="amount">${rupees(c.summary.totalRaised)}</div><span class="muted">${c.summary.successfulContributionCount} paid contributions</span></div></div>
       <span class="item-sub">${rupees(c.costAmount)} per order</span>
-      <div class="item-actions"><button class="small ghost" data-edit="${c.id}">Edit</button></div></div>`).join('') || empty('No campaigns yet.', '❤️')}</div>`
+      <div class="item-actions"><button class="small ghost" data-edit="${c.id}">Edit</button></div></div>`).join('') || empty('No campaigns yet.', 'heart')}</div>`
   document.getElementById('add').onclick = async () => { const v = await openForm('Add campaign', fields()); if (v) save(() => api('/admin/campaigns', { method: 'POST', body: toBody(v) })) }
   document.getElementById('meal-edit').onclick = async () => {
     const v = await openForm('Feed a community dog', [

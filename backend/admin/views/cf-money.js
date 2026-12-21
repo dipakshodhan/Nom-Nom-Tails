@@ -45,7 +45,7 @@ export async function cfBills() {
           <td class="num cf-pc">${num(r.bill?.kg ?? 0)}</td><td class="num cf-pc">${money(r.bill?.totalPaise ?? 0)}</td><td class="num cf-pc">${money(r.broughtForwardPaise)}</td>
           <td class="num cf-pc">${money(r.receivedPaise)}</td><td class="num"><span class="cf-phone muted">Balance </span><b>${money(r.balancePaise)}</b></td>
           <td class="num"><div class="item-actions" style="justify-content:flex-end">${r.balancePaise > 0 && r.phone ? `<a class="btn small ghost" target="_blank" rel="noopener" href="${esc(waLink(r.phone, r.reminder))}">${icon('message')} Remind</a>` : ''}<button class="small ghost" data-payfor="${esc(r.accountId)}">${icon('rupee')} Paid</button></div></td></tr>`).join('')}
-      </tbody></table></div>` : empty('No bills match.', '🧾')}`
+      </tbody></table></div>` : empty('No bills match.', 'invoice')}`
     list$.querySelectorAll('[data-payfor]').forEach((x) => (x.onclick = () => paymentForm(b.rows, x.dataset.payfor)))
     list$.querySelectorAll('[data-open]').forEach((x) => (x.onclick = (e) => { e.preventDefault(); statement(b.rows.find((r) => r.accountId === x.dataset.open)) }))
   }
@@ -135,7 +135,7 @@ export async function cfPurchasing() {
     ${p.purchases.length ? `<div class="card" style="padding:4px 10px"><div class="table-wrap"><table class="rows"><thead><tr><th>Date</th><th>Item</th><th class="num">Qty</th><th class="num">Total</th><th>Paid</th><th></th></tr></thead><tbody>
       ${p.purchases.map((x) => `<tr><td>${esc(fmtDay(x.boughtOn))}<div class="muted">${esc(x.supplier)}</div></td><td>${esc(x.ingredient)}</td><td class="num">${qty(x.qty, x.unit)}<div class="muted">${money(x.ratePaise)}/${esc(x.unit)}</div></td><td class="num">${money(x.totalPaise)}</td>
         <td>${x.isPaid ? `<span class="pill s-settled">Paid${x.method ? ` · ${esc(x.method)}` : ''}</span>` : '<span class="pill s-pending">Unpaid</span>'}</td><td class="num"><button class="small ghost" data-edit="${esc(x.id)}">Edit</button></td></tr>`).join('')}
-    </tbody></table></div></div>` : empty('No purchases this month yet.', '🛒')}`
+    </tbody></table></div></div>` : empty('No purchases this month yet.', 'cart')}`
   bindMonthPicker('pmonth', buyMonth, (m) => { buyMonth = m; refresh() })
   document.getElementById('add').onclick = () => purchaseForm(p)
   document.getElementById('count').onclick = () => stockCount(p)
@@ -214,19 +214,19 @@ export async function cfPayroll() {
       ${thisMonth ? stat('Worked today', `${workedToday} of ${p.rows.length}`, p.rows.length - linked.length ? `${plural(p.rows.length - linked.length, 'person', 'people')} with no login: you mark` : '') : stat('Staff', String(p.rows.length))}
       ${stat('Please check', plural(toCheck, 'day'), 'signed in but no work marked', toCheck ? 'warn' : '')}
       ${stat('Paid so far', money(p.rows.reduce((n, r) => n + r.paidPaise, 0)))}</div>
-    <div class="payrule">🗓️ <b>How pay works:</b> monthly salary ÷ ${p.days} days × <b>days worked</b>. A day counts as worked when they cook, pack, deliver or mark kitchen or order work with their login. A day with no work is a <b>day off, not paid</b>. "?" means they signed in but marked no work: tap it and choose. Staff with no login linked are marked by you (blank = worked). <b>The app's figure is only a suggestion:</b> enter each person's final pay at month end, and To pay, the total and the dashboard use your figure.</div>
+    <div class="payrule">${icon('calendar')} <b>How pay works:</b> monthly salary ÷ ${p.days} days × <b>days worked</b>. A day counts as worked when they cook, pack, deliver or mark kitchen or order work with their login. A day with no work is a <b>day off, not paid</b>. "?" means they signed in but marked no work: tap it and choose. Staff with no login linked are marked by you (blank = worked). <b>The app's figure is only a suggestion:</b> enter each person's final pay at month end, and To pay, the total and the dashboard use your figure.</div>
     <div class="att-legend"><span><i class="auto">🔥</i>Cooked</span><span><i class="auto">🍲</i>Pet food kitchen</span><span><i class="auto">📦</i>Packed</span><span><i class="auto">🛵</i>Delivered</span><span><i class="auto">🧾</i>Orders / office</span><span><i class="lp">P</i>Worked (no login)</span><span><i class="off">Off</i>Day off, not paid</span><span><i class="a">A</i>Absent</span><span><i class="h">½</i>Half day</span><span><i class="q">?</i>To check</span><span><i class="own"></i>Changed by you</span></div>
     ${p.rows.length ? `<div class="card cf-scroll" style="padding:0"><table class="calgrid att"><thead><tr><th class="name">Staff</th>${dates.map((d) => `<th class="${d === today ? 'today' : ''}">${dayNum(d)}<span class="wk">${WD[weekdayOf(d)]}</span></th>`).join('')}</tr></thead><tbody>
-      ${p.rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${r.userId ? `🔑 ${esc(r.role || r.login?.name || 'App login')}` : 'No login · you mark'}</small></td>${dates.map((d) => cell(r, d)).join('')}</tr>`).join('')}</tbody></table></div>
+      ${p.rows.map((r) => `<tr><td class="name"><b>${esc(r.name)}</b><small>${r.userId ? `${icon('staff')} ${esc(r.role || r.login?.name || 'App login')}` : 'No login · you mark'}</small></td>${dates.map((d) => cell(r, d)).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="card pay-table" style="margin-top:14px;padding:4px 10px"><div class="table-wrap"><table class="rows"><thead><tr><th>Staff</th><th class="num">Worked</th><th class="num">Days off</th><th class="num">Salary</th><th class="num">App works out<div class="th-sub">so far · whole month</div></th><th class="num">Final pay<div class="th-sub">entered by you</div></th><th class="num">Paid</th><th class="num">To pay</th><th></th></tr></thead><tbody>
       ${p.rows.map((r) => `<tr><td><b>${esc(r.name)}</b><div class="muted">${money(r.dailyPaise)}/day</div></td><td class="num">${num(r.workedSoFar, 1)}${r.toCheck ? `<div class="to-check">+${r.toCheck} to check</div>` : ''}</td><td class="num">${num(r.offDays, 1)}${r.halfDays ? `<div class="muted">${plural(r.halfDays, 'half day')}</div>` : ''}</td><td class="num">${money(r.salaryPaise)}</td><td class="num">${money(r.earnedPaise)}<div class="muted">month ≈ ${money(r.appMonthPaise)}</div></td><td class="num">${r.finalPaise != null ? `<button type="button" class="link-btn final-set" data-final="${esc(r.id)}"><b>${money(r.finalPaise)}</b></button><div class="muted">${r.finalNote ? esc(r.finalNote) : 'set by you'}</div>` : `<button class="small ghost" data-final="${esc(r.id)}">✎ Enter final</button>`}</td>
         <td class="num">${money(r.paidPaise)}${r.payments.length ? `<div class="muted">${r.payments.map((x) => `${x.kind === 'ADVANCE' ? 'Advance' : 'Salary'} ${esc(fmtDay(x.paidOn))}`).join('<br>')}</div>` : ''}</td><td class="num"><b>${money(r.toPayPaise)}</b><div class="muted">${r.finalPaise != null ? 'from final pay' : 'so far, from app'}</div></td>
         <td class="num"><div class="item-actions" style="justify-content:flex-end"><button class="small ghost" data-pay="${esc(r.id)}">${icon('rupee')} Pay</button><button class="small ghost" data-edit="${esc(r.id)}">Edit</button></div></td></tr>`).join('')}
     </tbody></table></div></div>
-    <div class="pay-cards">${p.rows.map((r) => `<div class="card"><div class="pay-card-top"><div><b>${esc(r.name)}</b><div class="muted">${r.userId ? `🔑 ${esc(r.role || 'App login')}` : 'No login · you mark'}</div></div><div class="num"><b>${money(r.toPayPaise)}</b><div class="muted">${r.finalPaise != null ? 'to pay' : 'to pay so far'}</div></div></div>
+    <div class="pay-cards">${p.rows.map((r) => `<div class="card"><div class="pay-card-top"><div><b>${esc(r.name)}</b><div class="muted">${r.userId ? `${icon('staff')} ${esc(r.role || 'App login')}` : 'No login · you mark'}</div></div><div class="num"><b>${money(r.toPayPaise)}</b><div class="muted">${r.finalPaise != null ? 'to pay' : 'to pay so far'}</div></div></div>
       <div class="pay-pills"><span class="pill s-settled">${num(r.workedSoFar, 1)} worked</span><span class="pill">${num(r.offDays, 1)} off</span>${r.toCheck ? `<span class="pill s-partial">${r.toCheck} to check</span>` : ''}${r.finalPaise != null ? `<span class="pill s-active">Final ${money(r.finalPaise)}</span>` : `<span class="pill">App: ${money(r.earnedPaise)} so far · month ≈ ${money(r.appMonthPaise)}</span>`}</div>
       <div class="item-actions"><button class="small ghost" data-final="${esc(r.id)}">✎ ${r.finalPaise != null ? 'Change final' : 'Enter final'}</button><button class="small ghost" data-pay="${esc(r.id)}">${icon('rupee')} Pay</button><button class="small ghost" data-edit="${esc(r.id)}">Edit</button></div></div>`).join('')}</div>`
-    : empty('No staff yet. Add the kitchen and delivery team, and link each one to their app login, to track attendance and pay.', '🧑‍🍳')}`
+    : empty('No staff yet. Add the kitchen and delivery team, and link each one to their app login, to track attendance and pay.', 'staff')}`
   bindMonthPicker('smonth', payMonth, (m) => { payMonth = m; refresh() })
   document.getElementById('add').onclick = () => staffForm()
   view().querySelectorAll('[data-day]').forEach((b) => (b.onclick = () => {
@@ -242,7 +242,7 @@ export async function cfPayroll() {
 async function finalForm(r, p) {
   const name = monthLabel(payMonth).split(' ')[0]
   const form = await dialogForm(`Final pay · ${r.name} · ${name}`, `
-    <div class="daylog"><div><span>🧮</span><div>The app works out ${money(r.appMonthPaise)} for the month<small>${num(r.workedSoFar, 1)} days worked so far × ${money(r.dailyPaise)}/day${payMonth === curMonth() ? `, same rate to the month end` : ''}</small></div></div></div>
+    <div class="daylog"><div><span>${icon('chart')}</span><div>The app works out ${money(r.appMonthPaise)} for the month<small>${num(r.workedSoFar, 1)} days worked so far × ${money(r.dailyPaise)}/day${payMonth === curMonth() ? `, same rate to the month end` : ''}</small></div></div></div>
     <label>Final pay for ${esc(name)} (₹)<input name="amount" type="number" step="1" min="0" inputmode="numeric" value="${r.finalPaise != null ? r.finalPaise / 100 : ''}" placeholder="${Math.round(r.appMonthPaise / 100)}"><span class="help">Your figure. It replaces the app's for To pay, the total and the dashboard. Leave blank to use the app's.</span></label>
     <label>Note (optional)<input name="notes" maxlength="200" value="${esc(r.finalNote || '')}"></label>
     ${r.finalPaise != null ? '<button type="button" class="ghost small" id="final-clear">↩ Use the app\'s figure</button>' : ''}`, {
@@ -265,9 +265,9 @@ async function dayForm(r, date) {
   const current = { work: 'P', half: 'H', off: 'O', absent: 'A' }[d.state]
   const body = `<p style="margin:0"><span class="pill ${['work', 'half'].includes(d.state) ? 's-settled' : d.state === 'check' ? 's-partial' : ''}">${d.state === 'work' && !d.mark && d.linked ? '✓ Worked, from the app' : esc(STATE_WORD[d.state])}${d.mark ? ' · set by you' : ''}</span></p>
     ${d.linked ? `<div class="daylog">
-      ${d.work.length ? `${seen || work.length ? `<div><span>🔑</span><div>${seen ? `Opened the app ${timeOf(seen.firstAt)}` : `First work ${timeOf(work[0].firstAt)}`}<small>last seen ${timeOf(last)}</small></div></div>` : ''}
+      ${d.work.length ? `${seen || work.length ? `<div><span>${icon('staff')}</span><div>${seen ? `Opened the app ${timeOf(seen.firstAt)}` : `First work ${timeOf(work[0].firstAt)}`}<small>last seen ${timeOf(last)}</small></div></div>` : ''}
         ${work.map((w) => `<div><span>${WORK_ICON[w.kind]}</span><div>${esc(workCount(w))}<small>${timeOf(w.firstAt)}${w.lastAt !== w.firstAt ? ` to ${timeOf(w.lastAt)}` : ''}</small></div></div>`).join('')}`
-        : `<div><span>😴</span><div>Nothing in the app this day</div></div>`}
+        : `<div><span>${icon('pause')}</span><div>Nothing in the app this day</div></div>`}
     </div>` : '<p class="muted" style="margin:0">No app login linked, so you mark this person\'s days. Edit them to link their login.</p>'}
     <p class="muted" style="margin:6px 0 0;font-weight:700">Change this day (only you can)</p>
     <div class="choose">${CHOICES.map(([v, l]) => `<button type="button" class="${v === current ? '' : 'ghost'}" data-set="${v}">${l}</button>`).join('')}</div>

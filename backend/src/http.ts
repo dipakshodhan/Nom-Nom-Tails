@@ -62,6 +62,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(404).json({ error: { message: 'Not found' } })
     return
   }
+  // Two taps at the same moment can both pass a "not taken yet" check; the database's unique rule stops the second.
+  if (err?.code === '23505') {
+    res.status(409).json({ error: { message: err.constraint === 'users_email_key' ? 'An account with this email already exists.' : 'This already exists.' } })
+    return
+  }
   if (err?.code === 'LIMIT_FILE_SIZE') {
     res.status(413).json({ error: { message: 'File is too large (max 5 MB).' } })
     return

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { FiArrowRight } from 'react-icons/fi'
+import { FiArrowRight, FiHeart } from 'react-icons/fi'
 import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
 import { COMMUNITY_MEAL_RUPEES } from './CommunityStory'
 import { CountUp, useCommunityMeal } from './MealsTicker'
@@ -43,9 +43,8 @@ export default function SponsorBanner({ className = '' }: { className?: string }
 
       <div className="relative flex items-center gap-3 md:gap-6">
         <div className="flex-1 min-w-0">
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-cocoa text-[10px] sm:text-[11px] font-extrabold tracking-[0.14em] uppercase px-2.5 py-1">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-cocoa text-[11px] sm:text-xs font-extrabold px-2.5 py-1">
             <span className="relative flex w-2 h-2" aria-hidden>
-              <span className="absolute inset-0 rounded-full bg-white animate-ping" />
               <span className="relative w-2 h-2 rounded-full bg-white" />
             </span>
             Sponsor a meal
@@ -67,8 +66,7 @@ export default function SponsorBanner({ className = '' }: { className?: string }
             )}
           </p>
           <span className="relative mt-2.5 inline-flex">
-            <span className="absolute inset-0 rounded-full bg-orange-500 animate-ping opacity-40" aria-hidden />
-            <span className="relative inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-cocoa font-extrabold text-sm px-4 py-2.5 shadow-lg shadow-orange-500/30 transition-[gap] group-hover:gap-2.5">
+            <span className="relative inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-cocoa font-extrabold text-sm px-4 py-2.5 shadow-md shadow-black/20 transition-[gap] group-hover:gap-2.5">
               Sponsor meals <FiArrowRight size={15} />
             </span>
           </span>
@@ -76,14 +74,14 @@ export default function SponsorBanner({ className = '' }: { className?: string }
 
         {/* The real streetie meal */}
         <div className="relative shrink-0 w-[118px] sm:w-[150px] md:w-[190px]">
-          <span className="absolute -top-1 right-0 z-10 text-lg animate-float" aria-hidden>💛</span>
+          <FiHeart className="absolute -top-1 right-0 z-10 text-orange-300" size={18} aria-hidden />
           <img
             src={STREETIE_MEAL_PHOTO_TIGHT}
             alt={STREETIE_MEAL_ALT}
             loading="lazy"
             className="w-full aspect-square rounded-full object-cover ring-4 ring-orange-500/80 shadow-xl shadow-black/30 transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-3"
           />
-          <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white text-cocoa text-[10px] font-extrabold tracking-wider uppercase px-2.5 py-0.5 shadow">
+          <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white text-cocoa text-[11px] font-extrabold px-2.5 py-0.5 shadow">
             Rice + chicken
           </span>
         </div>

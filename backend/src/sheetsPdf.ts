@@ -2,6 +2,7 @@ import path from 'node:path'
 import PDFDocument from 'pdfkit'
 import { assetsDir, invoiceSettings, logoBytes } from './invoices.js'
 import { navUrl, routeUrl } from './maps.js'
+import { rupeesText as rupees } from './notify.js'
 import type { deliveryRun, kitchenSheet } from './routes/adminOps.js'
 
 /**
@@ -20,7 +21,6 @@ const LEFT = 36
 const BOTTOM_GAP = 46
 
 /** Whole rupees, as everywhere else on the site. */
-const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
 /** 1234 g → 1.23 kg; under a kilo stays in grams. */
 const kg = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg` : `${g} g`)
 /** Water is measured in millilitres (1234 ml → 1.23 L), everything else by weight. */

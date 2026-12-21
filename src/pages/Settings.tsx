@@ -1,3 +1,4 @@
+import { GiPawPrint } from 'react-icons/gi'
 import { useState } from 'react'
 import { FiChevronRight, FiTrash2 } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
@@ -34,7 +35,7 @@ export default function Settings() {
       <PageHeader title="Settings" eyebrow="Account" sub="Make the app work your way." />
       <div className="max-w-lg mx-auto px-4 py-6 flex flex-col gap-5">
         <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Legal</p>
+          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400">Legal</p>
           {legal.map((l, i) => (
             <Link
               key={l.label}
@@ -49,7 +50,7 @@ export default function Settings() {
           ))}
         </div>
         <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Data</p>
+          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400">Data</p>
           <div className="px-4 pb-4">
             {confirmClear ? (
               <div>
@@ -78,14 +79,14 @@ export default function Settings() {
           </div>
         </div>
         <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm px-4 py-4">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">About</p>
+          <p className="text-xs font-semibold text-gray-400 mb-3">About</p>
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">App version</span>
             <span className="text-gray-700 font-medium">{APP_VERSION}</span>
           </div>
           <div className="flex justify-between text-sm mt-2">
             <span className="text-gray-500">Made with</span>
-            <span className="text-gray-700 font-medium">🐾 Nom Nom Tails</span>
+            <span className="text-gray-700 font-medium inline-flex items-center gap-1.5"><GiPawPrint className="text-orange-700" aria-hidden /> Nom Nom Tails</span>
           </div>
         </div>
       </div>

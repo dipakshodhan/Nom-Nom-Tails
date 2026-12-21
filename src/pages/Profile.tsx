@@ -54,13 +54,13 @@ export default function Profile() {
           onClick={() => navigate('/login')}
           className="w-full max-w-xs bg-cocoa hover:bg-cocoa-soft text-white font-bold py-3.5 rounded-2xl transition-colors mb-3 shadow-lg shadow-cocoa/15"
         >
-          Login
+          Log in
         </button>
         <button
           onClick={() => navigate('/signup')}
           className="w-full max-w-xs border-2 border-orange-400 text-orange-700 font-bold py-3.5 rounded-2xl transition-colors"
         >
-          Create Account
+          Create account
         </button>
         {/* What an account gives you. Policy links live in the footer on every page. */}
         <ul className="mt-8 w-full max-w-xs grid gap-2 text-left">
@@ -109,7 +109,7 @@ export default function Profile() {
         eyebrow={user.isLoyalty ? '⭐ Loyalty member' : 'My account'}
         title={
           <span className="flex items-center gap-3">
-            <span className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-orange-500 text-cocoa text-2xl font-black flex items-center justify-center shadow-md shadow-orange-500/30 animate-pop">
+            <span className="shrink-0 w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-orange-500 text-cocoa text-2xl font-black flex items-center justify-center shadow-md shadow-black/15 animate-pop">
               {user.name.charAt(0).toUpperCase()}
             </span>
             <span className="min-w-0 truncate">{user.name.split(' ')[0]}</span>
@@ -135,7 +135,7 @@ export default function Profile() {
                 onClick={s.go}
                 className="group flex flex-col items-center gap-1.5 py-1 rounded-xl hover:bg-orange-50 transition-colors"
               >
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105">{s.icon}</div>
+                <div className="w-11 h-11 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105">{s.icon}</div>
                 <span className="text-[11px] text-cocoa font-bold text-center leading-tight">{s.label}</span>
               </button>
             ))}

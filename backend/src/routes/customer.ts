@@ -654,7 +654,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       }
       case 'autoRenew':
         set.is_auto_renew = body.isAutoRenew
-        note = body.isAutoRenew ? 'Auto-renewal is on.' : 'Auto-renewal is off.'
+        note = body.isAutoRenew ? 'We’ll get in touch to renew when it ends.' : 'No renewal reminder.'
         break
     }
 

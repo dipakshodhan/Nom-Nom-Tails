@@ -14,7 +14,7 @@ export default function FivePercentPromise({ className = '' }: { className?: str
     <section className={`stagger ${className}`} style={{ '--i': 3 } as React.CSSProperties} aria-label="Our promises">
       <Link
         to="/kindness"
-        className="lift group relative flex items-center gap-4 md:gap-6 overflow-hidden rounded-3xl bg-gradient-to-br from-orange-500 to-orange-400 text-cocoa p-4 md:p-6 shadow-lg shadow-orange-200"
+        className="lift group relative flex items-center gap-4 md:gap-6 overflow-hidden rounded-3xl bg-orange-500 text-cocoa p-4 md:p-6 shadow-lg shadow-black/10"
       >
         <GiPawHeart className="absolute -right-6 -bottom-8 text-white/20 rotate-[-14deg]" size={150} aria-hidden />
         <p className="relative font-display font-extrabold leading-none text-white text-[4.25rem] md:text-[6rem] tracking-tight drop-shadow-[0_3px_0_rgba(59,42,34,0.25)]">

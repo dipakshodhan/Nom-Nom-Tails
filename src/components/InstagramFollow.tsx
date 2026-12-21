@@ -9,7 +9,7 @@ export default function InstagramFollow({ className = '' }: { className?: string
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Follow @${INSTAGRAM_HANDLE} on Instagram`}
-      className={`inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.03] active:scale-95 ${className}`}
+      className={`inline-flex items-center gap-2 rounded-full bg-cocoa px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-cocoa/90 active:scale-95 ${className}`}
     >
       <FaInstagram size={18} />
       <span>

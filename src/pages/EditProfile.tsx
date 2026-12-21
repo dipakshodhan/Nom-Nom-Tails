@@ -51,7 +51,10 @@ export default function EditProfile() {
     if (!token) return
     const changes: Record<string, unknown> = {}
     if (name !== user?.name) changes.name = name
-    if (email !== user?.email) changes.email = email
+    if (email !== user?.email) {
+      changes.email = email
+      changes.currentPassword = currentPassword
+    }
     if (cleanPhone !== (user?.phone ?? '')) changes.phone = cleanPhone || null
     if (newPassword) {
       changes.currentPassword = currentPassword
@@ -91,13 +94,13 @@ export default function EditProfile() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div
-        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out ${
+        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 transition-[transform,opacity] duration-300 ease-out ${
           saved ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
         }`}
       >
         <div className="flex items-center gap-3 bg-gray-900 text-white px-5 py-3 rounded-2xl shadow-xl">
           <FiCheck size={16} className="text-green-400" />
-          <span className="text-sm font-medium">Profile updated!</span>
+          <span className="text-sm font-medium">Profile updated</span>
         </div>
       </div>
       <PageHeader
@@ -111,7 +114,7 @@ export default function EditProfile() {
             className={heroActionClass}
           >
             {saved ? <FiCheck size={16} /> : null}
-            {saving ? 'Saving…' : saved ? 'Saved!' : 'Save'}
+            {saving ? 'Saving…' : saved ? 'Saved' : 'Save'}
           </button>
         }
       />
@@ -120,29 +123,30 @@ export default function EditProfile() {
         {saved && (
           <div className="bg-green-50 border border-green-200 text-green-700 text-sm px-4 py-3 rounded-xl flex items-center gap-2">
             <FiCheck size={16} />
-            Profile updated successfully!
+            Profile updated
           </div>
         )}
         <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">Basic info</p>
+          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400">Basic info</p>
           <div className="px-4 pb-4 flex flex-col gap-4">
-            <Field label="Full Name" error={fieldErrors.name}>
+            <Field label="Full name" error={fieldErrors.name}>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} placeholder="Your name" />
             </Field>
             <Field label="Email" error={fieldErrors.email}>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} placeholder="your@email.com" />
+              {email !== user?.email && <p className="text-xs text-gray-500 mt-1">Enter your current password below to change your email</p>}
             </Field>
-            <Field label="Phone Number" error={fieldErrors.phone}>
+            <Field label="Phone number" error={fieldErrors.phone}>
               <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} placeholder="+91 98765 43210" />
             </Field>
           </div>
         </div>
         <div className="bg-white rounded-3xl ring-1 ring-orange-100 shadow-sm overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400 uppercase tracking-wide">
-            Change Password <span className="normal-case font-normal text-gray-300">(optional)</span>
+          <p className="px-4 pt-4 pb-2 text-xs font-semibold text-gray-400">
+            Change password <span className="normal-case font-normal text-gray-300">(optional)</span>
           </p>
           <div className="px-4 pb-4 flex flex-col gap-4">
-            <Field label="Current Password" error={fieldErrors.currentPassword}>
+            <Field label="Current password" error={fieldErrors.currentPassword}>
               <input
                 type="password"
                 value={currentPassword}
@@ -151,7 +155,7 @@ export default function EditProfile() {
                 placeholder="Enter current password"
               />
             </Field>
-            <Field label="New Password">
+            <Field label="New password">
               <input
                 type="password"
                 value={newPassword}
@@ -160,7 +164,7 @@ export default function EditProfile() {
                 placeholder="Enter new password"
               />
             </Field>
-            <Field label="Confirm New Password" error={fieldErrors.confirmPassword}>
+            <Field label="Confirm new password" error={fieldErrors.confirmPassword}>
               <input
                 type="password"
                 value={confirmPassword}

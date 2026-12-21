@@ -86,7 +86,7 @@ function CommunityHero() {
       <span className="absolute -right-20 -top-20 w-64 h-64 rounded-full bg-orange-500/25 blur-2xl" aria-hidden />
       <div className="relative flex items-center gap-4">
         <div className="flex-1 min-w-0">
-          <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-orange-400">Community kindness</p>
+          <p className="font-label text-xs font-semibold text-orange-400">Community kindness</p>
           {served > 0 ? (
             <>
               <p className="font-display text-5xl md:text-6xl font-extrabold leading-none mt-2 text-white">
@@ -173,7 +173,7 @@ function MemberImpact({ total, orders }: { total: number; orders: number }) {
   const firstName = user?.name?.split(' ')[0]
   return (
     <div className="rounded-3xl bg-white ring-1 ring-orange-100 shadow-sm p-5">
-      <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-orange-700">
+      <p className="font-label text-xs font-semibold text-orange-700">
         {firstName ? `${firstName}'s impact` : 'Your impact'}
       </p>
       <div className="grid grid-cols-3 gap-2 mt-3">
@@ -190,7 +190,7 @@ function MemberImpact({ total, orders }: { total: number; orders: number }) {
       </div>
 
       <div className="flex items-center gap-3 mt-4">
-        <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 flex items-center justify-center text-2xl shadow-md shadow-orange-200" aria-hidden>
+        <span className="w-12 h-12 rounded-2xl bg-orange-500 flex items-center justify-center text-2xl shadow-md shadow-black/10" aria-hidden>
           {tier.emoji}
         </span>
         <div className="flex-1 min-w-0">
@@ -204,7 +204,7 @@ function MemberImpact({ total, orders }: { total: number; orders: number }) {
                 ₹{(next.min - total).toLocaleString('en-IN')} more to <b className="text-cocoa">{next.label}</b>
               </>
             ) : (
-              'Top badge reached. Thank you!'
+              'Top badge reached. Thank you.'
             )}
           </p>
         </div>
@@ -221,7 +221,7 @@ function MemberImpact({ total, orders }: { total: number; orders: number }) {
 function GuestImpact() {
   return (
     <div className="rounded-3xl bg-white ring-1 ring-orange-100 shadow-sm p-5">
-      <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-orange-700">Your impact</p>
+      <p className="font-label text-xs font-semibold text-orange-700">Your impact</p>
       <p className="font-display text-xl font-extrabold text-cocoa mt-1">Earn kindness badges</p>
       <p className="text-xs text-gray-500 mt-0.5">Log in to see the meals your orders have served.</p>
       <BadgeShelf earnedUpTo={0} />
@@ -266,13 +266,13 @@ function HowItWorks() {
   ]
   return (
     <section className="mt-4 rounded-3xl bg-white ring-1 ring-orange-100 shadow-sm p-5" aria-labelledby="how-kindness-works">
-      <p id="how-kindness-works" className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-orange-700">
+      <p id="how-kindness-works" className="font-label text-xs font-semibold text-orange-700">
         How it works
       </p>
       <ol className="mt-3 flex flex-col gap-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex items-center gap-3">
-            <span className="relative shrink-0 w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200" aria-hidden>
+            <span className="relative shrink-0 w-11 h-11 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
               {s.icon}
               <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-cocoa text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
                 {i + 1}

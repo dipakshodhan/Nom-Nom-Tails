@@ -33,7 +33,7 @@ function stopCard(s) {
       <span class="item-sub">${esc(s.pincode)}${s.area ? ` · ${esc(s.area)}` : ''}${s.kind === 'subscription' ? ' · <b>Meal plan</b>' : ''}</span></div>
       <div style="text-align:right">${statusPill(s.status)}${s.amountDue ? `<div class="amount" style="margin-top:4px">${rupees(s.amountDue)}</div><span class="muted">to collect</span>` : '<div class="muted" style="margin-top:4px">Paid</div>'}</div></div>
     <ul class="item-lines">${s.items.map((i) => `<li><span>${i.quantity} × ${esc(i.name)}</span></li>`).join('')}</ul>
-    <span class="item-sub">${icon('pin')} ${s.address ? esc(addressText(s.address)) : 'No saved address: call the customer'}${s.address && (s.address.lat == null || s.address.lng == null) ? '<br><span class="muted">No GPS pin: Navigate goes to the street, call if unsure</span>' : ''}${s.note ? `<br>📝 ${esc(s.note)}` : ''}</span>
+    <span class="item-sub">${icon('pin')} ${s.address ? esc(addressText(s.address)) : 'No saved address: call the customer'}${s.address && (s.address.lat == null || s.address.lng == null) ? '<br><span class="muted">No GPS pin: Navigate goes to the street, call if unsure</span>' : ''}${s.note ? `<br>${icon('book')} ${esc(s.note)}` : ''}</span>
     <div class="item-actions">${photoThumb(s.photo)}${next}
       ${s.amountDue ? `<button class="small ghost" data-collect="${s.kind}:${s.id}">${icon('rupee')} Collected</button>` : ''}
       ${mapsLink(s.address, s.area) ? `<a class="btn small ghost" href="${mapsLink(s.address, s.area)}" target="_blank" rel="noopener">${icon('nav')} Navigate</a>` : ''}
@@ -60,7 +60,7 @@ export async function deliveries() {
       return `<div class="zone-head"><h2>${esc(g.zone)}</h2><span class="pill">${plural(g.stops.length, 'stop')}</span>
         ${route ? `<a class="btn small ghost no-print" style="margin-left:auto" href="${route}" target="_blank" rel="noopener">${icon('nav')} Route</a>` : ''}</div>
         <div class="list">${[...left, ...g.stops.filter((s) => s.status === 'DELIVERED')].map(stopCard).join('')}</div>`
-    }).join('') : empty('No deliveries on this day.', '🚚')}`
+    }).join('') : empty('No deliveries on this day.', 'truck')}`
   bindDatePicker('ddate', d.date, (x) => { date = x; refresh() })
   bindViewSwitch()
   bindPhotoThumbs()
@@ -72,7 +72,7 @@ export async function deliveries() {
     const call = kind === 'order'
       ? api(`/admin/orders/${id}`, { method: 'PATCH', body: { status: target } })
       : api(`/admin/subscription-deliveries/${id}/${d.date}`, { method: 'PUT', body: { status: target } })
-    save(() => call, status === 'DELIVERED' ? 'Marked delivered 🎉' : status === 'UNDO' ? 'Undone' : 'On the way, customer notified')
+    save(() => call, status === 'DELIVERED' ? 'Marked delivered' : status === 'UNDO' ? 'Undone' : 'On the way, customer notified')
   }))
   view().querySelectorAll('[data-collect]').forEach((b) => (b.onclick = () => {
     const [kind, id] = b.dataset.collect.split(':')

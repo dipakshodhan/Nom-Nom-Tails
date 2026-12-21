@@ -13,7 +13,6 @@
     "start": "node dist/src/server.js",
     "migrate": "node dist/src/migrate.js",
     "create-admin": "node dist/scripts/create-admin.js",
-    "seed": "node dist/scripts/seed.js",
     "import-legacy": "node dist/scripts/import-legacy.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:migrations": "node scripts/check-migrations.mjs origin/main",

@@ -10,14 +10,14 @@ export const VET_NOTE_PROMISE =
 
 export default function VetNote({ className = 'mb-5' }: { className?: string }) {
   return (
-    <section className={`flex items-start gap-3 bg-sky-50/70 ring-1 ring-sky-100 rounded-2xl px-3.5 py-3 ${className}`} aria-label="Nutrition note">
-      <span className="w-8 h-8 shrink-0 rounded-xl bg-white text-sky-700 ring-1 ring-sky-100 flex items-center justify-center" aria-hidden>
+    <section className={`flex items-start gap-3 bg-orange-50/60 ring-1 ring-orange-100 rounded-2xl px-3.5 py-3 ${className}`} aria-label="Nutrition note">
+      <span className="w-8 h-8 shrink-0 rounded-xl bg-white text-orange-700 ring-1 ring-orange-100 flex items-center justify-center" aria-hidden>
         <GiStethoscope size={17} />
       </span>
       <div>
         <h2 className="text-[13px] font-extrabold text-cocoa leading-tight mb-0.5">Ask your vet</h2>
         <p className="text-xs text-gray-600 leading-relaxed">{VET_NOTE}</p>
-        <p className="text-xs text-cocoa font-semibold leading-relaxed mt-1.5">{VET_NOTE_PROMISE} 🐾</p>
+        <p className="text-xs text-cocoa font-semibold leading-relaxed mt-1.5">{VET_NOTE_PROMISE}</p>
       </div>
     </section>
   )

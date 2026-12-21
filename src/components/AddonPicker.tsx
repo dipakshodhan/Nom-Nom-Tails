@@ -33,7 +33,7 @@ export default function AddonPicker({
     <>
       {groups.map((g) => (
         <section key={g.id} className="mb-5">
-          <h2 className="brand-label text-[11px] text-gray-500 mb-2 flex items-center gap-2">
+          <h2 className="brand-label text-xs text-gray-500 mb-2 flex items-center gap-2">
             {g.name}
             <span className="normal-case tracking-normal font-sans font-medium text-gray-400">
               {g.multiple ? 'pick any' : 'pick one'}

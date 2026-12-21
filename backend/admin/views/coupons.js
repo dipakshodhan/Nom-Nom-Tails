@@ -51,7 +51,7 @@ export async function coupons() {
         <span class="item-sub">${[c.firstOrderOnly && 'First order only', `${plural(c.perCustomerLimit, 'use')} per customer`, c.usageLimit && `${c.usageLimit} uses in total`, c.startsOn && `from ${fmtDate(c.startsOn)}`, c.endsOn && `until ${fmtDate(c.endsOn)}`].filter(Boolean).join(' · ')}</span>
         <div class="item-actions"><button class="small ghost" data-edit="${c.id}">Edit</button>
           <button class="small ghost" data-toggle="${c.id}">${c.isActive ? 'Switch off' : 'Switch on'}</button>
-          ${c.uses ? '' : `<button class="small danger" data-del="${c.id}">Delete</button>`}</div></div>`).join('') || empty('No coupons yet. Create one to run an offer.', '🏷️')}</div>
+          ${c.uses ? '' : `<button class="small danger" data-del="${c.id}">Delete</button>`}</div></div>`).join('') || empty('No coupons yet. Create one to run an offer.', 'tag')}</div>
 
     <div class="section-title"><h2>${icon('gift')} Referral credit</h2></div>
     <div class="card"><div class="card-head"><div><h2>${s.enabled ? 'Referrals are on' : 'Referrals are off'}</h2>

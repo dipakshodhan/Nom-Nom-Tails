@@ -37,24 +37,24 @@ export async function payments() {
       const what = x.sponsorship ? `${x.label.replace(' sponsored', '')} you sponsored` : x.kind === 'order' ? `order delivered on ${fmtDay(x.date)}` : 'meal plan'
       const msg = `Hi ${first}, a gentle reminder from Nom Nom Tails: ${rupees(x.due)} is due for the ${what}. You can pay by UPI or cash. Thank you! 🐾`
       return `<div class="item"><div class="item-top"><div><h3><a href="#/customer/${x.customer.id}">${esc(x.customer.name)}</a></h3>
-        <span class="item-sub">${esc(x.sponsorship ? `🐾 ${x.label}` : x.kind === 'order' ? `Order for ${fmtDay(x.date)}` : x.label)} · ${esc(statusLabel(x.status))}</span></div>
+        <span class="item-sub">${esc(x.sponsorship ? `${icon('heart')} ${x.label}` : x.kind === 'order' ? `Order for ${fmtDay(x.date)}` : x.label)} · ${esc(statusLabel(x.status))}</span></div>
         <div style="text-align:right"><div class="amount">${rupees(x.due)}</div>${x.overdue ? '<span class="pill warn">Overdue</span>' : '<span class="pill">Not due yet</span>'}</div></div>
         ${x.paidAmount ? `<span class="item-sub">${rupees(x.paidAmount)} of ${rupees(x.totalAmount)} paid</span>` : ''}
         <div class="item-actions">
-          ${newPlan(x) ? `<button class="small primary" data-plan-invoice="${x.id}">🧾 Send invoice</button>
+          ${newPlan(x) ? `<button class="small primary" data-plan-invoice="${x.id}">${icon('invoice')} Send invoice</button>
           <button class="small ghost" data-plan-start="${x.id}">${icon('check')} Paid · start plan</button>` : ''}
           <button class="small ${newPlan(x) ? 'ghost' : 'primary'}" data-pay="${x.kind}:${x.id}">${icon('rupee')} Record payment</button>
           ${waLink(x.customer.phone, msg) ? `<a class="btn small ghost" href="${waLink(x.customer.phone, msg)}" target="_blank" rel="noopener">${icon('message')} WhatsApp reminder</a>` : ''}
           <button class="small ghost" data-remind="${x.kind}:${x.id}">${icon('bell')} App reminder</button>
           ${telLink(x.customer.phone) ? `<a class="btn small ghost" href="${telLink(x.customer.phone)}">${icon('phone')} Call</a>` : ''}
         </div></div>`
-    }).join('') || empty(show === 'overdue' ? 'Nothing overdue. 🎉' : 'Everyone has paid.', '💸')}</div>
+    }).join('') || empty(show === 'overdue' ? 'Nothing overdue' : 'Everyone has paid.', 'rupee')}</div>
     <div class="section-title"><h2>Recent payments</h2><span class="muted">${plural(p.recent.length, 'payment')}</span></div>
     ${p.recent.length ? `<div class="table-wrap stack"><table><thead><tr><th>When</th><th>Customer</th><th>For</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>
       ${p.recent.map((r) => `<tr><td data-label="When">${esc(fmtTime(r.receivedAt))}</td><td data-label="Customer">${esc(r.customer || '')}</td>
         <td data-label="For">${esc(r.for)}</td><td data-label="Method">${esc(r.method || '')}</td>
         <td data-label="Amount" class="num"><b>${r.amount < 0 ? '−' : ''}${rupees(Math.abs(r.amount))}</b>${r.amount < 0 ? ' <span class="muted">correction</span>' : ''}</td></tr>`).join('')}
-      </tbody></table></div>` : empty('No payments recorded in this period.', '🧾')}`
+      </tbody></table></div>` : empty('No payments recorded in this period.', 'invoice')}`
   view().querySelectorAll('[data-range]').forEach((b) => (b.onclick = () => { range = Number(b.dataset.range); refresh() }))
   view().querySelectorAll('[data-show]').forEach((b) => (b.onclick = () => { show = b.dataset.show; refresh() }))
   view().querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => {

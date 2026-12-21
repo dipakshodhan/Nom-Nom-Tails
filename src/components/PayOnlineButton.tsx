@@ -37,7 +37,7 @@ export default function PayOnlineButton({
   }, [])
 
   if (!token || !config?.enabled || !(kind === 'order' ? config.orders : config.subscriptions)) return null
-  if (paid) return <p className={`text-sm font-semibold text-green-700 ${className}`}>✓ Paid. Thank you!</p>
+  if (paid) return <p className={`text-sm font-semibold text-green-700 ${className}`}>✓ Paid. Thank you</p>
 
   const pay = async () => {
     setBusy(true)

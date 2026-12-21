@@ -40,7 +40,7 @@ export async function cfProduction() {
     <details class="card" style="margin-top:14px"><summary><b>Recipe by item</b> <span class="muted">(for checking)</span></summary>
       ${p.items.map((i) => `<h3 style="margin-top:12px">${esc(i.name)} · ${num1(i.kg)} kg</h3><table class="rows">${i.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${qty(l.qty, l.unit)}</td></tr>`).join('')}</table>`).join('')}
     </details>`
-    : empty('Nothing to cook for this day.', '🍲')}`
+    : empty('Nothing to cook for this day.', 'bowl')}`
   bindDatePicker('pdate', p.date, (d) => { prodDate = d; refresh() })
   bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`)
@@ -116,7 +116,7 @@ export async function cfPacking() {
     }).join('')}</div>` : ''}
     <div class="stats">${stat(routeFilter === 'all' ? 'To pack' : routes.find(([id]) => id === routeFilter)?.[1] ?? '', kg(totalKg), plural(shown.length, 'drop'), 'hot')}${stat('Delivered', `${doneCount(shown)} of ${shown.length}`, kg(shown.filter((d) => d.deliveredAt).reduce((n, d) => n + d.kg, 0)) + ' handed over')}</div>
     ${p.canAssign ? `<div class="toolbar"><button class="small ${assigning ? '' : 'ghost'}" id="assign">${assigning ? 'Done choosing runners' : 'Choose runners'}</button>${assigning ? '<span class="muted">Runners only see the drops you give them. Routes keep their usual runner unless you change it here for the day.</span>' : ''}</div>` : ''}
-    ${groups}` : empty(p.mine ? 'No drops given to you for this day.' : 'No drops for this day.', '🚚')}`
+    ${groups}` : empty(p.mine ? 'No drops given to you for this day.' : 'No drops for this day.', 'truck')}`
   bindDatePicker('kdate', p.date, (d) => { packDate = d; refresh() })
   bindViewSwitch()
   bindPhotoThumbs()

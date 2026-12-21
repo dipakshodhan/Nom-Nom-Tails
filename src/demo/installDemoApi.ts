@@ -414,7 +414,7 @@ function changeSubscription(s: Subscription, body: any): string {
     }
     case 'autoRenew':
       s.isAutoRenew = !!body.isAutoRenew
-      return body.isAutoRenew ? 'Auto-renewal is on.' : 'Auto-renewal is off.'
+      return body.isAutoRenew ? 'We’ll get in touch to renew when it ends.' : 'No renewal reminder.'
   }
   throw new Error('Unknown change.')
 }

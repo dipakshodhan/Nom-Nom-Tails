@@ -142,7 +142,7 @@ export default function LocationSheet({ isOpen, onClose, gpsStatus, onUseGps, on
             </ul>
           ) : query.length >= 3 && !searching ? (
             <div className="text-center py-10">
-              <p className="text-3xl mb-2">📍</p>
+              <FiMapPin size={28} className="mx-auto mb-2 text-orange-700" aria-hidden />
               <p className="text-sm text-gray-400">No locations found for "{query}"</p>
             </div>
           ) : null}

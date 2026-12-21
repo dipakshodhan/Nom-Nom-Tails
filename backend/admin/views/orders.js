@@ -46,21 +46,21 @@ export function orderCard(o, { showDate = true } = {}) {
       <span class="item-sub">${showDate ? `${esc(fmtDay(o.deliveryDate))} · ` : ''}#${esc(o.id.slice(-6))}</span></div>
       <div style="text-align:right"><div class="amount">${rupees(s.totalAmount)}</div>${statusPill(s.status || 'UNSETTLED')}</div></div>
     <ul class="item-lines">${o.items.map((i) => `<li><span>${i.quantity} × ${esc((i.dish || i.product).name)}</span><span class="muted">${rupees((i.dish || i.product).price * i.quantity)}</span></li>`).join('')}
-      ${o.discount ? `<li><span>🏷️ ${esc(o.discount.label)}${o.discount.couponCode ? ` (${esc(o.discount.couponCode)})` : ''}</span><span class="muted">−${rupees(o.discount.amount)}</span></li>` : ''}
-      ${o.creditUsed ? `<li><span>🎁 Referral credit</span><span class="muted">−${rupees(o.creditUsed)}</span></li>` : ''}
-      ${o.communityMeals ? `<li><span>🐕 Feed a community dog × ${o.communityMeals.count}</span><span class="muted">${rupees(o.communityMeals.amount)}</span></li>` : ''}
-      ${(o.contributions || []).map((c) => `<li><span>❤️ ${esc(c.campaign)}</span><span class="muted">${rupees(c.amount)}</span></li>`).join('')}</ul>
-    ${awaitingPayment(o) ? `<span class="item-sub await">⏳ Waiting for payment${o.invoice ? `: invoice ${esc(o.invoice.number)} made` : '. Send the invoice'}</span>` : o.invoice ? `<span class="item-sub">🧾 Invoice ${esc(o.invoice.number)}</span>` : ''}
-    <span class="item-sub">${icon('pin')} ${esc(addressText(o.address))}${o.adminNote ? `<br>📝 ${esc(o.adminNote)}` : ''}</span>
+      ${o.discount ? `<li><span>${icon('tag')} ${esc(o.discount.label)}${o.discount.couponCode ? ` (${esc(o.discount.couponCode)})` : ''}</span><span class="muted">−${rupees(o.discount.amount)}</span></li>` : ''}
+      ${o.creditUsed ? `<li><span>${icon('gift')} Referral credit</span><span class="muted">−${rupees(o.creditUsed)}</span></li>` : ''}
+      ${o.communityMeals ? `<li><span>${icon('heart')} Feed a community dog × ${o.communityMeals.count}</span><span class="muted">${rupees(o.communityMeals.amount)}</span></li>` : ''}
+      ${(o.contributions || []).map((c) => `<li><span>${icon('heart')} ${esc(c.campaign)}</span><span class="muted">${rupees(c.amount)}</span></li>`).join('')}</ul>
+    ${awaitingPayment(o) ? `<span class="item-sub await">⏳ Waiting for payment${o.invoice ? `: invoice ${esc(o.invoice.number)} made` : '. Send the invoice'}</span>` : o.invoice ? `<span class="item-sub">${icon('invoice')} Invoice ${esc(o.invoice.number)}</span>` : ''}
+    <span class="item-sub">${icon('pin')} ${esc(addressText(o.address))}${o.adminNote ? `<br>${icon('book')} ${esc(o.adminNote)}` : ''}</span>
     ${due && s.paidAmount ? `<span class="item-sub">${rupees(s.paidAmount)} paid${s.method ? ` by ${esc(s.method)}` : ''}, ${rupees(due)} due</span>` : ''}
     <div class="item-actions">
-      ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
+      ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">${icon('invoice')} ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
       ${awaitingPayment(o) && canOpen('orders') ? `<button class="small ghost" data-confirm-paid="${o.id}">${icon('check')} Paid · confirm</button>` : ''}
       <select data-status="${o.id}" aria-label="Order status">${ORDER_STATUSES.map((x) => `<option value="${x}" ${x === o.status ? 'selected' : ''} ${needsPayment(o, x) ? 'disabled' : ''}>${statusLabel(x)}${needsPayment(o, x) ? ' (after payment)' : ''}</option>`).join('')}</select>
       <button class="small ghost" data-pay="${o.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
       ${contactButtons(phone, `Hi ${o.customer.name.split(' ')[0]}, this is Nom Nom Tails about your order for ${fmtDay(o.deliveryDate)}.`)}
       ${mapsLink(o.address) ? `<a class="btn small ghost" href="${mapsLink(o.address)}" target="_blank" rel="noopener">${icon('nav')} Map</a>` : ''}
-      <button class="small ghost" data-note="${o.id}">📝 Note</button>
+      <button class="small ghost" data-note="${o.id}">${icon('book')} Note</button>
     </div></div>`
 }
 
@@ -72,19 +72,19 @@ function sponsorshipCard(o) {
   return `<div class="item ${o.status === 'CANCELLED' ? 'done' : ''}">
     <div class="item-top"><div>
       <h3>${customerName(o.customer)}</h3>
-      <span class="item-sub">🐾 Meal sponsorship · ${esc(fmtDay(String(o.createdAt).slice(0, 10)))} · #${esc(o.id.slice(-6))}</span></div>
+      <span class="item-sub">${icon('heart')} Meal sponsorship · ${esc(fmtDay(String(o.createdAt).slice(0, 10)))} · #${esc(o.id.slice(-6))}</span></div>
       <div style="text-align:right"><div class="amount">${rupees(s.totalAmount)}</div>${statusPill(s.status || 'UNSETTLED')}</div></div>
-    <ul class="item-lines"><li><span>🐕 ${meals} streetie meal${meals === 1 ? '' : 's'} for our feeders</span><span class="muted">${rupees(o.communityMeals?.amount ?? s.totalAmount)}</span></li></ul>
-    ${awaitingPayment(o) ? `<span class="item-sub await">⏳ Waiting for payment${o.invoice ? `: invoice ${esc(o.invoice.number)} made` : '. Send the invoice'}</span>` : o.invoice ? `<span class="item-sub">🧾 Invoice ${esc(o.invoice.number)}</span>` : ''}
-    ${o.adminNote ? `<span class="item-sub">📝 ${esc(o.adminNote)}</span>` : ''}
+    <ul class="item-lines"><li><span>${icon('heart')} ${meals} streetie meal${meals === 1 ? '' : 's'} for our feeders</span><span class="muted">${rupees(o.communityMeals?.amount ?? s.totalAmount)}</span></li></ul>
+    ${awaitingPayment(o) ? `<span class="item-sub await">⏳ Waiting for payment${o.invoice ? `: invoice ${esc(o.invoice.number)} made` : '. Send the invoice'}</span>` : o.invoice ? `<span class="item-sub">${icon('invoice')} Invoice ${esc(o.invoice.number)}</span>` : ''}
+    ${o.adminNote ? `<span class="item-sub">${icon('book')} ${esc(o.adminNote)}</span>` : ''}
     ${due && s.paidAmount ? `<span class="item-sub">${rupees(s.paidAmount)} paid${s.method ? ` by ${esc(s.method)}` : ''}, ${rupees(due)} due</span>` : ''}
     <div class="item-actions">
-      ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">🧾 ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
+      ${canInvoice(o) ? `<button class="small ${awaitingPayment(o) ? '' : 'ghost'}" data-invoice="${o.id}">${icon('invoice')} ${o.invoice ? 'Invoice' : 'Send invoice'}</button>` : ''}
       ${awaitingPayment(o) && canOpen('orders') ? `<button class="small ghost" data-confirm-paid="${o.id}">${icon('check')} Paid · done</button>` : ''}
       <select data-status="${o.id}" aria-label="Sponsorship status">${SPONSOR_STATUSES.map(([x, l]) => `<option value="${x}" ${x === o.status ? 'selected' : ''} ${needsPayment(o, x) ? 'disabled' : ''}>${l}${needsPayment(o, x) ? ' (after payment)' : ''}</option>`).join('')}</select>
       <button class="small ghost" data-pay="${o.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
       ${contactButtons(phone, `Hi ${o.customer.name.split(' ')[0]}, this is Nom Nom Tails about your ${meals} sponsored meals for streeties.`)}
-      <button class="small ghost" data-note="${o.id}">📝 Note</button>
+      <button class="small ghost" data-note="${o.id}">${icon('book')} Note</button>
     </div></div>`
 }
 
@@ -137,7 +137,7 @@ export async function orders() {
     .filter((s) => planStatuses.includes(s.status))
     .filter((s) => !q || [s.customer.name, s.customer.email, s.customer.phone, s.id].some((v) => String(v || '').toLowerCase().includes(q)))
     .sort((a, b) => Number(b.status === 'PENDING') - Number(a.status === 'PENDING') || String(a.startDate).localeCompare(String(b.startDate)))
-  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, s === 'PENDING' ? 'New · awaiting payment' : statusLabel(s)]), ['SPONSORSHIP', '🐾 Sponsorships']]
+  const chips = [['', 'All'], ...ORDER_STATUSES.map((s) => [s, s === 'PENDING' ? 'New · awaiting payment' : statusLabel(s)]), ['SPONSORSHIP', 'Sponsorships']]
   view().innerHTML = `${pageHead('Orders', `New orders, meal plans and meal sponsorships wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” (or “Paid · start plan”) when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
     <div class="chips">${chips.map(([v, l]) => `<button class="chip ${(v === 'SPONSORSHIP' ? filter.kind === v : !filter.kind && v === filter.status) ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
@@ -149,7 +149,7 @@ export async function orders() {
     ${plans.length ? `<div class="section-title"><h2>Meal plans</h2><a href="#/subscriptions">Plan calendar</a></div>
       <div class="list" style="margin-bottom:18px">${plans.map((p) => (p.status === 'PENDING' ? waitingCard(p) : planCard(p))).join('')}</div>
       <div class="section-title"><h2>One-off orders</h2></div>` : ''}
-    <div class="list">${list.map((o) => orderCard(o)).join('') || `<div class="empty"><span>🐾</span><p>${plans.length ? 'No one-off orders match.' : 'No orders match.'}</p></div>`}</div>`
+    <div class="list">${list.map((o) => orderCard(o)).join('') || `<div class="empty"><span>${icon('heart')}</span><p>${plans.length ? 'No one-off orders match.' : 'No orders match.'}</p></div>`}</div>`
   view().querySelectorAll('[data-chip]').forEach((c) => (c.onclick = () => {
     if (c.dataset.chip === 'SPONSORSHIP') Object.assign(filter, { status: '', kind: 'SPONSORSHIP' })
     else Object.assign(filter, { status: c.dataset.chip, kind: '' })

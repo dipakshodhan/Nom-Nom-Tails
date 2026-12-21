@@ -33,12 +33,12 @@ export async function kitchen() {
           return `<div class="dish-row"><div class="dish-qty">${d.quantity}</div><div style="flex:1"><h3>${esc(d.name)}</h3>
             <span class="muted">${plural(d.orders, 'order')}${d.dailyCapacity ? ` · ${d.quantity} of ${d.dailyCapacity} daily limit` : ''}</span>
             ${d.dailyCapacity ? `<div class="cap ${pct >= 100 ? 'full' : ''}"><div style="width:${pct}%"></div></div>` : ''}</div></div>`
-        }).join('')}</div>` : empty('No one-off orders for this day yet.', '🍲')}
+        }).join('')}</div>` : empty('No one-off orders for this day yet.', 'bowl')}
       </div>
       <div class="card"><h2>Meal plan deliveries</h2>
         ${k.plans.length ? `<div class="dish-list">${k.plans.map((p) => `<div class="dish-row"><div class="dish-qty">${p.deliveries}</div><div><h3>${esc(p.name)}</h3>
           <span class="muted">${p.dishes.length ? `Includes ${esc(p.dishes.join(', '))}` : 'No dishes set on this plan'}</span></div></div>`).join('')}</div>`
-          : empty('No subscription deliveries this day.', '📅')}
+          : empty('No subscription deliveries this day.', 'calendar')}
         <p class="muted" style="margin:10px 0 0">Portion size per meal plan delivery is up to the kitchen, so plan deliveries aren't added to the dish totals. Sized dishes are worked out below.</p>
       </div>
     </div>
@@ -85,7 +85,7 @@ export async function kitchen() {
     ${k.packing.length ? `<div class="table-wrap stack"><table><thead><tr><th>Customer</th><th>Pincode</th><th>What goes in the bag</th><th>Note</th></tr></thead><tbody>
       ${k.packing.map((p) => `<tr><td data-label="Customer"><b>${esc(p.customer)}</b>${p.kind === 'subscription' ? ' <span class="pill">Plan</span>' : ''}</td>
         <td data-label="Pincode">${esc(p.pincode)}</td><td data-label="Items">${p.items.map(esc).join('<br>')}</td><td data-label="Note">${esc(p.note)}</td></tr>`).join('')}
-      </tbody></table></div>` : empty('Nothing to pack.', '🛍️')}`
+      </tbody></table></div>` : empty('Nothing to pack.', 'cart')}`
   bindDatePicker('kdate', k.date, (d) => { date = d; kitchen() })
   bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/kitchen.pdf?date=${k.date}`, `kitchen-sheet-${k.date}.pdf`, `Kitchen sheet · ${fmtDay(k.date)}`)

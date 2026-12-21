@@ -1,3 +1,4 @@
+import { GiSittingDog } from 'react-icons/gi'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiChevronRight, FiLock, FiShare2 } from 'react-icons/fi'
@@ -43,9 +44,9 @@ export default function KindnessImpactCard() {
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 mb-4">
       <div className="flex items-start gap-3">
-        <div className="w-14 h-14 rounded-2xl bg-orange-500 kibble flex items-center justify-center text-3xl shrink-0">🐕</div>
+        <div className="w-14 h-14 rounded-2xl bg-orange-500 kibble flex items-center justify-center text-3xl shrink-0"><GiSittingDog size={28} className="text-white" aria-hidden /></div>
         <div className="flex-1 min-w-0">
-          <p className="brand-label text-[10px] text-orange-700">Your kindness impact</p>
+          <p className="brand-label text-[11px] text-orange-700">Your kindness impact</p>
           {known ? (
             <p className="font-display text-xl leading-tight text-gray-900">
               {dogs > 0 ? (
@@ -103,7 +104,7 @@ export default function KindnessImpactCard() {
 
       <div className="flex items-center justify-between mt-3 text-xs">
         <span className="text-gray-400">
-          {nextBadge ? `Next: ${nextBadge.goal.toLowerCase()}` : 'Every badge earned. Thank you!'}
+          {nextBadge ? `Next: ${nextBadge.goal.toLowerCase()}` : 'Every badge earned. Thank you.'}
           {' · counts once an order is paid'}
         </span>
         <Link to="/kindness" className="font-semibold text-orange-700 flex items-center shrink-0">

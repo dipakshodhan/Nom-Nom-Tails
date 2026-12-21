@@ -18,7 +18,7 @@ export async function stock() {
   const head = pageHead('Stock', 'Ingredients and packaging in the kitchen. Each day’s cooking is taken out automatically from the recipes.', `<button id="add-item">${icon('plus')} Add item</button>`)
   if (tab === 'history') {
     view().innerHTML = `${head}${tabBar(low.length)}
-      ${s.recent.length ? movesTable(s.recent) : empty('No stock changes yet.', '📦')}`
+      ${s.recent.length ? movesTable(s.recent) : empty('No stock changes yet.', 'box')}`
     bindTabs()
     bindMoves(s.recent)
     $('#add-item').onclick = () => itemForm(s)
@@ -46,7 +46,7 @@ export async function stock() {
         <td data-label="Value" class="num">${i.avgCost == null ? '—' : rupees(i.value)}</td>
         <td><div class="item-actions stock-actions"><button class="small ghost" data-count="${i.id}">Count</button><button class="small ghost" data-waste="${i.id}">Wastage</button>
           <button class="small ghost" data-adjust="${i.id}">Add / remove</button></div></td></tr>`).join('')}
-      </tbody></table></div>` : empty('Add your ingredients and packaging to start tracking stock. Enter what you have now as opening stock.', '📦')}
+      </tbody></table></div>` : empty('Add your ingredients and packaging to start tracking stock. Enter what you have now as opening stock.', 'box')}
     ${s.items.some((i) => !i.isActive) ? `<p class="muted">Switched off: ${s.items.filter((i) => !i.isActive).map((i) => `<a href="#" data-edit="${i.id}">${esc(i.name)}</a>`).join(', ')}</p>` : ''}`
   bindTabs()
   $('#add-item').onclick = () => itemForm(s)
@@ -204,7 +204,7 @@ async function cooking() {
           <span style="flex:1"></span>
           ${c.recorded ? '<button class="ghost" id="reset">Use recipe amounts</button>' : ''}
           <button class="primary" id="save-cook">${icon('check')} ${c.recorded ? 'Save changes' : 'Take out of stock'}</button>
-        </div>` : empty('Add stock items first.', '📦')}
+        </div>` : empty('Add stock items first.', 'box')}
     </div>
     ${c.unmatched.length ? `<div class="callout warn">${icon('alert')}<div><b>Not linked to stock:</b> ${c.unmatched.map((u) => `${esc(u.ingredient)} (${qtyText(Math.round(u.grams), 'g')})`).join(', ')}.
       Edit a stock item and add the recipe name under “Names in dish recipes” to track it.</div></div>` : ''}
@@ -239,7 +239,7 @@ async function dishAmounts() {
       <span class="item-sub">${x.sized ? 'Sized by dog weight: uses its recipe from Dishes → Sizes & prices.' : x.usage.length ? 'Per portion: ' + x.usage.map((u) => `${qtyText(u.qty, u.unit)} ${esc(u.name)}`).join(' · ') : 'Not set: portions of this dish don’t take anything out of stock.'}</span></div>
       ${x.sized ? '' : `<button class="small ghost" data-dish="${x.id}">Set amounts</button>`}</div>
       ${x.sized ? `<div class="chips">${x.recipe.map((r) => `<span class="pill ${r.item ? 'on' : 'warn'}">${esc(r.ingredient)} ${r.percent}% → ${r.item ? esc(r.item) : 'not linked'}</span>`).join(' ')}</div>` : ''}
-    </div>`).join('') || empty('No dishes yet.', '🍲')}</div>`
+    </div>`).join('') || empty('No dishes yet.', 'bowl')}</div>`
   bindTabs()
   $$('[data-dish]').forEach((b) => (b.onclick = () => dishForm(d.dishes.find((x) => x.id === b.dataset.dish), d.items)))
 }

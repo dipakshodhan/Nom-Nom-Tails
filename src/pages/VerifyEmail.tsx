@@ -32,14 +32,14 @@ export default function VerifyEmail() {
   }, [token, refreshUser])
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col items-center px-6 pt-14 text-center">
+    <div className="min-h-screen bg-cream flex flex-col items-center px-6 pt-14 text-center">
       <BrandLogo variant="stacked" className="h-24 w-auto mb-6" />
       {state === 'checking' && <span className="loading loading-spinner loading-md text-orange-500" />}
       {state === 'done' && (
         <>
           <Puppy size={96} excited className="mb-3" title="Happy puppy" />
           <h1 className="text-2xl font-bold text-gray-900">Email confirmed</h1>
-          <p className="text-gray-500 text-sm mt-1">Thank you! Order updates and password help will come to this email.</p>
+          <p className="text-gray-500 text-sm mt-1">Thank you. Order updates and password help will come to this email.</p>
         </>
       )}
       {state === 'failed' && (

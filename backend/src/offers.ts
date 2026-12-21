@@ -2,12 +2,10 @@ import { randomInt } from 'node:crypto'
 import { one, query, type Queryable } from './db.js'
 import { todayIST } from './dates.js'
 import { HttpError } from './http.js'
-import { notify } from './notify.js'
+import { notify, rupeesText as rupees } from './notify.js'
 import { roundRupee } from './money.js'
 
 export const INVALID_COUPON = 'INVALID_COUPON'
-
-const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 // ---- Settings ----
 
