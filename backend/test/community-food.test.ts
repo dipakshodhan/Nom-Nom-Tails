@@ -148,6 +148,9 @@ describe('feeders, calendar and production', () => {
     assert.equal(p.vessels.kgEach, cf.r2(49 / 3))
     assert.ok(p.locked)
     assert.equal(p.lateChanges.length, 1)
+    // The same lasting change is not late on later days (Dipak: it showed every day).
+    const next = (await request(app).get(`/api/admin/community/production?date=${addDays(today, 1)}`).set(auth(t.cook))).body.data
+    assert.equal(next.lateChanges.length, 0)
     // The sheet's day: 234.5 kg Classic → 31.118 kg chicken feet.
     const items = await cf.loadItems()
     const classic = items.find((i) => i.code === 'CLASSIC')!

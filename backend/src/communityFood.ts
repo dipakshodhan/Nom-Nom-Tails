@@ -343,8 +343,9 @@ export async function production(date: string) {
 export async function lateChanges(date: string) {
   return (
     await query(
-      `SELECT c.*, s.name AS spot FROM cf_changes c JOIN cf_spots s ON s.id = c.spot_id
-        WHERE c.late AND c.date_from <= $1 AND (c.date_to IS NULL OR c.date_to >= $1) ORDER BY c.created_at`,
+      // Only changes made after THIS day's cooking started: an open-ended change is not "late" on every later day.
+      `SELECT c.*, s.name AS spot FROM cf_changes c JOIN cf_spots s ON s.id = c.spot_id JOIN cf_locks l ON l.date = $1::date
+        WHERE c.late AND c.created_at > l.locked_at AND c.date_from <= $1 AND (c.date_to IS NULL OR c.date_to >= $1) ORDER BY c.created_at`,
       [date],
     )
   ).map((c) => ({ spotId: c.spot_id, spot: c.spot, summary: c.summary, at: c.created_at, by: c.by_name }))
