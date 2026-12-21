@@ -250,7 +250,7 @@ adminCommunityRouter.put('/community/routes/:id/order', async (req, res) => {
 })
 adminCommunityRouter.put('/community/shop-stops', async (req, res) => {
   const b = parse(z.object({ date, kind: z.enum(['order', 'subscription']), id: z.string().max(80), routeId: z.string().nullable() }), req.body)
-  if (!(await placeShopStop(b.date, b.kind, b.id, b.routeId))) throw badRequest('Pick a route')
+  if (!(await placeShopStop(b.kind, b.id, b.routeId))) throw badRequest('Pick a route')
   noContent(res)
 })
 

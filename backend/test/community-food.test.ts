@@ -613,6 +613,20 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     const moved = (await request(app).get(`/api/admin/community/routes?date=${day}`).set(owner())).body.data.shop.find((x: any) => x.id === order)
     assert.equal(moved.routeId, rb)
     assert.equal(moved.placed, true)
+    // The pick is kept for that customer: their next order, another day, goes on Plan B too.
+    const day2 = addDays(day, 1)
+    const order3 = (await pool.query(
+      `INSERT INTO orders (user_id, delivery_date, address, total_amount, paid_amount, payment_status, status) VALUES ($1, $2, $3, 25000, 25000, 'SETTLED', 'CONFIRMED') RETURNING id`,
+      [u, day2, { line1: '1 Main Rd', city: 'Bengaluru', pin: '560024', phone: '9000000002', lat: 13.031, lng: 77.6 }],
+    )).rows[0].id
+    const next = (await request(app).get(`/api/admin/community/routes?date=${day2}`).set(owner())).body.data.shop.find((x: any) => x.id === order3)
+    assert.deepEqual([next.routeId, next.placed], [rb, true])
+    // Put back on Plan A after Mid by the route order: it stays right after Mid on later days.
+    await request(app).put(`/api/admin/community/routes/${ra}/order`).set(owner()).send({ date: day2, keys: [near, mid, `order:${order3}`, far] }).expect(204)
+    const back = (await request(app).get(`/api/admin/community/routes?date=${day2}`).set(owner())).body.data
+    const b3 = back.shop.find((x: any) => x.id === order3)
+    assert.equal(b3.routeId, ra)
+    assert.ok(b3.pos > back.spots.find((x: any) => x.id === mid).dropOrder && b3.pos < back.spots.find((x: any) => x.id === far).dropOrder)
     assert.ok(other)
     // A small scooter (4 kg a trip) splits Plan A's 6 kg into two trips with a reload in between.
     const k4 = await request(app).put('/api/admin/community/kitchen').set(owner()).send({ mapUrl: 'https://maps.google.com/?q=13.0,77.6', capacityKg: 4 })

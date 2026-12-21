@@ -155,8 +155,9 @@ export async function cfRoutes() {
   let dirty = false
   const routeOptions = (sel) => state.map((o) => `<option value="${esc(o.id ?? '')}" ${o.id === sel ? 'selected' : ''}>${esc(o.name)}</option>`).join('')
   const shopRow = (x, n) => `<div class="drop-row shop-row"><span class="ord">${n}</span><div><b>${esc(x.name)}</b> <span class="pill orange">Shop</span>
-      <div class="muted">${esc([x.area, x.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}`).join(', '), x.amountDue ? `${rupees(x.amountDue)} to collect` : 'Paid'].filter(Boolean).join(' · '))}</div></div>
-      <div class="mini-btns"><select data-shop="${esc(x.kind)}|${esc(x.id)}" aria-label="Route for ${esc(x.name)}">${routeOptions(x.routeId)}</select></div></div>`
+      <div class="muted">${esc([x.area, x.items.map((i) => `${i.quantity > 1 ? `${i.quantity} × ` : ''}${i.name}`).join(', '), x.amountDue ? `${rupees(x.amountDue)} to collect` : 'Paid'].filter(Boolean).join(' · '))}</div>
+      <div class="muted">${x.placed ? 'Stays on this route every day' : 'Nearest route for now: pick one to keep it'}</div></div>
+      <div class="mini-btns"><select data-shop="${esc(x.kind)}|${esc(x.id)}" aria-label="Route for ${esc(x.name)}">${x.placed ? '' : '<option value="-" selected disabled>Keep on…</option>'}${routeOptions(x.placed ? x.routeId : '-')}</select></div></div>`
   const cap = r.kitchen.capacityKg || 120
   const draw = () => {
     view().innerHTML = `${pageHead('Delivery routes', 'Put the routes and the drops on each route in the order they are driven. Move a drop to another route with its menu.',
@@ -166,7 +167,7 @@ export async function cfRoutes() {
       <div class="callout soft">${icon('pin')}<div>${r.kitchen.set ? '<b>Routes start from the kitchen.</b>' : '<b>Set the kitchen location</b> so suggested routes start there.'} The scooter carries <b>${num(cap)} kg</b> a trip; heavier routes go back to the kitchen to reload.
         ${pinned} of ${r.spots.length} drops have a map pin${withLink > pinned ? ` (${withLink - pinned} map links could not be read)` : ''}. <b>Suggest best order</b> uses only drops with food on the day picked above, plus that day's shop deliveries.</div></div>
       ${shop.length ? `<div class="card shop-card"><div class="spot-head"><h2>Shop deliveries <span class="muted" style="font-size:14px">${plural(shop.length, 'drop')}</span></h2></div>
-        <p class="muted" style="margin:2px 0 6px">Home pet food orders for this day go on the community route nearest to the address. Change the route if you like; the runner delivers both from one list.</p>
+        <p class="muted" style="margin:2px 0 6px">Each customer's home pet food goes on the route you pick here and <b>stays on it every day</b> until you change it. Customers you haven't placed yet go on the nearest route. The runner delivers both from one list.</p>
         <div class="route-list">${shop.map((x) => shopRow(x, '🛍️')).join('')}</div></div>` : ''}
       <div class="grid-2 route-list">${state.filter((x) => x.id || x.spots.length || shop.some((y) => !y.routeId)).map((rt, ri) => {
         const live = rt.spots.filter((s) => s.monthKg > 0)

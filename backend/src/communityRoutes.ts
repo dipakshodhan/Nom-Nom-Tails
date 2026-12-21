@@ -139,7 +139,7 @@ export async function dayPlan(date: string) {
     loadSpots(),
     loadSchedule(date, date),
     deliveryRun(date),
-    query('SELECT * FROM cf_shop_stops WHERE date = $1', [date]),
+    query('SELECT * FROM cf_shop_routes'),
     query('SELECT id FROM cf_routes'),
   ])
   const routeIds = new Set(routes.map((r) => r.id))
@@ -150,20 +150,27 @@ export async function dayPlan(date: string) {
       kind: 'spot', key: s.id, id: s.id, name: s.name, area: s.area, routeId: s.route_id, pos: s.drop_order, kg,
       pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, mapUrl: s.map_url,
     }))
-  const placedBy = new Map(placed.map((p) => [`${p.kind}:${p.ref_id}`, p]))
+  const spotById = new Map(spots.map((s) => [s.id, s]))
+  // Pinned drops of every day: the nearest one gives a customer not placed yet the same route each day.
+  const pinnedDrops = spots.filter((x) => x.lat != null && x.route_id).map((x) => ({ routeId: x.route_id, pos: x.drop_order, pin: { lat: x.lat, lng: x.lng } }))
+  const placedBy = new Map(placed.map((p) => [p.user_id, p]))
   const shopStops: Stop[] = run.groups.flatMap((g) => g.stops).filter((s) => s.status !== 'CANCELLED').map((s) => {
     const key = `${s.kind}:${s.id}`
-    const row = placedBy.get(key)
+    const row = placedBy.get(s.customer?.id)
     const a = s.address ?? {}
     const pin = a.lat != null && a.lng != null ? { lat: Number(a.lat), lng: Number(a.lng) } : null
-    let routeId: string | null = row && (row.route_id === null || routeIds.has(row.route_id)) ? row.route_id : null
-    let pos = row?.sort != null ? Number(row.sort) : NaN
     const isPlaced = !!row && (row.route_id === null || routeIds.has(row.route_id))
-    if (!isPlaced || Number.isNaN(pos)) {
-      // Nearest community drop with food that day (or any pinned drop) decides the route and the place in it.
-      const near = nearest(pin, spotStops) ?? nearest(pin, spots.filter((x) => x.lat != null).map((x) => ({ routeId: x.route_id, pos: x.drop_order, pin: { lat: x.lat, lng: x.lng } })))
-      if (!isPlaced) routeId = near?.routeId ?? null
-      pos = near && near.routeId === routeId ? near.pos + 0.5 : 9999
+    let routeId: string | null
+    let pos: number
+    if (isPlaced) {
+      // The customer's lasting route: right after the drop picked (wherever it now is), else start/end.
+      routeId = row.route_id
+      const after = row.after_spot_id ? spotById.get(row.after_spot_id) : undefined
+      pos = after && after.route_id === routeId ? after.drop_order + Number(row.sort) : row.after_spot_id ? 9999 : Number(row.sort)
+    } else {
+      const near = nearest(pin, pinnedDrops)
+      routeId = near?.routeId ?? null
+      pos = near ? near.pos + 0.5 : 9999
     }
     return {
       kind: 'shop', key, id: s.id, shopKind: s.kind, name: s.customer?.name ?? 'Customer', area: s.area || a.city || '', routeId, pos, pin, placed: isPlaced,
@@ -174,6 +181,21 @@ export async function dayPlan(date: string) {
   })
   const all = [...spotStops, ...shopStops].sort((a, b) => a.pos - b.pos || (a.kind === b.kind ? 0 : a.kind === 'spot' ? -1 : 1))
   return { date, stops: all, shop: shopStops }
+}
+
+/** The customer a shop order or meal plan belongs to (their route choice is kept per customer). */
+async function shopCustomer(kind: string, id: string, db?: Parameters<typeof query>[2]) {
+  const table = kind === 'order' ? 'orders' : kind === 'subscription' ? 'subscriptions' : null
+  return table ? ((await query(`SELECT user_id FROM ${table} WHERE id = $1`, [id], db))[0]?.user_id as string | undefined) : undefined
+}
+
+async function keepShopRoute(userId: string, routeId: string | null, afterSpotId: string | null, sort: number, db?: Parameters<typeof query>[2]) {
+  await query(
+    `INSERT INTO cf_shop_routes (user_id, route_id, after_spot_id, sort) VALUES ($1,$2,$3,$4)
+     ON CONFLICT (user_id) DO UPDATE SET route_id = EXCLUDED.route_id, after_spot_id = EXCLUDED.after_spot_id, sort = EXCLUDED.sort, updated_at = now()`,
+    [userId, routeId, afterSpotId, sort],
+    db,
+  )
 }
 
 function nearest(pin: Pin | null, list: { routeId: string | null; pos: number; pin: Pin | null }[]) {
@@ -244,35 +266,30 @@ export async function applyOrder(routeId: string | null, date: string, keys: str
       orderOf.set(id, i + 1)
       await query('UPDATE cf_spots SET drop_order = $2 WHERE id = $1', [id, i + 1], db)
     }
-    let last = 0
+    // Shop stops keep their place (right after the drop before them) for that customer from now on.
+    let after: string | null = null
     let step = 0
     for (const k of keys) {
       if (orderOf.has(k)) {
-        last = orderOf.get(k)!
+        after = k
         step = 0
         continue
       }
       const [kind, id] = k.split(':')
-      if ((kind !== 'order' && kind !== 'subscription') || !id) continue
+      const userId = id ? await shopCustomer(kind, id, db) : undefined
+      if (!userId) continue
       step++
-      await query(
-        `INSERT INTO cf_shop_stops (date, kind, ref_id, route_id, sort) VALUES ($1,$2,$3,$4,$5)
-         ON CONFLICT (date, kind, ref_id) DO UPDATE SET route_id = EXCLUDED.route_id, sort = EXCLUDED.sort, updated_at = now()`,
-        [date, kind, id, routeId, last + step / 100],
-        db,
-      )
+      await keepShopRoute(userId, routeId, after, step / 100, db)
     }
   })
 }
 
-/** Owner moves a shop stop to another route for the day (it goes to the end of that route). */
-export async function placeShopStop(date: string, kind: 'order' | 'subscription', id: string, routeId: string | null) {
+/** Owner moves a customer's shop deliveries to another route, every day until changed (end of that route). */
+export async function placeShopStop(kind: 'order' | 'subscription', id: string, routeId: string | null) {
   if (routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [routeId]))) return false
-  await query(
-    `INSERT INTO cf_shop_stops (date, kind, ref_id, route_id, sort) VALUES ($1,$2,$3,$4,9999)
-     ON CONFLICT (date, kind, ref_id) DO UPDATE SET route_id = EXCLUDED.route_id, sort = 9999, updated_at = now()`,
-    [date, kind, id, routeId],
-  )
+  const userId = await shopCustomer(kind, id)
+  if (!userId) return false
+  await keepShopRoute(userId, routeId, null, 9999)
   return true
 }
 
