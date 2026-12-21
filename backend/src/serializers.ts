@@ -126,10 +126,6 @@ export function address(r: any) {
   }
 }
 
-export function timeSlot(r: any) {
-  return { id: r.id, day: r.day, startTime: r.start_time, endTime: r.end_time, isActive: r.is_active }
-}
-
 /** Orders in the shape the app expects, with lines as { dish | product, quantity }. */
 export async function orders(where: string, params: unknown[] = [], extra = '', db?: Queryable) {
   const rows = await query(
@@ -156,7 +152,6 @@ export async function orders(where: string, params: unknown[] = [], extra = '', 
     createdAt: o.created_at,
     updatedAt: o.updated_at,
     deliveryDate: o.delivery_date,
-    timeSlotId: o.time_slot_id,
     slot: o.slot_label,
     address: o.address,
     adminNote: o.admin_note,
@@ -205,7 +200,6 @@ export function subscription(r: any) {
     term: r.term ?? null,
     portion: r.portion ?? null,
     deliveryDay: r.delivery_day,
-    timeSlotId: r.time_slot_id,
     slot: r.slot_label,
     startDate: r.start_date,
     endDate: r.end_date,

@@ -78,7 +78,7 @@ function paintPanel() {
   const older = items.filter((n) => new Date(n.createdAt).toDateString() !== today)
   panel.querySelector('.notif-list').innerHTML = items.length
     ? `${fresh.length ? `<p class="nav-group">Today</p>${fresh.map(row).join('')}` : ''}${older.length ? `<p class="nav-group">Earlier</p>${older.map(row).join('')}` : ''}`
-    : '<div class="empty"><span>🔔</span><p>No updates yet. New orders, payments and changes show up here.</p></div>'
+    : `<div class="empty"><span>${icon('bell')}</span><p>No updates yet. New orders, payments and changes show up here.</p></div>`
   panel.querySelector('.notif-tools').innerHTML = alertsButton()
   $('#notif-allow')?.addEventListener('click', askPermission)
 }

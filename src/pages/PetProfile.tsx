@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { FiArrowLeft, FiCheck } from 'react-icons/fi'
-import { GiPawPrint } from 'react-icons/gi'
+import { FiArrowLeft, FiCheck, FiMoon } from 'react-icons/fi'
+import { GiPawPrint, GiRunningShoe, GiTennisBall } from 'react-icons/gi'
 import PetRecommendation from '../components/PetRecommendation'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
@@ -137,7 +137,7 @@ export default function PetProfile() {
         {step === 0 && (
           <>
             <Heading
-              kicker={onboarding ? `Welcome${user ? `, ${user.name.split(' ')[0]}` : ''}!` : id ? 'Edit pet' : 'Add a pet'}
+              kicker={onboarding ? `Welcome${user ? `, ${user.name.split(' ')[0]}` : ''}` : id ? 'Edit pet' : 'Add a pet'}
               title="What's your furbaby's name?"
               sub="We'll use it to suggest the right meal plan and portion."
             />
@@ -235,7 +235,7 @@ export default function PetProfile() {
                     pet.activity === a ? 'border-orange-400 bg-orange-50' : 'border-gray-100 bg-white'
                   }`}
                 >
-                  <span className="text-2xl">{a === 'LOW' ? '😴' : a === 'NORMAL' ? '🎾' : '🏃'}</span>
+                  <span className="text-2xl text-orange-700">{a === 'LOW' ? <FiMoon /> : a === 'NORMAL' ? <GiTennisBall /> : <GiRunningShoe />}</span>
                   <span>
                     <span className="block font-bold text-gray-800 text-sm">{ACTIVITY_LABELS[a].label}</span>
                     <span className="block text-xs text-gray-500">{ACTIVITY_LABELS[a].hint}</span>
@@ -311,7 +311,7 @@ function Heading({ kicker, title, sub }: { kicker: string; title: string; sub?: 
     <div className="relative overflow-hidden rounded-3xl bg-cocoa text-white p-4 pr-[96px] shadow-lg shadow-cocoa/20">
       <span className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-orange-500/30 blur-2xl" aria-hidden />
       <PawPattern />
-      <p className="relative inline-flex rounded-full bg-orange-500 text-cocoa text-[10px] font-extrabold tracking-[0.14em] uppercase px-2.5 py-1 mb-1.5">{kicker}</p>
+      <p className="relative inline-flex rounded-full bg-orange-500 text-cocoa text-[11px] font-extrabold px-2.5 py-1 mb-1.5">{kicker}</p>
       <h1 className="relative font-display text-2xl font-extrabold leading-[1.1]">{title}</h1>
       {sub && <p className="relative text-sm text-white/75 mt-1">{sub}</p>}
       <div className="absolute right-3 bottom-0" aria-hidden>

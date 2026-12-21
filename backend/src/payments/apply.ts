@@ -1,10 +1,7 @@
-import { addDays, todayIST } from '../dates.js'
 import { one, query, tx } from '../db.js'
-import { notify, notifyAdmins } from '../notify.js'
-import { rewardReferrer } from '../offers.js'
+import { notify, notifyAdmins, rupeesText as rupees } from '../notify.js'
+import { afterOrderPayment, lateStart } from '../paid.js'
 import type { GatewayPaid } from './provider.js'
-
-const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
 
 /**
  * Records a gateway payment the provider confirmed (checkout signature or signed webhook). Safe to
@@ -40,10 +37,7 @@ export async function recordGatewayPayment(provider: string, paid: GatewayPaid):
         db,
       )
       await query(`INSERT INTO payments (order_id, amount, method, reference) VALUES ($1, $2, 'ONLINE', $3)`, [o.id, amount, paid.providerPaymentId], db)
-      if (o.status !== 'CANCELLED') {
-        if (!sponsorship && status === 'SETTLED' && o.payment_status !== 'SETTLED') await rewardReferrer(o.user_id, o.id, db)
-        await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [o.id, status === 'SETTLED' ? 'SUCCESS' : 'PENDING'], db)
-      }
+      await afterOrderPayment(o, status, o.status, db)
       const who = (await one('SELECT name FROM users WHERE id = $1', [o.user_id], db))?.name ?? 'Customer'
       await notifyAdmins(
         {
@@ -84,16 +78,7 @@ export async function recordGatewayPayment(provider: string, paid: GatewayPaid):
     const status = total >= s.price ? 'SETTLED' : 'PARTIAL'
     // A plan waiting for payment starts now. If its start day has passed, it starts tomorrow and ends as many days later.
     const start = status === 'SETTLED' && s.status === 'PENDING'
-    let startDate = s.start_date
-    let endDate = s.end_date
-    if (start) {
-      const tomorrow = addDays(todayIST(), 1)
-      if (startDate < tomorrow) {
-        const shift = Math.round((Date.parse(tomorrow) - Date.parse(startDate)) / 86400000)
-        startDate = tomorrow
-        endDate = addDays(endDate, shift)
-      }
-    }
+    const { startDate, endDate } = start ? lateStart(s.start_date, s.end_date) : { startDate: s.start_date, endDate: s.end_date }
     await query(
       `UPDATE subscriptions SET paid_amount = $2, payment_status = $3, payment_method = 'ONLINE', status = $4, start_date = $5, end_date = $6, updated_at = now() WHERE id = $1`,
       [s.id, total, status, start ? 'ACTIVE' : s.status, startDate, endDate],

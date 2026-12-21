@@ -1,3 +1,4 @@
+import { GiBowlOfRice } from 'react-icons/gi'
 import { useEffect, useRef, useState } from 'react'
 import { OrdersApi } from '../lib/api'
 import type { CommunityMealOffer } from '../types'
@@ -110,7 +111,7 @@ export default function MealsTicker({ variant = 'light', className = '' }: { var
         className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-lg ${dark ? 'bg-orange-500' : 'bg-orange-50'}`}
         aria-hidden
       >
-        🍲
+        <GiBowlOfRice size={20} className={dark ? 'text-cocoa' : 'text-orange-700'} />
       </span>
       <div className="min-w-0 flex-1 leading-tight">
         <p className="font-display text-xl font-extrabold text-orange-500">
@@ -120,7 +121,7 @@ export default function MealsTicker({ variant = 'light', className = '' }: { var
           streetie meals served so far
         </p>
       </div>
-      <span className={`flex items-center gap-1 text-[10px] font-extrabold tracking-[0.14em] uppercase ${dark ? 'text-white/70' : 'text-green-600'}`}>
+      <span className={`flex items-center gap-1 text-[11px] font-extrabold ${dark ? 'text-white/70' : 'text-green-600'}`}>
         <LiveDot /> Live
       </span>
     </div>

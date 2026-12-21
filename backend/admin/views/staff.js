@@ -101,7 +101,7 @@ export async function staff() {
     <div class="section-title"><h2>Owners</h2><span class="muted">full access</span></div>
     <div class="list">${owners.map((u) => loginCard(u, me)).join('')}</div>
     <div class="section-title"><h2>Staff</h2><span class="muted">${list.filter((u) => u.isActive).length} active</span></div>
-    ${list.length ? `<div class="list">${list.map((u) => loginCard(u, me)).join('')}</div>` : empty('No staff logins yet. Add one for your cook or delivery person.', '🧑‍🍳')}`
+    ${list.length ? `<div class="list">${list.map((u) => loginCard(u, me)).join('')}</div>` : empty('No staff logins yet. Add one for your cook or delivery person.', 'staff')}`
 
   document.getElementById('add').onclick = async () => {
     const v = await openForm('Add login', [

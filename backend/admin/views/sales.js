@@ -26,7 +26,7 @@ export async function sales() {
     </div>
     <div class="card"><div class="card-head"><h2>Revenue by ${by}</h2>
       <div class="chips" style="margin:0"><button class="chip ${by === 'day' ? 'on' : ''}" data-by="day">Day</button><button class="chip ${by === 'week' ? 'on' : ''}" data-by="week">Week</button></div></div>
-      ${t.revenue ? barChart(series, { height: 170, highlightLast: true }) : empty('No sales in this period yet.', '📈')}
+      ${t.revenue ? barChart(series, { height: 170, highlightLast: true }) : empty('No sales in this period yet.', 'chart')}
     </div>
     <div class="grid-2">
       <div class="card"><h2>Top dishes</h2>${s.topDishes.length ? rankBars(s.topDishes.map((d) => ({ label: d.name, value: d.revenue, note: `${d.quantity} sold` }))) : '<p class="muted">No dishes sold yet.</p>'}</div>

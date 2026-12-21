@@ -165,7 +165,13 @@ describe('with email switched on', () => {
 
   test('a new email needs confirming again; resend is limited to once a minute', async () => {
     const t = (await login('ravi@example.com', 'ravi-new-password')).body.data.token
-    const res = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.new@example.com' })
+    // The email can't be changed without the current password (a phone left signed in can't take the account).
+    const noPassword = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.new@example.com' })
+    assert.equal(noPassword.status, 400)
+    assert.equal(noPassword.body.error.fields[0].path, 'currentPassword')
+    const wrong = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.new@example.com', currentPassword: 'not-it' })
+    assert.equal(wrong.status, 400)
+    const res = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.new@example.com', currentPassword: 'ravi-new-password' })
     assert.equal(res.body.data.emailVerified, false)
     const oldLink = lastLink('ravi.new@example.com', '/verify-email')
     assert.ok(oldLink)
@@ -178,7 +184,7 @@ describe('with email switched on', () => {
   let ravi = ''
   test('an email change tells the old address, with the new one masked', async () => {
     const t = (ravi = (await login('ravi.new@example.com', 'ravi-new-password')).body.data.token)
-    const res = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.third@example.com' })
+    const res = await request(app).patch('/api/me').set(auth(t)).send({ email: 'ravi.third@example.com', currentPassword: 'ravi-new-password' })
     assert.equal(res.status, 200)
     const notice = [...sentMailForTest()].reverse().find((m) => m.to === 'ravi.new@example.com' && /email was changed/.test(m.subject))
     assert.ok(notice, 'old address told')
@@ -191,7 +197,7 @@ describe('with email switched on', () => {
     await pool.query(`DELETE FROM account_tokens`)
     const before = sentMailForTest().filter((m) => m.text.includes('/verify-email')).length
     for (let i = 0; i < 10; i++) {
-      assert.equal((await request(app).patch('/api/me').set(auth(t)).send({ email: `flood${i}@example.com` })).status, 200)
+      assert.equal((await request(app).patch('/api/me').set(auth(t)).send({ email: `flood${i}@example.com`, currentPassword: 'ravi-new-password' })).status, 200)
     }
     assert.equal(sentMailForTest().filter((m) => m.text.includes('/verify-email')).length - before, 6)
   })

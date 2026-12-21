@@ -29,15 +29,15 @@ export function waitingCard(s) {
   const paid = due === 0
   const msg = `Hi ${c.name.split(' ')[0]}, thank you for booking ${s.mealPlanName} with Nom Nom Tails! 🐾 Please pay ${rupees(due)} by UPI and we'll confirm your plan straight away.`
   return `<div class="item"><div class="item-top"><div><h3><a href="#/customer/${c.id}">${esc(c.name)}</a></h3>
-    <span class="item-sub">📅 Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
+    <span class="item-sub">${icon('calendar')} Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
     <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${paid ? '<span class="pill s-settled">Paid</span>' : s.invoice ? '<span class="pill">Invoice made</span>' : '<span class="pill s-unsettled">No invoice yet</span>'}</div></div>
     ${paid
-      ? `<span class="item-sub await">✅ Paid in full${s.settlement.method ? ` by ${esc(s.settlement.method)}` : ''}. Tap “Start plan” so it shows in Kitchen and Deliveries.</span>`
+      ? `<span class="item-sub await">${icon('check')} Paid in full${s.settlement.method ? ` by ${esc(s.settlement.method)}` : ''}. Tap “Start plan” so it shows in Kitchen and Deliveries.</span>`
       : `<span class="item-sub await">⏳ Waiting for payment${s.settlement.paidAmount ? `: ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : s.invoice ? `: invoice ${esc(s.invoice.number)}${s.invoice.sentAt ? ' sent' : ' made'}` : '. Send the invoice'}. If it's paid after the start day, the plan moves so no days are lost.</span>`}
     <div class="item-actions">${paid
       ? `<button class="small primary" data-plan-start="${s.id}">${icon('check')} Start plan</button>
-      <button class="small ghost" data-plan-invoice="${s.id}">🧾 Invoice</button>`
-      : `<button class="small primary" data-plan-invoice="${s.id}">🧾 ${s.invoice ? 'Invoice' : 'Send invoice'}</button>
+      <button class="small ghost" data-plan-invoice="${s.id}">${icon('invoice')} Invoice</button>`
+      : `<button class="small primary" data-plan-invoice="${s.id}">${icon('invoice')} ${s.invoice ? 'Invoice' : 'Send invoice'}</button>
       <button class="small ghost" data-plan-start="${s.id}">${icon('check')} Paid · start plan</button>
       <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} Record payment</button>`}
       <button class="small ghost" data-plan-cancel="${s.id}">${icon('x')} Cancel</button>
@@ -50,12 +50,12 @@ export function planCard(s) {
   const due = Math.max(0, s.price - s.settlement.paidAmount)
   const choices = s.status === 'CANCELLED' ? ['CANCELLED', 'ACTIVE'] : ['ACTIVE', 'PAUSED', 'CANCELLED']
   return `<div class="item ${s.status === 'CANCELLED' ? 'done' : ''}"><div class="item-top"><div><h3><a href="#/customer/${c.id}">${esc(c.name)}</a></h3>
-    <span class="item-sub">📅 Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
+    <span class="item-sub">${icon('calendar')} Meal plan · ${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay))} · ${fmtDay(s.startDate)} to ${fmtDay(s.endDate)}</span></div>
     <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${statusPill(s.status)}</div></div>
-    <span class="item-sub">${due ? `💸 ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : `✅ Paid${s.settlement.method ? ` by ${esc(s.settlement.method)}` : ''}`}${s.status === 'PAUSED' && s.pausedFrom ? ` · paused from ${fmtDay(s.pausedFrom)}${s.pausedUntil ? ` until ${fmtDay(s.pausedUntil)}` : ''}` : ''}${(s.skippedDates || []).length ? ` · skips ${s.skippedDates.map(fmtDay).join(', ')}` : ''}</span>
+    <span class="item-sub">${due ? `${icon('rupee')} ${rupees(s.settlement.paidAmount)} paid, ${rupees(due)} due` : `${icon('check')} Paid${s.settlement.method ? ` by ${esc(s.settlement.method)}` : ''}`}${s.status === 'PAUSED' && s.pausedFrom ? ` · paused from ${fmtDay(s.pausedFrom)}${s.pausedUntil ? ` until ${fmtDay(s.pausedUntil)}` : ''}` : ''}${(s.skippedDates || []).length ? ` · skips ${s.skippedDates.map(fmtDay).join(', ')}` : ''}</span>
     <div class="item-actions"><select data-plan-status="${s.id}" aria-label="Plan status">${choices.map((x) => `<option value="${x}" ${x === s.status ? 'selected' : ''}>${statusLabel(x)}</option>`).join('')}</select>
       <button class="small ghost" data-plan-pay="${s.id}">${icon('rupee')} ${due ? 'Record payment' : 'Edit payment'}</button>
-      ${s.status !== 'CANCELLED' ? `<button class="small ghost" data-plan-invoice="${s.id}">🧾 Invoice</button>` : ''}
+      ${s.status !== 'CANCELLED' ? `<button class="small ghost" data-plan-invoice="${s.id}">${icon('invoice')} Invoice</button>` : ''}
       ${contactButtons(c.phone, `Hi ${c.name.split(' ')[0]}, this is Nom Nom Tails about your ${s.mealPlanName}.`)}</div></div>`
 }
 
@@ -97,7 +97,8 @@ export async function subscriptions() {
     api('/admin/subscriptions?status=PENDING'),
   ])
   const t = todayIST()
-  const follow = cal.ending.filter((s) => !s.isAutoRenew).length + cal.lapsed.length
+  // Nothing renews by itself: "I'd like to renew" customers need a call too, so everyone ending is counted.
+  const follow = cal.ending.length + cal.lapsed.length
   let body = ''
   if (tab === 'calendar') {
     body = `<div class="cal">${cal.calendar.map((d) => {
@@ -117,18 +118,18 @@ export async function subscriptions() {
     }).join('')}</div>`
   } else if (tab === 'follow') {
     body = `<div class="section-title"><h2>Ending in the next 3 weeks</h2></div>
-      <div class="list">${cal.ending.map((s) => followCard(s, `<div style="text-align:right"><b>${s.daysLeft === 0 ? 'Ends today' : `${s.daysLeft} days left`}</b><br>${s.isAutoRenew ? '<span class="pill on">Auto-renews</span>' : '<span class="pill warn">Ask to renew</span>'}</div>`)).join('') || empty('No plans ending soon.', '📅')}</div>
+      <div class="list">${cal.ending.map((s) => followCard(s, `<div style="text-align:right"><b>${s.daysLeft === 0 ? 'Ends today' : `${s.daysLeft} days left`}</b><br>${s.isAutoRenew ? '<span class="pill on">Wants to renew</span>' : '<span class="pill warn">Ask to renew</span>'}</div>`)).join('') || empty('No plans ending soon.', 'calendar')}</div>
       <div class="section-title"><h2>Ended lately, not renewed</h2></div>
-      <div class="list">${cal.lapsed.map((s) => followCard(s, `<div style="text-align:right"><b>Ended ${s.daysAgo} days ago</b><br><span class="pill">Win back</span></div>`)).join('') || empty('Nobody has lapsed in the last 30 days.', '💛')}</div>`
+      <div class="list">${cal.lapsed.map((s) => followCard(s, `<div style="text-align:right"><b>Ended ${s.daysAgo} days ago</b><br><span class="pill">Win back</span></div>`)).join('') || empty('Nobody has lapsed in the last 30 days.', 'heart')}</div>`
   } else {
     body = `<div class="list">${all.map((s) => `<div class="item"><div class="item-top"><div>
         <h3><a href="#/customer/${s.customer.id}">${esc(s.customer.name)}</a></h3>
-        <span class="item-sub">${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay) || s.slot || '')} · ${fmtDate(s.startDate)} – ${fmtDate(s.endDate)}${s.isAutoRenew ? ' · auto-renew' : ''}</span></div>
+        <span class="item-sub">${esc(s.mealPlanName)} · ${esc(dayName(s.deliveryDay) || s.slot || '')} · ${fmtDate(s.startDate)} – ${fmtDate(s.endDate)}${s.isAutoRenew ? ' · wants to renew' : ''}</span></div>
         <div style="text-align:right"><div class="amount">${rupees(s.price)}</div>${statusPill(s.settlement.status)}</div></div>
         ${s.status === 'PAUSED' && s.pausedFrom ? `<span class="item-sub">Paused from ${fmtDate(s.pausedFrom)}${s.pausedUntil ? ` until ${fmtDate(s.pausedUntil)}` : ''}</span>` : ''}
         ${(s.skippedDates || []).length ? `<span class="item-sub">Skipped: ${s.skippedDates.map(fmtDay).join(', ')}</span>` : ''}
         <div class="item-actions"><select data-sub="${s.id}" aria-label="Status">${STATUSES.map((x) => `<option value="${x}" ${x === s.status ? 'selected' : ''}>${statusLabel(x)}</option>`).join('')}</select>
-          <button class="small ghost" data-pay="${s.id}">${icon('rupee')} Payment</button></div></div>`).join('') || empty('No subscriptions yet.', '📅')}</div>`
+          <button class="small ghost" data-pay="${s.id}">${icon('rupee')} Payment</button></div></div>`).join('') || empty('No subscriptions yet.', 'calendar')}</div>`
   }
   view().innerHTML = `${pageHead('Subscriptions', `${cal.counts.active} active · ${cal.counts.paused} paused · ${cal.counts.deliveriesInRange} deliveries in the next 2 weeks`)}
     ${waiting.length ? `<div class="section-title"><h2>New plans waiting for payment</h2></div><div class="list" style="margin-bottom:18px">${waiting.map(waitingCard).join('')}</div>` : ''}

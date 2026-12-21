@@ -6,7 +6,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiAlertTriangle, FiChevronRight, FiPlus, FiRepeat } from 'react-icons/fi'
-import { GiCookingPot, GiPawPrint } from 'react-icons/gi'
+import { GiBowlOfRice, GiCookingPot, GiPawPrint } from 'react-icons/gi'
 import FadeImage from '../components/FadeImage'
 import MealPlanCard from '../components/MealPlanCard'
 import ReorderCard from '../components/ReorderCard'
@@ -148,7 +148,7 @@ export default function Premium() {
                   <Puppy size={56} className="-mb-1.5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="brand-label text-[11px] text-orange-700">Get started</p>
+                  <p className="brand-label text-xs text-orange-700">Get started</p>
                   <p className="font-display text-lg font-extrabold text-cocoa leading-tight">Tell us about your furbaby</p>
                   <p className="text-xs text-gray-500 mt-0.5">4 quick steps, about a minute.</p>
                 </div>
@@ -160,14 +160,14 @@ export default function Premium() {
                   { icon: <FiAlertTriangle size={17} />, text: 'Allergy alerts' },
                 ].map((b) => (
                   <li key={b.text} className="flex flex-col items-center text-center gap-1.5 rounded-2xl bg-orange-50/70 py-2.5 px-1">
-                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200" aria-hidden>
+                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
                       {b.icon}
                     </span>
                     <span className="text-[11px] font-bold leading-tight text-cocoa">{b.text}</span>
                   </li>
                 ))}
               </ul>
-              <button onClick={() => go('/pets/new')} className="mt-4 w-full bg-orange-500 hover:bg-orange-400 text-cocoa font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-1.5 shadow-md shadow-orange-200 transition-colors">
+              <button onClick={() => go('/pets/new')} className="mt-4 w-full bg-orange-500 hover:bg-orange-400 text-cocoa font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-1.5 shadow-md shadow-black/10 transition-colors">
                 <FiPlus size={16} /> {user ? 'Add my furbaby' : 'Log in to add my furbaby'}
               </button>
             </div>
@@ -244,7 +244,7 @@ export default function Premium() {
                   {d.imageUrl ? (
                     <FadeImage src={d.imageUrl} alt="" className="w-28 h-auto min-h-28 object-cover shrink-0" />
                   ) : (
-                    <span className="w-28 bg-orange-50 flex items-center justify-center text-3xl shrink-0">🥣</span>
+                    <span className="w-28 bg-orange-50 flex items-center justify-center text-3xl shrink-0"><GiBowlOfRice size={32} className="text-orange-700" aria-hidden /></span>
                   )}
                   <span className="p-3 flex-1 min-w-0 flex flex-col">
                     <span className="font-bold text-gray-900 leading-tight">{d.name}</span>

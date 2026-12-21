@@ -149,7 +149,7 @@ export default function DishDetail() {
             <h1 className="font-display text-[1.7rem] font-extrabold text-cocoa leading-[1.05] flex-1">{item.name}</h1>
             {item.sizing ? (
               <span className="text-right flex-shrink-0 rounded-2xl bg-cocoa text-white px-3 py-1.5 shadow-md shadow-cocoa/20">
-                <span className="block text-[10px] uppercase tracking-[0.14em] font-extrabold text-orange-300">from</span>
+                <span className="block text-[11px] font-extrabold text-orange-300">From</span>
                 <span className="text-xl font-black">₹{toRupees(item.price + deliveryPerDay(item.sizing))}</span>
                 <span className="text-xs text-white/70">/day</span>
               </span>
@@ -168,7 +168,7 @@ export default function DishDetail() {
                 : { icon: <GiPawHeart size={18} />, text: '5% feeds streeties' },
             ].map((p) => (
               <li key={p.text} className="flex flex-col items-center text-center gap-1.5 px-1.5">
-                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-200" aria-hidden>
+                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
                   {p.icon}
                 </span>
                 <span className="text-[11px] font-bold leading-tight text-cocoa">{p.text}</span>
@@ -196,7 +196,7 @@ export default function DishDetail() {
 
           {ingredients.length > 0 && (
             <section className="mb-5">
-              <h2 className="brand-label text-[11px] text-gray-500 mb-2">What's inside</h2>
+              <h2 className="brand-label text-xs text-gray-500 mb-2">What's inside</h2>
               <div className="flex flex-wrap gap-2">
                 {ingredients.map((ing) => (
                   <span key={ing} className="text-sm bg-white border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full">
@@ -209,7 +209,7 @@ export default function DishDetail() {
 
           {nutrition.length > 0 && (
             <section className="mb-5">
-              <h2 className="brand-label text-[11px] text-gray-500 mb-2">Nutrition</h2>
+              <h2 className="brand-label text-xs text-gray-500 mb-2">Nutrition</h2>
               <div className="grid grid-cols-4 gap-2">
                 {nutrition.map((r) => (
                   <div key={r.key} className={`bg-orange-50 rounded-2xl px-1 py-3 text-center ${r.key === 'kcalPer100g' ? 'col-span-4' : ''}`}>

@@ -1,3 +1,4 @@
+import { GiBowlOfRice } from 'react-icons/gi'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FiCalendar, FiCheck, FiPause, FiPlay, FiRepeat, FiRotateCcw, FiSkipForward, FiX } from 'react-icons/fi'
@@ -162,7 +163,7 @@ export default function Subscriptions() {
         )}
         {past.length > 0 && (
           <div>
-            <p className="brand-label text-[10px] text-gray-400 mb-2 mt-2">Past plans</p>
+            <p className="brand-label text-[11px] text-gray-400 mb-2 mt-2">Past plans</p>
             {past.map((s) => (
               <div key={s.id} className="bg-white rounded-2xl px-4 py-3 mb-2 flex items-center justify-between text-sm">
                 <span className="text-gray-700 font-semibold truncate">{s.mealPlanName ?? 'Meal plan'}</span>
@@ -219,7 +220,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
         {plan?.imageUrl ? (
           <img src={plan.imageUrl} alt="" className="w-14 h-14 rounded-2xl object-cover shrink-0" />
         ) : (
-          <div className="w-14 h-14 rounded-2xl bg-orange-100 flex items-center justify-center text-2xl shrink-0">🥣</div>
+          <div className="w-14 h-14 rounded-2xl bg-orange-100 flex items-center justify-center text-2xl shrink-0"><GiBowlOfRice size={28} className="text-orange-700" aria-hidden /></div>
         )}
         <div className="flex-1 min-w-0">
           <p className="font-display text-lg leading-tight text-gray-900">{sub.mealPlanName ?? plan?.name ?? 'Meal plan'}</p>
@@ -261,7 +262,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
 
       {next.length > 0 && (
         <div className="px-4 pb-3">
-          <p className="brand-label text-[10px] text-gray-400 mb-2">Next deliveries</p>
+          <p className="brand-label text-[11px] text-gray-400 mb-2">Next deliveries</p>
           <div className="flex flex-col gap-1.5">
             {next.map(({ date, state }) => (
               <div
@@ -400,12 +401,12 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
       )}
 
       <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-        <span className="text-sm text-gray-700">Auto-renew at the end</span>
+        <span className="text-sm text-gray-700">I’d like to renew at the end</span>
         <Toggle
-          label="Auto-renew"
+          label="I’d like to renew"
           enabled={!!sub.isAutoRenew}
           onChange={() =>
-            run('renew', { action: 'autoRenew', isAutoRenew: !sub.isAutoRenew }, sub.isAutoRenew ? 'Auto-renewal is off.' : 'Auto-renewal is on.')
+            run('renew', { action: 'autoRenew', isAutoRenew: !sub.isAutoRenew }, sub.isAutoRenew ? 'No renewal reminder.' : 'We’ll get in touch to renew when it ends.')
           }
         />
       </div>

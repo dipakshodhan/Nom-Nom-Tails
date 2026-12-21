@@ -75,6 +75,14 @@ describe('Nom Nom Tails API', () => {
 
     const short = await request(app).post('/api/auth/register').send({ name: 'B', email: 'b@example.com', password: 'short' })
     assert.equal(short.status, 400)
+
+    // A double tap on "Create account": one account, and the other tap gets the friendly answer, not a 500.
+    const taps = await Promise.all(
+      [1, 2].map(() => request(app).post('/api/auth/register').send({ name: 'Tap', email: 'tap@example.com', password: 'kindness123' })),
+    )
+    assert.deepEqual(taps.map((r) => r.status).sort(), [201, 409])
+    assert.equal(taps.find((r) => r.status === 409)!.body.error.message, 'An account with this email already exists.')
+    await pool.query("DELETE FROM users WHERE email = 'tap@example.com'") // keep later customer counts unchanged
   })
 
   test('customers cannot use admin endpoints', async () => {
@@ -170,7 +178,6 @@ describe('Nom Nom Tails API', () => {
     })
     assert.equal(res.status, 201, JSON.stringify(res.body))
     const order = res.body.data
-    assert.equal(order.timeSlotId, null)
     assert.equal(order.status, 'PENDING')
     assert.equal(order.settlement.totalAmount, 7000)
     assert.equal(order.items[0].dish.name, 'Classic Chicken Bowl')
@@ -198,7 +205,7 @@ describe('Nom Nom Tails API', () => {
     assert.equal(list.body.data.length, 1)
     assert.equal(list.body.data[0].customer.email, 'asha@example.com')
 
-    // A timeSlotId from an older app build is ignored, even one that doesn't exist.
+    // An unknown extra field (like the old timeSlotId) is ignored.
     const legacy = await request(app).post('/api/customer/orders').set(auth(customer)).send({
       items: [{ dishId: productId, quantity: 1 }], deliveryDate: nextDateFor('TUESDAY'), addressId, timeSlotId: 'no-such-slot',
     })

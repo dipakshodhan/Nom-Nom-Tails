@@ -25,7 +25,7 @@ export async function purchases() {
       <button class="chip ${show === 'orders' ? 'on' : ''}" data-show="orders">Orders not here yet <b>${orders.length}</b></button>
       <button class="chip ${show === 'all' ? 'on' : ''}" data-show="all">Everything</button>
     </div>
-    <div class="list">${shown.map(purchaseCard).join('') || empty(show === 'open' ? 'Nothing to do: every bill is paid and nothing is on order.' : 'No purchases yet.', '🧾')}</div>`
+    <div class="list">${shown.map(purchaseCard).join('') || empty(show === 'open' ? 'Nothing to do: every bill is paid and nothing is on order.' : 'No purchases yet.', 'invoice')}</div>`
   bindCommon()
   $$('[data-show]').forEach((b) => (b.onclick = () => { show = b.dataset.show; refresh() }))
   bindPurchaseActions(list)
@@ -205,14 +205,14 @@ async function owedTab() {
         <span class="item-sub">${bills.map((b) => `${esc(b.number)}: ${rupees(b.due)}${b.dueDate ? ` due ${esc(fmtDate(b.dueDate))}` : ''}`).join(' · ')}</span></div>
         <div class="amount">${rupees(s.owed)}</div></div>
         <div class="item-actions"><button class="small primary" data-pay-sup="${s.id}">${icon('rupee')} Pay</button>${contactButtons(s.phone, `Hello ${s.name}, this is Nom Nom Tails about our account.`)}</div></div>`
-    }).join('') || empty('You don’t owe any supplier. 🎉', '✅')}</div>
+    }).join('') || empty('You don’t owe any supplier', 'check')}</div>
     ${pay.suppliers.some((s) => s.owed < 0) ? `<p class="muted">Paid in advance: ${pay.suppliers.filter((s) => s.owed < 0).map((s) => `${esc(s.name)} ${rupees(-s.owed)}`).join(', ')}</p>` : ''}
     <div class="section-title"><h2>Payments to suppliers</h2><span class="muted">${plural(payments.length, 'payment')}</span></div>
     ${payments.length ? `<div class="table-wrap stack"><table><thead><tr><th>Date</th><th>Supplier</th><th>For</th><th>Paid by</th><th class="num">Amount</th><th></th></tr></thead><tbody>
       ${payments.map((p) => `<tr><td data-label="Date">${esc(fmtDate(p.paidOn))}</td><td data-label="Supplier"><b>${esc(p.supplier)}</b></td>
         <td data-label="For">${esc(p.purchaseNumber || 'On account')}${p.reference ? `<div class="muted">${esc(p.reference)}</div>` : ''}</td><td data-label="Paid by">${esc(METHOD_LABELS[p.method] || p.method)}</td>
         <td data-label="Amount" class="num"><b>${rupees(p.amount)}</b></td><td><button class="small ghost" data-del-pay="${p.id}">Delete</button></td></tr>`).join('')}
-      </tbody></table></div>` : empty('No supplier payments yet.', '💸')}`
+      </tbody></table></div>` : empty('No supplier payments yet.', 'rupee')}`
   bindCommon()
   $$('[data-pay-sup]').forEach((b) => (b.onclick = () => { const s = pay.suppliers.find((x) => x.id === b.dataset.paySup); payForm(s, pay.bills.filter((x) => x.supplier.id === s.id)) }))
   $$('[data-del-pay]').forEach((b) => (b.onclick = () => ask('Delete this payment?') && save(() => api(`/admin/supplier-payments/${b.dataset.delPay}`, { method: 'DELETE' }), 'Payment deleted')))
@@ -228,7 +228,7 @@ async function suppliersTab() {
       <span class="item-sub">${[s.phone, s.gstin && `GSTIN ${s.gstin}`, s.address].filter(Boolean).map(esc).join(' · ') || 'No details yet'}</span>
       <span class="item-sub">${s.lastBill ? `Last bill ${esc(fmtDate(s.lastBill))} · ` : ''}${rupees(s.billed)} billed${s.openOrders ? ` · ${plural(s.openOrders, 'order')} on the way` : ''}</span></div>
       <div style="text-align:right">${s.owed > 0 ? `<div class="amount">${rupees(s.owed)}</div><span class="muted">owed</span>` : ''}</div></div>
-      <div class="item-actions"><button class="small ghost" data-edit-sup="${s.id}">Edit</button>${s.phone ? contactButtons(s.phone, `Hello ${s.name}, this is Nom Nom Tails.`) : ''}</div></div>`).join('') || empty('Add the shops and wholesalers you buy from.', '🏪')}</div>`
+      <div class="item-actions"><button class="small ghost" data-edit-sup="${s.id}">Edit</button>${s.phone ? contactButtons(s.phone, `Hello ${s.name}, this is Nom Nom Tails.`) : ''}</div></div>`).join('') || empty('Add the shops and wholesalers you buy from.', 'cart')}</div>`
   bindCommon()
   const form = (s = {}) => openForm(s.id ? `Edit ${s.name}` : 'Add supplier', [
     { name: 'name', label: 'Name', value: s.name, required: true },

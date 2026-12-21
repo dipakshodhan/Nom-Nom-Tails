@@ -10,7 +10,7 @@ import { config } from '../config.js'
 import { checkUploadedImage } from '../imageType.js'
 import { createAccountToken, OWNER_RESET_HOURS, resetUrl } from '../accountTokens.js'
 import { one, query, tx } from '../db.js'
-import { addDays, isValidDate, todayIST } from '../dates.js'
+import { isValidDate } from '../dates.js'
 import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
 import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { rupeePrice } from '../money.js'
@@ -28,7 +28,8 @@ import { adminRunnersRouter, noteDrop } from './adminRunners.js'
 import { adminGate, adminStaffRouter, checkStaffPayment } from './adminStaff.js'
 import { adminWorkRouter } from './adminWork.js'
 import { workLog } from '../staffWork.js'
-import { addCredit, rewardReferrer } from '../offers.js'
+import { addCredit } from '../offers.js'
+import { afterOrderPayment, lateStart } from '../paid.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { addonsSchema, jsonList } from '../addons.js'
@@ -451,10 +452,6 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     if (paid !== current.paid_amount) {
       await query('INSERT INTO payments (order_id, amount, method, recorded_by) VALUES ($1, $2, $3, $4)', [current.id, paid - current.paid_amount, method, req.user!.id], db)
     }
-    // Referral rewards are for a friend's first food order, not a sponsorship.
-    if (!sponsorship && paymentStatus === 'SETTLED' && current.payment_status !== 'SETTLED' && nextStatus !== 'CANCELLED') {
-      await rewardReferrer(current.user_id, current.id, db)
-    }
     const messages = sponsorship ? sponsorshipMessages : statusMessages
     if (nextStatus !== current.status && messages[nextStatus]) {
       const [title, text] = messages[nextStatus]
@@ -483,9 +480,7 @@ adminRouter.patch('/orders/:id', async (req, res) => {
     }
     // A runner ticked this drop: note it (and where they were) for the owner's runner map.
     if (statusChanged && nextStatus === 'DELIVERED' && !sponsorship) await noteDrop(req.user!, who?.name ?? 'Customer', db)
-    // Kindness contributions added to this order count once it is paid, and fail if it is cancelled.
-    const contribution = nextStatus === 'CANCELLED' ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'
-    await query('UPDATE campaign_contributions SET status = $2 WHERE order_id = $1', [current.id, contribution], db)
+    await afterOrderPayment(current, paymentStatus, nextStatus, db)
   })
   ok(res, (await orders('WHERE o.id = $1', [req.params.id]))[0])
 })
@@ -493,7 +488,6 @@ adminRouter.patch('/orders/:id', async (req, res) => {
 // ---- Subscriptions ----
 
 const statusLabelText = (s: string) => ({ PENDING: 'awaiting payment', ACTIVE: 'active', PAUSED: 'paused', CANCELLED: 'cancelled', EXPIRED: 'ended' })[s] ?? s.toLowerCase()
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
 
 adminRouter.get('/subscriptions', async (req, res) => {
   await resumeDuePauses()
@@ -547,12 +541,9 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
         throw badRequest(`This plan isn't paid yet. Record the full ${rupeesText(current.price)} first, then start it.`)
       }
       // Paid after the chosen start day: move the whole plan so the customer still gets every day they paid for.
-      const tomorrow = addDays(todayIST(), 1)
-      if (startDate < tomorrow) {
-        const late = daysBetween(startDate, tomorrow)
-        startDate = tomorrow
-        if (body.endDate === undefined) endDate = addDays(current.end_date, late)
-      }
+      const moved = lateStart(current.start_date, current.end_date)
+      startDate = moved.startDate
+      if (body.endDate === undefined) endDate = moved.endDate
     }
     if (endDate < startDate) throw badRequest('The end date is before the start date.')
     const updated = await one(

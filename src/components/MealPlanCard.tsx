@@ -1,3 +1,4 @@
+import { GiBowlOfRice } from 'react-icons/gi'
 import type React from 'react'
 import { useState } from 'react'
 import { FiCheck, FiChevronDown, FiChevronRight } from 'react-icons/fi'
@@ -85,7 +86,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
                     onError={showFallbackImage}
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center flex-shrink-0 text-xl">🍽</div>
+                  <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center flex-shrink-0 text-xl"><GiBowlOfRice size={22} className="text-orange-700" aria-hidden /></div>
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-gray-800 truncate">{d.name}</p>

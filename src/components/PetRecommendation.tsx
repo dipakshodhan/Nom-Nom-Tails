@@ -16,7 +16,7 @@ export default function PetRecommendation({ pet, rec, compact = false }: { pet: 
     <div className="flex flex-col gap-3">
       <div className="relative overflow-hidden rounded-2xl bg-orange-500 kibble text-cocoa p-4">
         <span className="absolute -right-6 -top-6 w-20 h-20 rounded-full bg-peach/50" aria-hidden />
-        <p className="relative brand-label text-[10px] mb-1">{pet.name}'s daily bowl</p>
+        <p className="relative brand-label text-[11px] mb-1">{pet.name}'s daily bowl</p>
         <div className="relative flex items-end gap-4">
           <div>
             <p className="font-display text-4xl leading-none">{rec.grams} g</p>
@@ -33,7 +33,7 @@ export default function PetRecommendation({ pet, rec, compact = false }: { pet: 
 
       {rec.dish ? (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-orange-100">
-          <p className="brand-label text-[10px] text-orange-700 mb-1 flex items-center gap-1">
+          <p className="brand-label text-[11px] text-orange-700 mb-1 flex items-center gap-1">
             <GiPawPrint aria-hidden /> Our pick for {pet.name}
           </p>
           <div className="flex items-start gap-3">
@@ -59,7 +59,7 @@ export default function PetRecommendation({ pet, rec, compact = false }: { pet: 
         </div>
       ) : rec.plan ? (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-orange-100">
-          <p className="brand-label text-[10px] text-orange-700 mb-1 flex items-center gap-1">
+          <p className="brand-label text-[11px] text-orange-700 mb-1 flex items-center gap-1">
             <GiPawPrint aria-hidden /> Our pick for {pet.name}
           </p>
           <div className="flex items-start gap-3">

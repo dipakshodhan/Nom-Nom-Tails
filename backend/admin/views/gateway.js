@@ -39,7 +39,7 @@ export async function gateway() {
           <td data-label="For">${esc(what)}${r.providerPaymentId ? `<br><span class="muted">${esc(r.providerPaymentId)}</span>` : ''}</td>
           <td data-label="Status"><span class="pill ${cls}">${esc(label)}</span>${r.method ? ` <span class="muted">${esc(r.method)}</span>` : ''}${r.error && r.status !== 'PAID' ? `<br><span class="muted">${esc(r.error)}</span>` : ''}</td>
           <td data-label="Amount" class="num"><b>${rupees(r.amount)}</b></td></tr>`
-      }).join('')}</tbody></table></div>` : empty('No online payments yet.', '💳')}
+      }).join('')}</tbody></table></div>` : empty('No online payments yet.', 'card')}
     <p class="muted">Refunds: make them from the Razorpay Dashboard (Payments → the payment → Refund), then correct the amount on the order here.</p>`
 
   const form = $('#gw-form')

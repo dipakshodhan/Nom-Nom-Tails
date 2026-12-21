@@ -13,7 +13,7 @@ export default function ThankYouPup({ className = '' }: { className?: string }) 
         {/* Thought dots, smallest nearest the pup */}
         <span className="thanks-dot absolute left-0 bottom-5 w-2.5 h-2.5 rounded-full bg-white ring-1 ring-orange-100 shadow-sm" style={{ animationDelay: '0.2s' }} aria-hidden />
         <span className="thanks-dot absolute left-4 bottom-8 w-4 h-4 rounded-full bg-white ring-1 ring-orange-100 shadow-sm" style={{ animationDelay: '0.5s' }} aria-hidden />
-        <div className="thanks-bubble relative ml-8 rounded-[2rem] bg-white ring-1 ring-orange-100 shadow-md shadow-orange-100 px-5 py-3.5">
+        <div className="thanks-bubble relative ml-8 rounded-[2rem] bg-white ring-1 ring-orange-100 shadow-md shadow-black/10 px-5 py-3.5">
           <p className="font-display text-2xl font-extrabold text-cocoa leading-none">
             Thank you! <span className="thanks-heart inline-block text-orange-500">♥</span>
           </p>

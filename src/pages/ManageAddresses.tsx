@@ -205,7 +205,7 @@ export default function ManageAddresses() {
                   >
                     {savedId ? (
                       <>
-                        <FiCheck size={14} /> Saved!
+                        <FiCheck size={14} /> Saved
                       </>
                     ) : saving ? (
                       'Saving…'

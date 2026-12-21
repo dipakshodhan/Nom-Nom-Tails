@@ -2,7 +2,7 @@
 // Runner side: one big "Share my location" card on the delivery screens. Once on, the phone sends where it is
 // while the admin app is open (a web app can't send from the background), and keeps doing so on every visit.
 // Owner side: the "Runners" page, a street map with each runner's last spot, today's trail and ticked drops.
-import { api, canOpen, esc, getMe, isManager, isOwner, pageHead, phoneDigits, telLink, todayIST, view } from '../lib.js'
+import { api, canOpen, esc, getMe, isManager, isOwner, pageHead, phoneDigits, telLink, todayIST, view, icon } from '../lib.js'
 import { lang } from './staff-lang.js'
 
 // ---------------- Runner's phone ----------------
@@ -236,16 +236,16 @@ function runnerCard(r) {
     : ''
   return `<div class="card rm-runner" style="--c:${r.color}">
     <div class="rm-head"><span class="rm-dot">${esc(r.name.trim().charAt(0).toUpperCase())}</span><div><h3>${esc(r.name)}</h3>${badge}</div></div>
-    ${r.status === 'never' ? `<p class="muted">Ask ${esc(r.name.split(' ')[0])} to open their deliveries in the admin app and tap <b>📍 Share my location</b> once.</p>` : ''}
+    ${r.status === 'never' ? `<p class="muted">Ask ${esc(r.name.split(' ')[0])} to open their deliveries in the admin app and tap <b>${icon('pin')} Share my location</b> once.</p>` : ''}
     <div class="rm-facts">
       ${last ? `<div><span>Last drop</span><b>✓ ${esc(last.name)}</b><small>${timeText(last.at)}</small></div>` : ''}
       <div><span>Drops today</span><b>${r.drops.length}</b></div>
     </div>
     ${r.drops.length > 1 ? `<details class="rm-list"><summary>Today's drops</summary><ol>${r.drops.map((d) => `<li><b>${esc(d.name)}</b> <span>${timeText(d.at)}</span></li>`).join('')}</ol></details>` : ''}
     <div class="rm-actions">
-      ${p ? `<a class="btn ghost small" href="${mapsUrl(p)}" target="_blank" rel="noopener">🧭 Google Maps</a>` : ''}
-      ${phoneDigits(r.phone) ? `<a class="btn ghost small" href="${telLink(r.phone)}">📞 Call ${esc(r.name.split(' ')[0])}</a>` : ''}
-      ${p ? `<a class="btn ghost small" href="https://wa.me/?text=${encodeURIComponent(custText)}" target="_blank" rel="noopener">💬 ${r.status === 'live' ? 'Send to customer' : 'Send last spot to customer'}</a>` : ''}
+      ${p ? `<a class="btn ghost small" href="${mapsUrl(p)}" target="_blank" rel="noopener">${icon('nav')} Google Maps</a>` : ''}
+      ${phoneDigits(r.phone) ? `<a class="btn ghost small" href="${telLink(r.phone)}">${icon('phone')} Call ${esc(r.name.split(' ')[0])}</a>` : ''}
+      ${p ? `<a class="btn ghost small" href="https://wa.me/?text=${encodeURIComponent(custText)}" target="_blank" rel="noopener">${icon('message')} ${r.status === 'live' ? 'Send to customer' : 'Send last spot to customer'}</a>` : ''}
     </div>
   </div>`
 }

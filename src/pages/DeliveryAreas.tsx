@@ -81,7 +81,7 @@ export default function DeliveryAreas() {
           </div>
 
           <div>
-            <p className="text-xs font-label font-semibold uppercase tracking-wider text-gray-500 mb-2">
+            <p className="text-xs font-label font-semibold text-gray-500 mb-2">
               {areas.length} pincodes · {zones.length} zones
             </p>
             <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-100 overflow-hidden">

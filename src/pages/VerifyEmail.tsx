@@ -39,7 +39,7 @@ export default function VerifyEmail() {
         <>
           <Puppy size={96} excited className="mb-3" title="Happy puppy" />
           <h1 className="text-2xl font-bold text-gray-900">Email confirmed</h1>
-          <p className="text-gray-500 text-sm mt-1">Thank you! Order updates and password help will come to this email.</p>
+          <p className="text-gray-500 text-sm mt-1">Thank you. Order updates and password help will come to this email.</p>
         </>
       )}
       {state === 'failed' && (

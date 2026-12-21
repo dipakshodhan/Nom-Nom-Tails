@@ -97,14 +97,8 @@ export default function Home() {
           )}
           <div className="flex items-center justify-between mt-1">
             <h1 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">
-              {user ? (
-                `Hey ${user.name.split(' ')[0]} 👋`
-              ) : (
-                <>
-                  Fresh dog food for your furbaby{' '}
-                  <GiPawPrint className="inline-block align-[-0.1em] text-orange-700 animate-wiggle" aria-hidden />
-                </>
-              )}
+              Fresh dog food for your furbaby{' '}
+              <GiPawPrint className="inline-block align-[-0.1em] text-orange-700 animate-wiggle" aria-hidden />
             </h1>
             {user && (
               <button
@@ -123,7 +117,7 @@ export default function Home() {
           <div className="flex items-end justify-between gap-2">
           <p className="text-gray-500 text-sm md:text-base mt-0.5 md:mt-1">
             <span className="font-display font-bold text-orange-700">Full bowls. Wagging tails.</span>{' '}
-            What's your furbaby craving today?
+            {user ? `Hi ${user.name.split(' ')[0]}, what's` : "What's"} your furbaby craving today?
           </p>
           {/* Our puppy peeks up over the cards below. */}
           <div className="shrink-0 -mb-4 md:-mb-6 mr-9 md:mr-14 relative z-10 overflow-hidden pt-1 pr-2">
@@ -171,7 +165,7 @@ export default function Home() {
           </div>
         ) : error ? (
           <div className="text-center py-16">
-            <p className="text-4xl mb-3">🐾</p>
+            <GiPawPrint size={36} className="mx-auto mb-3 text-orange-700" aria-hidden />
             <p className="text-gray-500">{error}</p>
             <button onClick={() => window.location.reload()} className="mt-4 text-orange-700 font-medium">
               Retry

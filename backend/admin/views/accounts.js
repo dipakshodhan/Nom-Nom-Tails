@@ -114,7 +114,7 @@ async function entriesTab(head, q) {
         <td data-label="Paid by">${e.kind === 'TRANSFER' ? `${e.transferTo === 'BANK' ? 'Cash → Bank' : 'Bank → Cash'}` : esc(METHOD_LABELS[e.method] || e.method)}</td>
         <td data-label="Amount" class="num"><b class="${e.kind === 'INCOME' ? 'up' : ''}">${e.kind === 'EXPENSE' ? '−' : e.kind === 'INCOME' ? '+' : ''}${rupees(e.amount)}</b>${e.gstAmount ? `<div class="muted">incl. ${rupees(e.gstAmount)} GST</div>` : ''}</td>
         <td><div class="item-actions"><button class="small ghost" data-edit-entry="${e.id}">Edit</button><button class="small ghost" data-del-entry="${e.id}">Delete</button></div></td></tr>`).join('')}
-      </tbody></table></div>` : empty('Nothing entered in this period. Add rent, gas, salaries and other running costs here. Ingredient bills go under Purchasing.', '🧾')}`
+      </tbody></table></div>` : empty('Nothing entered in this period. Add rent, gas, salaries and other running costs here. Ingredient bills go under Purchasing.', 'invoice')}`
   $('#add-exp2').onclick = () => entryForm({ kind: 'EXPENSE' }, settings)
   $('#add-inc').onclick = () => entryForm({ kind: 'INCOME' }, settings)
   $('#add-move').onclick = () => entryForm({ kind: 'TRANSFER' }, settings)
@@ -169,7 +169,7 @@ async function bookTab(head, q, account) {
       ${b.lines.map((l) => `<tr><td data-label="Date">${esc(fmtDate(l.date))}</td><td data-label="What"><b>${esc(l.category)}</b><div class="muted">${esc(l.description)}</div></td>
         <td data-label="Who">${esc(l.party || SOURCE[l.source] || '')}</td><td data-label="In" class="num up">${l.moneyIn ? rupees(l.moneyIn) : ''}</td>
         <td data-label="Out" class="num">${l.moneyOut ? rupees(l.moneyOut) : ''}</td><td data-label="Balance" class="num"><b>${signed(l.balance)}</b></td></tr>`).join('')}
-      </tbody></table></div>` : empty('No money moved in this period.', '📒')}`
+      </tbody></table></div>` : empty('No money moved in this period.', 'book')}`
 }
 
 // ---- Exports ----

@@ -126,8 +126,7 @@ h2,
 .brand-label {
   font-family: var(--font-label);
   font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 
 /* Kibble dots: loose, jittered dots that fill empty space on brand grounds */

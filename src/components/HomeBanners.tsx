@@ -5,13 +5,13 @@ import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMea
 
 /**
  * The two home cards, side by side on every screen: feed the streeties (WhatsApp order) and
- * daily meals for your furbaby. Same shape so they read as a pair: a brand disc top-right, a
- * tracked label, a Baloo 2 headline, one short line and a pill pinned to the bottom.
+ * daily meals for your furbaby. Same shape so they read as a pair: a round food photo top-right, a
+ * small label, a Baloo 2 headline, one short line and a pill pinned to the bottom.
  */
 
 const base = import.meta.env.BASE_URL
 
-function Disc({ icon, tone }: { icon: 'bowl' | 'paw'; tone: 'dark' | 'light' }) {
+function Disc({ icon, tone }: { icon: 'bowl' | 'meal'; tone: 'dark' | 'light' }) {
   return (
     <div className="absolute -top-3 -right-3 w-20 h-20 sm:w-24 sm:h-24 md:top-1/2 md:-translate-y-1/2 md:right-5 lg:right-7 lg:w-32 lg:h-32" aria-hidden>
       <span
@@ -19,13 +19,13 @@ function Disc({ icon, tone }: { icon: 'bowl' | 'paw'; tone: 'dark' | 'light' }) 
       />
       <div
         className={`relative w-full h-full rounded-full flex items-center justify-center transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-12 group-hover:scale-105 ${
-          tone === 'dark' ? 'bg-orange-500' : 'bg-white shadow-[0_10px_24px_-12px_rgb(244_130_41/0.6)]'
+          tone === 'dark' ? 'bg-orange-500' : 'bg-white shadow-md shadow-black/10'
         }`}
       >
         {icon === 'bowl' ? (
           <img src={STREETIE_MEAL_PHOTO_TIGHT} alt={STREETIE_MEAL_ALT} loading="lazy" className="w-full h-full rounded-full object-cover ring-[3px] ring-orange-500" />
         ) : (
-          <img src={`${base}brand/icon-paw-orange.svg`} alt="" className="w-[88%] h-[88%]" />
+          <img src={`${base}dishes/easybase/easybase-bowl-tight.webp`} alt="A bowl of EasyBase: chicken, organs and veggies with rice" loading="lazy" className="w-full h-full rounded-full object-cover ring-[3px] ring-orange-500" />
         )}
       </div>
     </div>
@@ -57,7 +57,7 @@ export function OrderBanner({ href, index = 0 }: { href: string; index?: number 
       style={{ '--i': index } as React.CSSProperties}
     >
       <Disc icon="bowl" tone="dark" />
-      <p className="brand-label text-[9px] sm:text-[11px] text-orange-300 mt-14 sm:mt-16 md:mt-1 mb-1 tracking-[0.16em]">For streeties</p>
+      <p className="brand-label text-[11px] sm:text-xs text-orange-300 mt-14 sm:mt-16 md:mt-1 mb-1">For streeties</p>
       <h2 className="text-[clamp(1.15rem,5.4vw,1.35rem)] sm:text-3xl lg:text-4xl leading-none mb-1.5">Feed a streetie</h2>
       <p className="text-xs sm:text-sm text-white/75 font-semibold mb-3 max-w-[24ch]">Fresh bowls for community dogs near you.</p>
       <Pill tone="dark">
@@ -74,8 +74,8 @@ export function MealPlanBanner({ onClick, index = 1 }: { onClick: () => void; in
       className={`${card} w-full border-0 cursor-pointer bg-white text-cocoa ring-1 ring-orange-100`}
       style={{ '--i': index } as React.CSSProperties}
     >
-      <Disc icon="paw" tone="light" />
-      <p className="brand-label text-[9px] sm:text-[11px] text-orange-700 mt-14 sm:mt-16 md:mt-1 mb-1 tracking-[0.16em]">Subscribe &amp; save</p>
+      <Disc icon="meal" tone="light" />
+      <p className="brand-label text-[11px] sm:text-xs text-orange-700 mt-14 sm:mt-16 md:mt-1 mb-1">Subscribe &amp; save</p>
       <h2 className="text-[clamp(1.15rem,5.4vw,1.35rem)] sm:text-3xl lg:text-4xl leading-none mb-1.5">Daily meals</h2>
       <p className="text-xs sm:text-sm text-cocoa/70 font-semibold mb-3 max-w-[24ch]">Sized for your furbaby. Pause any day.</p>
       <Pill tone="light">

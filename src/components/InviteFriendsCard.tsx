@@ -76,7 +76,7 @@ export default function InviteFriendsCard() {
           </div>
           <p className="text-[11px] text-gray-400 mt-2">
             {copied
-              ? 'Copied!'
+              ? 'Copied'
               : rewards.friendsJoined > 0
                 ? `${rewards.friendsJoined} friend${rewards.friendsJoined === 1 ? '' : 's'} joined · ${rewards.friendsRewarded} rewarded`
                 : 'No friends joined yet'}

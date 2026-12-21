@@ -389,8 +389,8 @@ export function pageHead(title, sub = '', actions = '') {
   return `<div class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`
 }
 
-export function empty(text, emoji = '🐾') {
-  return `<div class="empty"><span aria-hidden="true">${emoji}</span><p>${esc(text)}</p></div>`
+export function empty(text, name = 'heart') {
+  return `<div class="empty"><span aria-hidden="true">${icon(name)}</span><p>${esc(text)}</p></div>`
 }
 
 export function stat(label, value, note = '', tone = '') {

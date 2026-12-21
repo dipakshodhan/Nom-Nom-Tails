@@ -1,3 +1,4 @@
+import { GiPawPrint } from 'react-icons/gi'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { FiFileText, FiPackage, FiRotateCcw, FiSearch } from 'react-icons/fi'
@@ -77,7 +78,7 @@ function OrderCard({ order, onReorder, busy, onPaid, onCancel }: { order: Order;
       </div>
       {order.communityMeals && (
         <p className="text-xs text-orange-700 font-semibold mb-2">
-          🐕 Feeding {order.communityMeals.count} community dog{order.communityMeals.count === 1 ? '' : 's'} (₹{toRupees(order.communityMeals.amount)})
+          <GiPawPrint className="inline-block align-[-0.125em]" aria-hidden /> Feeding {order.communityMeals.count} community dog{order.communityMeals.count === 1 ? '' : 's'} (₹{toRupees(order.communityMeals.amount)})
         </p>
       )}
       {awaitingPayment && (
@@ -233,7 +234,7 @@ export default function Orders() {
             <EmptyArt />
             <p className="text-gray-800 font-bold">No orders found</p>
             <p className="text-gray-400 text-sm mt-1">
-              {filter === 'ALL' ? 'Place your first order from the Home tab!' : 'Try selecting a different filter'}
+              {filter === 'ALL' ? 'Place your first order from the Home tab' : 'Try selecting a different filter'}
             </p>
             {filter !== 'ALL' && (
               <button onClick={() => setFilter('ALL')} className="mt-4 text-orange-700 font-medium text-sm">

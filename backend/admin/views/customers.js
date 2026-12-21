@@ -14,7 +14,7 @@ export async function customers() {
         <div class="avatar" style="width:40px;height:40px;font-size:18px">${esc(u.name.charAt(0).toUpperCase())}</div>
         <div><h3>${esc(u.name)}${u.role === 'ADMIN' ? ' <span class="pill orange">Admin</span>' : ''}${u.isLoyalty ? ' <span class="pill on">Loyal</span>' : ''}</h3>
         <span class="item-sub">${esc(u.phone || u.email)}</span></div></div>
-        <div style="text-align:right"><div class="amount">${rupees(u.totalSpent)}</div><span class="muted">${plural(u.orderCount, 'order')}</span></div></div></a>`).join('') || empty('No customers match.', '🔍')}</div>`
+        <div style="text-align:right"><div class="amount">${rupees(u.totalSpent)}</div><span class="muted">${plural(u.orderCount, 'order')}</span></div></div></a>`).join('') || empty('No customers match.', 'search')}</div>`
   const go = () => { q = document.getElementById('q').value.trim(); refresh() }
   document.getElementById('go').onclick = go
   document.getElementById('q').onkeydown = (e) => e.key === 'Enter' && go()
@@ -38,7 +38,7 @@ export async function customer(id) {
   view().innerHTML = `<a class="back" href="#/customers">${icon('left')} Customers</a>
     <div class="card"><div class="profile-head"><div class="avatar">${esc(u.name.charAt(0).toUpperCase())}</div>
       <div style="flex:1"><h1 style="font-size:22px">${esc(u.name)}</h1><span class="muted">Customer since ${fmtDate(u.createdAt)}${u.role === 'ADMIN' ? ' · Admin' : ''}${u.isActive ? '' : ' · Disabled'}</span></div></div>
-      <div class="item-actions" style="margin-top:12px">${contactButtons(u.phone, `Hi ${first}, this is Nom Nom Tails. `)}<a class="btn small ghost" href="mailto:${esc(u.email)}">✉️ Email</a><button class="small ghost" id="reset-link" title="A one-time link to set a new password, to send on WhatsApp">🔑 Password reset link</button></div>
+      <div class="item-actions" style="margin-top:12px">${contactButtons(u.phone, `Hi ${first}, this is Nom Nom Tails. `)}<a class="btn small ghost" href="mailto:${esc(u.email)}">${icon('message')} Email</a><button class="small ghost" id="reset-link" title="A one-time link to set a new password, to send on WhatsApp">${icon('staff')} Password reset link</button></div>
       <dl class="kv" style="margin-top:12px"><dt>Phone</dt><dd>${esc(u.phone || 'Not given')}</dd><dt>Email</dt><dd>${esc(u.email)}</dd>
         ${u.addresses[0] ? `<dt>Address</dt><dd>${esc(addressText(u.addresses[0]))}${u.addresses.length > 1 ? ` <span class="muted">+${u.addresses.length - 1} more</span>` : ''}</dd>` : ''}
         <dt>Invite code</dt><dd>${esc(u.referralCode || '–')}${u.referredBy ? ` · invited by <a href="#/customer/${u.referredBy.id}">${esc(u.referredBy.name)}</a>` : ''}</dd></dl>
@@ -50,19 +50,19 @@ export async function customer(id) {
       <div class="stat"><span class="stat-label">Credit</span><b>${rupees(u.creditBalance)}</b><span class="stat-note">${plural(u.referrals.length, 'friend')} invited</span></div>
     </div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><h2>🐶 Pets</h2></div>
+      <div class="card"><div class="card-head"><h2>${icon('heart')} Pets</h2></div>
         ${u.allergies.length ? `<div class="callout warn">${icon('alert')}<div><b>Allergies:</b> ${esc(u.allergies.join(', '))}</div></div>` : ''}
         ${u.pets.map((p) => `<div class="row-link"><div><b>${esc(p.name)}</b><div class="muted">${ageText(p.ageMonths)} · ${p.weightKg} kg · ${esc(p.activity.toLowerCase())} activity${p.isNeutered ? ' · neutered' : ''}</div></div>
           ${p.allergies.length ? `<span class="pill warn">No ${esc(p.allergies.join(', '))}</span>` : '<span class="pill on">No allergies</span>'}</div>`).join('') || '<p class="muted">No pets added yet.</p>'}
       </div>
-      <div class="card"><div class="card-head"><h2>📝 Notes</h2><button class="small ghost" id="edit-note">Edit</button></div>
+      <div class="card"><div class="card-head"><h2>${icon('book')} Notes</h2><button class="small ghost" id="edit-note">Edit</button></div>
         <p style="white-space:pre-wrap;margin:0">${u.adminNote ? esc(u.adminNote) : '<span class="muted">Only you see these. Add delivery tips, preferences, anything useful.</span>'}</p>
       </div>
     </div>
     ${u.subscriptions.length ? `<div class="section-title"><h2>Meal plans</h2></div><div class="list">${u.subscriptions.map((s) => `<div class="item"><div class="item-top"><div><h3>${esc(s.mealPlanName)}</h3>
       <span class="item-sub">${esc(dayName(s.deliveryDay))} · ${fmtDate(s.startDate)} – ${fmtDate(s.endDate)}</span></div><div style="text-align:right">${statusPill(s.status)}<div class="muted" style="margin-top:4px">${rupees(s.settlement.paidAmount)} of ${rupees(s.price)} paid</div></div></div></div>`).join('')}</div>` : ''}
     <div class="section-title"><h2>Orders</h2><span class="muted">${plural(u.orders.length, 'order')}</span></div>
-    <div class="list">${u.orders.map((o) => orderCard(o)).join('') || empty('No orders yet.', '🛒')}</div>
+    <div class="list">${u.orders.map((o) => orderCard(o)).join('') || empty('No orders yet.', 'cart')}</div>
     ${u.creditHistory.length ? `<div class="section-title"><h2>Credit history</h2></div><div class="card">${u.creditHistory.map((c) => `<div class="row-link"><span>${esc(c.reason)}<br><span class="muted">${fmtDate(c.createdAt)}</span></span><b class="${c.amount > 0 ? 'up' : ''}">${c.amount > 0 ? '+' : '−'}${rupees(Math.abs(c.amount))}</b></div>`).join('')}</div>` : ''}`
   bindOrderCards(u.orders)
   document.getElementById('reset-link').onclick = async () => {

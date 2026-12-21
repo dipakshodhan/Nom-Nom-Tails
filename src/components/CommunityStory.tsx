@@ -20,7 +20,7 @@ export default function CommunityStory({ className = '' }: { className?: string 
     <section aria-labelledby="our-story" className={`rounded-3xl bg-white border border-orange-100 shadow-sm overflow-hidden p-5 md:p-7 ${className}`}>
       <div className="flex items-center gap-4 md:gap-6">
         <div className="flex-1 min-w-0">
-          <p className="font-label text-[11px] md:text-xs font-semibold tracking-[0.2em] uppercase text-orange-700 mb-1">Our story</p>
+          <p className="font-label text-xs font-semibold text-orange-700 mb-1">Our story</p>
           <h2 id="our-story" className="font-display text-2xl md:text-3xl font-extrabold text-cocoa leading-tight">
             Founded on kindness
           </h2>

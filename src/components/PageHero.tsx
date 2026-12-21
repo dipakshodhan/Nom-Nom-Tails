@@ -63,7 +63,7 @@ export default function PageHero({
     >
       <div
         className={`stagger relative overflow-hidden rounded-3xl p-4 md:p-6 ${
-          dark ? 'bg-cocoa text-white shadow-lg shadow-cocoa/20' : 'bg-orange-500 text-cocoa shadow-lg shadow-orange-500/25'
+          dark ? 'bg-cocoa text-white shadow-lg shadow-cocoa/20' : 'bg-orange-500 text-cocoa shadow-lg shadow-black/15'
         }`}
       >
         <span
@@ -94,7 +94,7 @@ export default function PageHero({
         <div className={`relative ${picture ? 'pr-[104px] md:pr-[132px]' : ''}`}>
           {eyebrow && (
             <p
-              className={`inline-flex items-center gap-1.5 rounded-full text-[10px] sm:text-[11px] font-extrabold tracking-[0.14em] uppercase px-2.5 py-1 mb-1.5 ${
+              className={`inline-flex items-center gap-1.5 rounded-full text-[11px] sm:text-xs font-extrabold px-2.5 py-1 mb-1.5 ${
                 dark ? 'bg-orange-500 text-cocoa' : 'bg-cocoa text-orange-300'
               }`}
             >
@@ -114,4 +114,4 @@ export default function PageHero({
 
 /** Small pill for PageHero's `right` slot, readable on both tones. */
 export const heroActionClass =
-  'inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-cocoa font-extrabold text-sm px-3.5 py-2 shadow-md shadow-orange-500/30 active:scale-95 transition-transform disabled:opacity-60'
+  'inline-flex items-center gap-1.5 rounded-full bg-orange-500 text-cocoa font-extrabold text-sm px-3.5 py-2 shadow-md shadow-black/15 active:scale-95 transition-transform disabled:opacity-60'

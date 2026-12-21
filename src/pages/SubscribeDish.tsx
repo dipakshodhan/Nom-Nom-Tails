@@ -1,6 +1,7 @@
+import { GiBowlOfRice } from 'react-icons/gi'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiCheck, FiMapPin, FiRefreshCw } from 'react-icons/fi'
+import { FiCheck, FiCreditCard, FiMapPin, FiRefreshCw } from 'react-icons/fi'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
 import PinLocation, { hasPin } from '../components/PinLocation'
@@ -100,7 +101,7 @@ export default function SubscribeDish() {
         <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mb-4">
           <FiCheck size={36} className="text-green-500" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked! 🎉</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked</h2>
         <span className="inline-block text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">Awaiting payment</span>
         <p className="text-gray-600 text-sm">
           {product.name}, {size?.name}, {styleLabel.toLowerCase()}, {mealsText(meals)} a day
@@ -126,7 +127,7 @@ export default function SubscribeDish() {
           {product.imageUrl ? (
             <img src={product.imageUrl} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
           ) : (
-            <div className="w-16 h-16 rounded-xl bg-orange-100 flex items-center justify-center text-2xl shrink-0">🥣</div>
+            <div className="w-16 h-16 rounded-xl bg-orange-100 flex items-center justify-center text-2xl shrink-0"><GiBowlOfRice size={30} className="text-orange-700" aria-hidden /></div>
           )}
           <div className="min-w-0">
             <p className="font-bold text-gray-900 leading-tight">{product.name}</p>
@@ -249,7 +250,7 @@ export default function SubscribeDish() {
         </div>
 
         <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-          💳 Pay on delivery by cash or UPI.
+          <FiCreditCard className="inline-block align-[-0.125em] mr-1" aria-hidden />Pay on delivery by cash or UPI.
         </div>
 
         {error && (

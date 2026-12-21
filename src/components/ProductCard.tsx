@@ -49,7 +49,7 @@ export default function ProductCard({ product, featured = false }: { product: Pr
 
   const priceBlock = product.sizing ? (
     <span className="leading-none">
-      <span className="block text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-0.5">From</span>
+      <span className="block text-[11px] font-semibold text-gray-400 mb-0.5">From</span>
       <span className="font-display text-lg md:text-xl font-extrabold text-cocoa">₹{toRupees(product.price + deliveryPerDay(product.sizing))}</span>
       <span className="text-[11px] text-gray-500">/day</span>
     </span>
@@ -63,7 +63,7 @@ export default function ProductCard({ product, featured = false }: { product: Pr
       <Link
         to={href}
         state={{ product }}
-        className="shrink-0 inline-flex items-center gap-1 bg-orange-500 hover:bg-orange-400 text-cocoa text-xs md:text-sm font-bold pl-3.5 pr-2.5 py-2 rounded-full shadow-sm shadow-orange-200 transition-[gap,background-color] hover:gap-1.5"
+        className="shrink-0 inline-flex items-center gap-1 bg-orange-500 hover:bg-orange-400 text-cocoa text-xs md:text-sm font-bold pl-3.5 pr-2.5 py-2 rounded-full shadow-sm shadow-black/10 transition-[gap,background-color] hover:gap-1.5"
       >
         {product.sizing ? 'Pick size' : 'Customise'} <FiChevronRight size={15} />
       </Link>
@@ -71,7 +71,7 @@ export default function ProductCard({ product, featured = false }: { product: Pr
       <button
         onClick={add}
         aria-label={`Add ${product.name} to cart`}
-        className="shrink-0 inline-flex items-center gap-1 bg-orange-500 hover:bg-orange-400 text-cocoa text-xs md:text-sm font-bold px-3.5 py-2 rounded-full shadow-sm shadow-orange-200"
+        className="shrink-0 inline-flex items-center gap-1 bg-orange-500 hover:bg-orange-400 text-cocoa text-xs md:text-sm font-bold px-3.5 py-2 rounded-full shadow-sm shadow-black/10"
       >
         <FiPlus size={15} /> Add
       </button>

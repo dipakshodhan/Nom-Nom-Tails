@@ -9,7 +9,7 @@ import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import { dayPrice, deliveryPerDay, grams, mealOptions, mealsText, minWeight, rupees, sizeForWeight, termPrice } from '../lib/sizing'
 import { addonsPrice, addonsText, chosenAddons, defaultPicks, missingGroup } from '../lib/addons'
 import AddonPicker from './AddonPicker'
-import { GiPawPrint } from 'react-icons/gi'
+import { GiPawPrint, GiSittingDog } from 'react-icons/gi'
 import { pawBurst } from '../lib/pawFx'
 import type { ChosenAddon, DishSize, Pet, PlanTerm, Portion, PortionStyle, Product, Sizing } from '../types'
 
@@ -188,7 +188,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
                   p.id === petId ? 'bg-cocoa text-white border-cocoa' : 'bg-white text-gray-700 border-gray-200'
                 }`}
               >
-                🐶 {p.name} · {p.weightKg} kg
+                <GiSittingDog className="inline-block align-[-0.125em]" aria-hidden /> {p.name} · {p.weightKg} kg
               </button>
             ))}
           </div>

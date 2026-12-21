@@ -1,7 +1,8 @@
+import { GiBowlOfRice, GiPawPrint, GiSittingDog } from 'react-icons/gi'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { FaWhatsapp } from 'react-icons/fa'
-import { FiArrowLeft, FiFileText } from 'react-icons/fi'
+import { FiArrowLeft, FiFileText, FiTruck } from 'react-icons/fi'
 import PayOnlineButton from '../components/PayOnlineButton'
 import Puppy from '../components/Puppy'
 import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
@@ -30,9 +31,9 @@ const QUICK_PICKS = [
 ]
 
 const STEPS = [
-  { emoji: '🍲', title: 'You sponsor', text: 'Pick meals and pay.' },
-  { emoji: '🛵', title: 'We cook', text: 'Fresh, then off to our feeders.' },
-  { emoji: '🐕', title: 'They feed', text: 'Streeties get a full bowl.' },
+  { icon: <GiBowlOfRice />, title: 'You sponsor', text: 'Pick meals and pay.' },
+  { icon: <FiTruck />, title: 'We cook', text: 'Fresh, then off to our feeders.' },
+  { icon: <GiSittingDog />, title: 'They feed', text: 'Streeties get a full bowl.' },
 ]
 
 /** What a share of this page says (WhatsApp, Instagram, copy link...). */
@@ -150,13 +151,13 @@ export default function Sponsor() {
                   className="w-24 text-center font-display text-5xl font-extrabold text-cocoa bg-transparent outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                   aria-label="Meals"
                 />
-                <span className="block text-[11px] font-bold tracking-[0.18em] uppercase text-orange-700 -mt-1">meal{meals === 1 ? '' : 's'}</span>
+                <span className="block text-xs font-bold text-orange-700 -mt-1">Meal{meals === 1 ? '' : 's'}</span>
               </label>
               <button
                 type="button"
                 onClick={(e) => setMeals(meals + 1, e.currentTarget)}
                 disabled={meals >= MAX_MEALS}
-                className="w-12 h-12 rounded-full bg-orange-500 text-white text-2xl font-black shadow-md shadow-orange-500/30 disabled:opacity-30 active:scale-90 transition-transform"
+                className="w-12 h-12 rounded-full bg-orange-500 text-white text-2xl font-black shadow-md shadow-black/15 disabled:opacity-30 active:scale-90 transition-transform"
                 aria-label="One meal more"
               >
                 +
@@ -214,9 +215,9 @@ export default function Sponsor() {
               type="button"
               onClick={sponsor}
               disabled={busy || !offer}
-              className="flex-1 flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-transform"
+              className="flex-1 flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-black/15 active:scale-[0.98] transition-transform"
             >
-              {busy ? <span className="loading loading-spinner loading-xs" /> : <span aria-hidden>🐾</span>}
+              {busy ? <span className="loading loading-spinner loading-xs" /> : <GiPawPrint aria-hidden />}
               {token ? `Feed ${inr(meals)} streetie${meals === 1 ? '' : 's'}` : 'Log in to sponsor'}
             </button>
           </div>
@@ -258,7 +259,7 @@ function Hero({ price }: { price: number }) {
         </div>
         <div className="flex items-end gap-2 mt-2">
           <div className="flex-1 min-w-0 pb-2">
-            <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-orange-400">Sponsor a meal</p>
+            <p className="font-label text-xs font-semibold text-orange-400">Sponsor a meal</p>
             <h1 className="font-display text-[2rem] leading-[1.05] font-extrabold mt-1">
               Fill a bowl
               <br />
@@ -276,7 +277,7 @@ function Hero({ price }: { price: number }) {
               alt={STREETIE_MEAL_ALT}
               className="relative w-[128px] h-[128px] rounded-full object-cover ring-4 ring-orange-500 shadow-xl shadow-black/30"
             />
-            <span className="absolute -top-1 -left-2 rotate-[-10deg] rounded-full bg-orange-500 text-cocoa text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 shadow">
+            <span className="absolute -top-1 -left-2 rotate-[-10deg] rounded-full bg-orange-500 text-cocoa text-[11px] font-extrabold px-2 py-0.5 shadow">
               Real meal
             </span>
           </div>
@@ -303,12 +304,6 @@ function FoodBowl({ meals }: { meals: number }) {
           </clipPath>
         </defs>
         {/* Little hearts rise once the bowl is quite full */}
-        {fill > 0.55 && (
-          <g className="animate-float">
-            <text x="22" y="44" fontSize="14">💛</text>
-            <text x="164" y="38" fontSize="12">🧡</text>
-          </g>
-        )}
         <g clipPath="url(#bowl-inside)">
           <g style={{ transform: `translateY(${lift}px)`, transition: 'transform 600ms var(--ease-spring)' }}>
             <path d="M30 74 Q46 36 100 24 Q154 36 170 74 L180 160 L20 160 Z" fill="#d98a43" />
@@ -333,10 +328,10 @@ function PupRow({ meals }: { meals: number }) {
   const shown = Math.min(10, meals)
   return (
     <p className="mt-2 text-center">
-      <span className="inline-flex flex-wrap justify-center gap-0.5 text-lg" aria-hidden>
+      <span className="inline-flex flex-wrap justify-center gap-1 text-lg text-orange-600" aria-hidden>
         {Array.from({ length: shown }, (_, i) => (
           <span key={`${meals > 10 ? 'm' : meals}-${i}`} className="animate-pop" style={{ animationDelay: `${i * 30}ms` }}>
-            🐶
+            <GiPawPrint />
           </span>
         ))}
         {meals > 10 && <span className="text-xs font-bold text-orange-700 self-center ml-1">+{inr(meals - 10)}</span>}
@@ -357,7 +352,7 @@ function HowItWorks() {
         <span className="absolute left-[16%] right-[16%] top-7 border-t-2 border-dashed border-orange-200" aria-hidden />
         {STEPS.map((s, i) => (
           <li key={s.title} className="relative text-center">
-            <span className="mx-auto w-14 h-14 rounded-2xl bg-orange-50 ring-4 ring-white flex items-center justify-center text-2xl">{s.emoji}</span>
+            <span className="mx-auto w-14 h-14 rounded-2xl bg-orange-50 ring-4 ring-white flex items-center justify-center text-2xl text-orange-700">{s.icon}</span>
             <span className="absolute -top-1 left-1/2 ml-4 w-5 h-5 rounded-full bg-cocoa text-white text-[10px] font-black flex items-center justify-center">{i + 1}</span>
             <p className="text-sm font-bold text-cocoa mt-2">{s.title}</p>
             <p className="text-[11px] text-cocoa/65 leading-snug mt-0.5">{s.text}</p>
@@ -372,7 +367,7 @@ function FeederStory() {
   return (
     <section aria-labelledby="feeders" className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-500 to-orange-400 text-cocoa p-5">
       <span className="absolute -right-6 -bottom-8 text-[7rem] leading-none opacity-20 rotate-12 select-none" aria-hidden>
-        🐾
+        <GiPawPrint />
       </span>
       <img
         src={STREETIE_MEAL_PHOTO_TIGHT}
@@ -380,7 +375,7 @@ function FeederStory() {
         loading="lazy"
         className="float-right ml-3 mb-1 w-24 h-24 rounded-2xl object-cover ring-4 ring-white/60 rotate-3 shadow-lg"
       />
-      <p className="font-label text-[11px] font-semibold tracking-[0.2em] uppercase text-cocoa/70">Who feeds them</p>
+      <p className="font-label text-xs font-semibold text-cocoa/70">Who feeds them</p>
       <h2 id="feeders" className="font-display text-xl font-extrabold leading-tight mt-0.5">100+ volunteer feeders</h2>
       <p className="text-sm text-cocoa/85 mt-1.5 max-w-[30ch]">
         Across North Bengaluru, they feed streeties every day, often from their own pocket. Your meals help them keep going.
@@ -460,8 +455,8 @@ function MySponsorships({ list, onPaid }: { list: Order[]; onPaid: () => void })
             <li key={s.id} className="py-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-lg" aria-hidden>
-                    🍲
+                  <span className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-lg text-orange-700" aria-hidden>
+                    <GiBowlOfRice />
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-cocoa">

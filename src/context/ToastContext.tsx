@@ -19,7 +19,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastState>({ message: '', dishName: '', visible: false })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const showToast = useCallback((dishName: string, message = 'Added to cart!') => {
+  const showToast = useCallback((dishName: string, message = 'Added to cart') => {
     if (timer.current) clearTimeout(timer.current)
     setToast({ message, dishName, visible: true })
     timer.current = setTimeout(() => setToast((t) => ({ ...t, visible: false })), 2500)

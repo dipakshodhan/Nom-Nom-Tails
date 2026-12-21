@@ -1,7 +1,7 @@
 import Puppy from '../components/Puppy'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FiCalendar, FiRefreshCw, FiX } from 'react-icons/fi'
+import { FiCalendar, FiCreditCard, FiRefreshCw, FiX } from 'react-icons/fi'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
 import { SubscriptionsApi } from '../lib/api'
@@ -118,7 +118,7 @@ export default function SubscriptionCheckout() {
     return (
       <div className="max-w-lg md:max-w-2xl mx-auto px-4 flex flex-col items-center justify-center min-h-[80vh] text-center">
         <Puppy size={120} excited title="Happy puppy" className="mb-3" />
-        <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked! 🎉</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-1">Plan booked</h2>
         <span className="inline-block text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 mb-2">Awaiting payment</span>
         <p className="text-gray-500 text-sm mb-1">You've booked</p>
         <p className="font-bold text-gray-800 text-base mb-4">{plan.name}</p>
@@ -262,8 +262,8 @@ export default function SubscriptionCheckout() {
               <FiRefreshCw size={16} className={autoRenew ? 'text-orange-700' : 'text-gray-400'} />
             </div>
             <div className="text-left">
-              <p className="text-sm font-semibold text-gray-800">Auto-renewal</p>
-              <p className="text-xs text-gray-400">Renew automatically when plan ends</p>
+              <p className="text-sm font-semibold text-gray-800">I&apos;d like to renew</p>
+              <p className="text-xs text-gray-400">We’ll get in touch to renew when the plan ends</p>
             </div>
           </div>
           <div
@@ -277,7 +277,7 @@ export default function SubscriptionCheckout() {
       </div>
 
       <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-        💳 After you subscribe, we'll WhatsApp you an invoice with a UPI QR code. Your plan starts once it's paid.
+        <FiCreditCard className="inline-block align-[-0.125em] mr-1" aria-hidden />After you subscribe, we'll WhatsApp you an invoice with a UPI QR code. Your plan starts once it's paid.
       </div>
 
       {error && <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4 text-sm text-red-600">{error}</div>}
