@@ -87,5 +87,7 @@ describe('EasyBase Veg Daily Fresh', () => {
     assert.equal(g('Yellow moong dal (dry)'), 45.1)
     assert.equal(g('Paneer'), 100)
     assert.equal(g('Broken rice (raw)'), 69.5)
+    const water = lines.find((l) => l.part === 'GRAVY' && l.water)!
+    assert.equal(Math.round(water.grams), Math.round(0.45 * lines.filter((l) => l.part === 'GRAVY' && !l.water).reduce((n, l) => n + l.grams, 0)))
   })
 })

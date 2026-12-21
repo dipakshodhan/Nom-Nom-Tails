@@ -10,7 +10,7 @@
 -- * Meal grams = the sheet's meal served (Minis 275 g ... Titans 775 g). The recipe is what the kitchen
 --   weighs (sheet section 8): soya chunks and moong dal DRY (about a third of their cooked weight),
 --   rice as cooked weight (the kitchen sheet turns it into raw rice at 3.2x and 1:2.3 water).
---   Gravy water is "just enough to cover by about 2.5 cm" on the sheet, so no water figure is set.
+--   Gravy water: 450 ml per kg of raw gravy mix, the same as the chicken EasyBase (Dipak, 2026-12-21).
 -- * Nutrition per 100 g as fed is the sheet's recipe-based estimate (replace with lab values later).
 -- * Added switched off: the owner switches it on in admin. Photos ship with the website at
 --   nomnomtails.in/dishes/easybase-veg/, so the website deploy goes before the API rebuild.
@@ -82,6 +82,7 @@ A simple base meal: add calcium, vitamin B12 and vitamin D as your vet advises$$
       {"ingredient": "Ghee",                     "percent": 0.44},
       {"ingredient": "Organic turmeric",         "percent": 0.22}
     ],
+    "waterMlPerKg": 450,
     "riceCookedYield": 3.2,
     "riceWaterMlPerKg": 2300
   }'::jsonb
