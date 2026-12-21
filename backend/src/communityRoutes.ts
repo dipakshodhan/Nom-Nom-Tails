@@ -1,11 +1,11 @@
 import { one, query, tx } from './db.js'
-import { bestTrips, inServiceArea, isMapsLink, pinFromText, PinRetryLater, resolvePin, km, splitTrips, tripsKm, type Pin } from './geo.js'
+import { inServiceArea, isMapsLink, pinFromText, PinRetryLater, resolvePin, splitTrips, type Pin } from './geo.js'
 import { loadSchedule, loadSpots, monthEnd, monthOf, monthStart, packing, r2, setting } from './communityFood.js'
 import { deliveryRun } from './routes/adminOps.js'
 
 /**
  * Day plans for the community food routes: which drops have food that day, the home pet food (shop)
- * deliveries put on each route, and the suggested shortest order from the kitchen.
+ * deliveries put on each route, in the order the owner set (synced from the sheet).
  */
 
 /** Kitchen pin (start of every run) and how many kg of food the scooter carries per trip. */
@@ -122,7 +122,7 @@ export type Stop = {
   pos: number
   pin: Pin | null
   kg?: number
-  /** shop stops: put on this route by the owner (false = nearest route, picked by the app) */
+  /** shop stops: put on this route by the owner (false = not placed yet, on no route) */
   placed?: boolean
   items?: { name: string; quantity: number }[]
   amountDue?: number
@@ -151,8 +151,6 @@ export async function dayPlan(date: string) {
       pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, mapUrl: s.map_url,
     }))
   const spotById = new Map(spots.map((s) => [s.id, s]))
-  // Pinned drops of every day: the nearest one gives a customer not placed yet the same route each day.
-  const pinnedDrops = spots.filter((x) => x.lat != null && x.route_id).map((x) => ({ routeId: x.route_id, pos: x.drop_order, pin: { lat: x.lat, lng: x.lng } }))
   const placedBy = new Map(placed.map((p) => [p.user_id, p]))
   const shopStops: Stop[] = run.groups.flatMap((g) => g.stops).filter((s) => s.status !== 'CANCELLED').map((s) => {
     const key = `${s.kind}:${s.id}`
@@ -160,17 +158,14 @@ export async function dayPlan(date: string) {
     const a = s.address ?? {}
     const pin = a.lat != null && a.lng != null ? { lat: Number(a.lat), lng: Number(a.lng) } : null
     const isPlaced = !!row && (row.route_id === null || routeIds.has(row.route_id))
-    let routeId: string | null
-    let pos: number
+    // Not placed yet: off every route until the owner picks one (no automatic routing).
+    let routeId: string | null = null
+    let pos = 9999
     if (isPlaced) {
       // The customer's lasting route: right after the drop picked (wherever it now is), else start/end.
       routeId = row.route_id
       const after = row.after_spot_id ? spotById.get(row.after_spot_id) : undefined
       pos = after && after.route_id === routeId ? after.drop_order + Number(row.sort) : row.after_spot_id ? 9999 : Number(row.sort)
-    } else {
-      const near = nearest(pin, pinnedDrops)
-      routeId = near?.routeId ?? null
-      pos = near ? near.pos + 0.5 : 9999
     }
     return {
       kind: 'shop', key, id: s.id, shopKind: s.kind, name: s.customer?.name ?? 'Customer', area: s.area || a.city || '', routeId, pos, pin, placed: isPlaced,
@@ -196,57 +191,6 @@ async function keepShopRoute(userId: string, routeId: string | null, afterSpotId
     [userId, routeId, afterSpotId, sort],
     db,
   )
-}
-
-function nearest(pin: Pin | null, list: { routeId: string | null; pos: number; pin: Pin | null }[]) {
-  if (!pin) return null
-  let best: (typeof list)[number] | null = null
-  let bestKm = Infinity
-  for (const x of list) {
-    if (!x.pin) continue
-    const d = km(pin, x.pin)
-    if (d < bestKm) [best, bestKm] = [x, d]
-  }
-  return best
-}
-
-/**
- * Current and suggested order for one route on a day, split into scooter trips of at most the
- * kitchen's capacity (back to the kitchen to reload in between). Drops without a pin go at the end.
- */
-export async function suggest(routeId: string | null, date: string) {
-  const ids = (await query(`SELECT id FROM cf_spots WHERE route_id IS NOT DISTINCT FROM $1`, [routeId])).map((r) => r.id)
-  if (ids.length) await ensurePins(ids)
-  const [plan, kitchen] = await Promise.all([dayPlan(date), setting('kitchen', NO_KITCHEN)])
-  const start = kitchenPin(kitchen)
-  const cap = Number(kitchen.capacityKg) > 0 ? Number(kitchen.capacityKg) : DEFAULT_CAPACITY_KG
-  const load = (s: Stop) => ({ pin: s.pin, kg: s.kg ?? 0 })
-  const now = plan.stops.filter((s) => s.routeId === routeId)
-  const nowTrips = tripsFor(start, now, cap)
-  const before = r2(tripsKm(start, now.map(load), nowTrips))
-  const pinned = now.filter((s) => s.pin)
-  const best = bestTrips(start, pinned.map(load), cap, pinned.map((_, i) => i))
-  const better = [...best.order.map((i) => pinned[i]), ...now.filter((s) => !s.pin)]
-  const betterTrips = tripsFor(start, better, cap)
-  const after = r2(tripsKm(start, better.map(load), betterTrips))
-  // Keep the current order when the suggestion is no shorter.
-  const keep = after >= before
-  const list = keep ? now : better
-  const trip = keep ? nowTrips : betterTrips
-  const tripCount = Math.max(0, ...trip)
-  const view = (s: Stop, i: number) => ({ kind: s.kind, key: s.key, name: s.name, area: s.area, kg: s.kg ?? 0, trip: trip[i], was: now.indexOf(s) + 1, pin: !!s.pin })
-  return {
-    date,
-    routeId,
-    hasStart: !!start,
-    capacityKg: cap,
-    totalKg: r2(now.reduce((n, s) => n + (s.kg ?? 0), 0)),
-    trips: Array.from({ length: tripCount }, (_, t) => ({ trip: t + 1, kg: r2(list.reduce((n, s, i) => n + (trip[i] === t + 1 ? s.kg ?? 0 : 0), 0)) })),
-    tripsNow: Math.max(0, ...nowTrips),
-    kmNow: before,
-    kmSuggested: keep ? before : after,
-    stops: list.map(view),
-  }
 }
 
 /**

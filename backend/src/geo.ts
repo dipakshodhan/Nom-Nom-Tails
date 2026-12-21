@@ -190,66 +190,6 @@ export function km(a: Pin, b: Pin) {
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
-/** Length of a run from the start through the stops in the given order (not back to the start). */
-export function pathKm(start: Pin | null, stops: Pin[]) {
-  let total = 0
-  let at = start ?? stops[0]
-  for (const p of stops) {
-    if (at) total += km(at, p)
-    at = p
-  }
-  return total
-}
-
-/**
- * Shortest-looking order through the stops from the start: nearest next stop first, then
- * 2-opt (reverse any stretch that makes the run shorter) until nothing improves.
- * Returns indexes into `stops`.
- */
-export function bestOrder(start: Pin | null, stops: Pin[]): number[] {
-  const n = stops.length
-  if (n < 2) return stops.map((_, i) => i)
-  const left = new Set(stops.map((_, i) => i))
-  const order: number[] = []
-  let at: Pin = start ?? stops[0]
-  if (!start) {
-    order.push(0)
-    left.delete(0)
-  }
-  while (left.size) {
-    let best = -1
-    let bestKm = Infinity
-    for (const i of left) {
-      const d = km(at, stops[i])
-      if (d < bestKm) [best, bestKm] = [i, d]
-    }
-    order.push(best)
-    left.delete(best)
-    at = stops[best]
-  }
-  const pt = (k: number) => (k < 0 ? start! : stops[order[k]])
-  const first = start ? 0 : 1 // without a start point the first stop stays first
-  let improved = true
-  for (let round = 0; improved && round < 50; round++) {
-    improved = false
-    for (let i = first; i < n - 1; i++) {
-      for (let j = i + 1; j < n; j++) {
-        const a = pt(i - 1)
-        const b = pt(i)
-        const c = pt(j)
-        const d = j + 1 < n ? pt(j + 1) : null
-        const before = km(a, b) + (d ? km(c, d) : 0)
-        const after = km(a, c) + (d ? km(b, d) : 0)
-        if (after < before - 1e-9) {
-          order.splice(i, j - i + 1, ...order.slice(i, j + 1).reverse())
-          improved = true
-        }
-      }
-    }
-  }
-  return order
-}
-
 export type Load = { pin: Pin | null; kg: number }
 const legKm = (a: Pin | null, b: Pin | null) => (a && b ? km(a, b) : 0)
 
@@ -294,48 +234,4 @@ export function splitTrips(start: Pin | null, stops: Load[], capacity: number): 
   cuts.push(n)
   for (let t = 0; t < cuts.length - 1; t++) for (let k = cuts[t]; k < cuts[t + 1]; k++) out[k] = t + 1
   return out
-}
-
-/** Total km of the stops in this order, split into trips as given (reloading at the start in between). */
-export function tripsKm(start: Pin | null, stops: Load[], trip: number[]) {
-  let total = 0
-  const last = Math.max(0, ...trip)
-  for (let t = 1; t <= last; t++) total += tripKm(start, stops.filter((_, i) => trip[i] === t), t < last)
-  return total
-}
-
-/**
- * Shortest-looking order when the scooter can carry only `capacity` kg a trip: tries the plain best
- * order, the current order and a sweep around the start, splits each into trips, tidies each trip,
- * and keeps the shortest. Returns indexes into `stops` and each one's trip number.
- */
-export function bestTrips(start: Pin | null, stops: Load[], capacity: number, current?: number[]) {
-  const n = stops.length
-  const idx = stops.map((_, i) => i)
-  const pins = (list: number[]) => list.map((i) => stops[i].pin!)
-  const candidates: number[][] = [bestOrder(start, pins(idx)).map((k) => idx[k]), current ?? idx]
-  if (start) {
-    const angle = (i: number) => Math.atan2(stops[i].pin!.lat - start.lat, stops[i].pin!.lng - start.lng)
-    const sweep = [...idx].sort((a, b) => angle(a) - angle(b))
-    // try the sweep starting at every stop so a trip never has to cross the start
-    for (let k = 0; k < n; k++) candidates.push([...sweep.slice(k), ...sweep.slice(0, k)])
-  }
-  let best = { order: candidates[0], trip: [] as number[], km: Infinity }
-  for (const cand of candidates) {
-    const trip = splitTrips(start, cand.map((i) => stops[i]), capacity)
-    // tidy each trip on its own
-    const order: number[] = []
-    const tidyTrip: number[] = []
-    const last = Math.max(0, ...trip)
-    for (let t = 1; t <= last; t++) {
-      const inTrip = cand.filter((_, k) => trip[k] === t)
-      const tidy = bestOrder(start, pins(inTrip)).map((k) => inTrip[k])
-      const pick = tripKm(start, tidy.map((i) => stops[i]), t < last) < tripKm(start, inTrip.map((i) => stops[i]), t < last) ? tidy : inTrip
-      order.push(...pick)
-      tidyTrip.push(...pick.map(() => t))
-    }
-    const total = tripsKm(start, order.map((i) => stops[i]), tidyTrip)
-    if (total < best.km - 1e-9) best = { order, trip: tidyTrip, km: total }
-  }
-  return best
 }
