@@ -236,7 +236,7 @@ export default function SubscriptionCheckout() {
                             : DAYS.filter((d) => d === dayOfWeek || s.includes(d)),
                         )
                       }
-                      className={`flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
+                      className={`flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-colors
                         ${
                           isSelected
                             ? 'bg-orange-500 text-cocoa'

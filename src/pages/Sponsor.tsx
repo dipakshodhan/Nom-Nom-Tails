@@ -173,7 +173,7 @@ export default function Sponsor() {
                     type="button"
                     onClick={(e) => setMeals(q.meals, e.currentTarget)}
                     aria-pressed={on}
-                    className={`rounded-2xl px-1 py-2.5 border-2 transition-all active:scale-95 ${
+                    className={`rounded-2xl px-1 py-2.5 border-2 transition-[color,background-color,border-color,transform] active:scale-95 ${
                       on ? 'bg-cocoa border-cocoa text-white -translate-y-0.5 shadow-lg shadow-cocoa/20' : 'bg-orange-50/60 border-orange-100 text-cocoa hover:border-orange-300'
                     }`}
                   >
@@ -365,7 +365,7 @@ function HowItWorks() {
 
 function FeederStory() {
   return (
-    <section aria-labelledby="feeders" className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-500 to-orange-400 text-cocoa p-5">
+    <section aria-labelledby="feeders" className="relative overflow-hidden rounded-3xl bg-orange-500 text-cocoa p-5">
       <span className="absolute -right-6 -bottom-8 text-[7rem] leading-none opacity-20 rotate-12 select-none" aria-hidden>
         <GiPawPrint />
       </span>

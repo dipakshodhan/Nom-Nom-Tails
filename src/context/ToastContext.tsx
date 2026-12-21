@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 function CartToast({ toast }: { toast: ToastState }) {
   return (
     <div
-      className={`fixed bottom-[calc(env(safe-area-inset-bottom)+9.5rem)] md:bottom-8 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out ${
+      className={`fixed bottom-[calc(env(safe-area-inset-bottom)+9.5rem)] md:bottom-8 left-1/2 -translate-x-1/2 z-50 transition-[transform,opacity] duration-300 ease-out ${
         toast.visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
       }`}
     >

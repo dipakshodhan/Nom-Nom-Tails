@@ -144,7 +144,7 @@ export default function Home() {
             placeholder="Search dishes…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-10 py-3 md:py-3.5 bg-white rounded-2xl border border-gray-100 shadow-sm text-sm md:text-base outline-none focus:border-orange-300 focus:ring-4 focus:ring-orange-100 transition-all"
+            className="w-full pl-10 pr-10 py-3 md:py-3.5 bg-white rounded-2xl border border-gray-100 shadow-sm text-sm md:text-base outline-none focus:border-orange-300 focus:ring-4 focus:ring-orange-100 transition-[border-color,box-shadow]"
           />
           {search && (
             <button

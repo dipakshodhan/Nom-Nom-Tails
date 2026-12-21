@@ -168,7 +168,7 @@ export default function DishDetail() {
                 : { icon: <GiPawHeart size={18} />, text: '5% feeds streeties' },
             ].map((p) => (
               <li key={p.text} className="flex flex-col items-center text-center gap-1.5 px-1.5">
-                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
+                <span className="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
                   {p.icon}
                 </span>
                 <span className="text-[11px] font-bold leading-tight text-cocoa">{p.text}</span>

@@ -190,7 +190,7 @@ function MemberImpact({ total, orders }: { total: number; orders: number }) {
       </div>
 
       <div className="flex items-center gap-3 mt-4">
-        <span className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 flex items-center justify-center text-2xl shadow-md shadow-black/10" aria-hidden>
+        <span className="w-12 h-12 rounded-2xl bg-orange-500 flex items-center justify-center text-2xl shadow-md shadow-black/10" aria-hidden>
           {tier.emoji}
         </span>
         <div className="flex-1 min-w-0">
@@ -272,7 +272,7 @@ function HowItWorks() {
       <ol className="mt-3 flex flex-col gap-3">
         {steps.map((s, i) => (
           <li key={s.title} className="flex items-center gap-3">
-            <span className="relative shrink-0 w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
+            <span className="relative shrink-0 w-11 h-11 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
               {s.icon}
               <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-cocoa text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
                 {i + 1}

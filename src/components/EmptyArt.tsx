@@ -20,7 +20,7 @@ export default function EmptyArt({ icon, className = '' }: { icon?: ReactNode; c
     <div className={`relative w-24 h-24 mx-auto mb-5 ${className}`} aria-hidden>
       <span className="absolute inset-0 rounded-full bg-orange-200 animate-ripple" />
       <span className="absolute inset-0 rounded-full bg-orange-200 animate-ripple [animation-delay:1.2s]" />
-      <span className="relative w-full h-full rounded-full bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-lg shadow-black/15 animate-float">
+      <span className="relative w-full h-full rounded-full bg-orange-500 text-white flex items-center justify-center shadow-lg shadow-black/15 animate-float">
         {icon}
       </span>
     </div>

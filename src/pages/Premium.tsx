@@ -160,7 +160,7 @@ export default function Premium() {
                   { icon: <FiAlertTriangle size={17} />, text: 'Allergy alerts' },
                 ].map((b) => (
                   <li key={b.text} className="flex flex-col items-center text-center gap-1.5 rounded-2xl bg-orange-50/70 py-2.5 px-1">
-                    <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
+                    <span className="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10" aria-hidden>
                       {b.icon}
                     </span>
                     <span className="text-[11px] font-bold leading-tight text-cocoa">{b.text}</span>

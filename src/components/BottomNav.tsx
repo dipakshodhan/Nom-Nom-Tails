@@ -25,7 +25,7 @@ export default function BottomNav() {
             <>
               <span className="relative flex items-center justify-center">
                 <span
-                  className={`absolute -inset-x-3 -inset-y-1 rounded-full bg-orange-100 transition-all duration-300 ease-[var(--ease-spring)] ${
+                  className={`absolute -inset-x-3 -inset-y-1 rounded-full bg-orange-100 transition-[transform,opacity] duration-300 ease-out ${
                     isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
                   }`}
                 />

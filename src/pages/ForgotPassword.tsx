@@ -36,7 +36,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
+    <div className="min-h-screen bg-cream flex flex-col">
       <div className="w-full max-w-sm mx-auto px-4 pt-8 pb-5">
         <BrandLogo className="h-10 w-auto mb-4 mx-auto" />
         <PageHero wide back="/login" eyebrow="No worries" title="Forgot password?" sub="We'll help you set a new one." art={<Puppy size={92} className="w-[78px] h-auto mb-1" />} />

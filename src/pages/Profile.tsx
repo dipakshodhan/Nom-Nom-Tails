@@ -135,7 +135,7 @@ export default function Profile() {
                 onClick={s.go}
                 className="group flex flex-col items-center gap-1.5 py-1 rounded-xl hover:bg-orange-50 transition-colors"
               >
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105">{s.icon}</div>
+                <div className="w-11 h-11 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-black/10 transition-transform duration-500 ease-[var(--ease-spring)] group-hover:-rotate-6 group-hover:scale-105">{s.icon}</div>
                 <span className="text-[11px] text-cocoa font-bold text-center leading-tight">{s.label}</span>
               </button>
             ))}

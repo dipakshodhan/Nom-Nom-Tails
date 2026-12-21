@@ -640,7 +640,7 @@ export default function Checkout() {
                         s.includes(dateStr) ? s.filter((d) => d !== dateStr) : hasTrial ? [dateStr] : [...s, dateStr].sort(),
                       )
                     }
-                    className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-all
+                    className={`relative flex items-center justify-center mx-auto my-0.5 w-9 h-9 rounded-full text-sm font-medium transition-colors
                         ${
                           selected
                             ? 'bg-orange-500 text-cocoa'
