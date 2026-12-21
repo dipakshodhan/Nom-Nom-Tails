@@ -13,7 +13,7 @@ import { newMonthBanner, newMonthCheck, newMonthState, nextMonth, saveNewMonthSt
 import { noteDrop } from './adminRunners.js'
 import { packedOn, photosOn, requirePacked, requirePhoto } from './adminPhotos.js'
 import { renderCfPackingPdf, renderCfProductionPdf } from '../sheetsPdf.js'
-import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, suggest, tripsFor } from '../communityRoutes.js'
+import { applyOrder, dayPlan, ensurePins, kitchenPin, monthKg, NO_KITCHEN, placeShopStop, saveKitchen, shopRunner, tripsFor } from '../communityRoutes.js'
 import { dayState, linkedOn, workBetween } from '../staffWork.js'
 
 /**
@@ -220,7 +220,7 @@ adminCommunityRouter.get('/community/routes', async (req, res) => {
   })
 })
 
-// Route planning: kitchen (start point), map pins, suggested order for a day, shop stops on routes.
+// Route planning: kitchen (start point), map pins, shop stops on routes.
 adminCommunityRouter.put('/community/kitchen', async (req, res) => {
   const b = parse(z.object({ mapUrl: z.union([z.literal(''), webLink]), capacityKg: z.number().min(1).max(2000).optional() }), req.body)
   const k = await saveKitchen(b.mapUrl, b.capacityKg)
@@ -228,11 +228,6 @@ adminCommunityRouter.put('/community/kitchen', async (req, res) => {
   ok(res, { mapUrl: k.mapUrl, set: !!kitchenPin(k), capacityKg: k.capacityKg })
 })
 adminCommunityRouter.post('/community/pins', async (_req, res) => ok(res, await ensurePins()))
-adminCommunityRouter.get('/community/routes/:id/suggest', async (req, res) => {
-  const routeId = req.params.id === 'none' ? null : req.params.id
-  if (routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [routeId]))) throw notFound('Route not found')
-  ok(res, await suggest(routeId, qDate(req, addDays(todayIST(), 1))))
-})
 adminCommunityRouter.put('/community/routes/:id/order', async (req, res) => {
   const b = parse(z.object({ date, keys: z.array(z.string().max(80)).max(1000) }), req.body)
   const routeId = req.params.id === 'none' ? null : req.params.id
@@ -250,7 +245,7 @@ adminCommunityRouter.put('/community/routes/:id/order', async (req, res) => {
 })
 adminCommunityRouter.put('/community/shop-stops', async (req, res) => {
   const b = parse(z.object({ date, kind: z.enum(['order', 'subscription']), id: z.string().max(80), routeId: z.string().nullable() }), req.body)
-  if (!(await placeShopStop(b.date, b.kind, b.id, b.routeId))) throw badRequest('Pick a route')
+  if (!(await placeShopStop(b.kind, b.id, b.routeId))) throw badRequest('Pick a route')
   noContent(res)
 })
 

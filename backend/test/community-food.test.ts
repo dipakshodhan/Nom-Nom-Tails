@@ -445,7 +445,7 @@ describe('stopping, switching off and "no runner"', () => {
   })
 })
 
-describe('route planning: pins, best order, shop deliveries, inactive months', () => {
+describe('route planning: pins, scooter trips, shop deliveries, inactive months', () => {
   test('map links give pins; only Google Maps hosts are followed; short links are followed to the place', async () => {
     const geo = await import('../src/geo.js')
     assert.deepEqual(geo.pinFromText('https://www.google.com/maps/place/Hebbal/@13.0358,77.597,17z/data=!3d13.0361!4d77.5972'), { lat: 13.0361, lng: 77.5972 })
@@ -499,12 +499,7 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', busy as any), geo.PinRetryLater)
     await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', (async () => new Response('', { status: 429 })) as any), geo.PinRetryLater)
     await assert.rejects(geo.resolvePin('https://maps.app.goo.gl/x', (async () => { throw new TypeError('fetch failed') }) as any), geo.PinRetryLater)
-    // Best order beats a zig-zag.
     const start = { lat: 13.0, lng: 77.6 }
-    const zig = [{ lat: 13.04, lng: 77.6 }, { lat: 13.01, lng: 77.6 }, { lat: 13.03, lng: 77.6 }, { lat: 13.02, lng: 77.6 }]
-    const order = geo.bestOrder(start, zig)
-    assert.deepEqual(order, [1, 3, 2, 0])
-    assert.ok(geo.pathKm(start, order.map((i) => zig[i])) < geo.pathKm(start, zig))
     // Scooter trips: 150 kg on a 120 kg scooter needs two trips; dropping the near one first and
     // reloading is shorter than carrying the first two out together.
     const line = [{ pin: { lat: 13.01, lng: 77.6 }, kg: 50 }, { pin: { lat: 13.02, lng: 77.6 }, kg: 50 }, { pin: { lat: 13.03, lng: 77.6 }, kg: 50 }]
@@ -512,9 +507,6 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.deepEqual(geo.splitTrips(start, line, 200), [1, 1, 1])
     // A drop heavier than the scooter gets a trip of its own.
     assert.deepEqual(geo.splitTrips(start, [{ pin: line[0].pin, kg: 150 }, line[1]], 120), [1, 2])
-    const t = geo.bestTrips(start, [line[2], line[0], line[1]], 120)
-    assert.deepEqual(t.order.map((i) => [line[2], line[0], line[1]][i].pin.lat), [13.01, 13.02, 13.03])
-    assert.equal(Math.max(...t.trip), 2)
   })
 
   test('map pins: one lookup per shared link; a busy Google leaves the drop to try again', async () => {
@@ -547,7 +539,7 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     assert.deepEqual([again.checked, again.found, calls], [1, 1, 3])
   })
 
-  test('suggest uses only drops with food that day; applying keeps the other drops in their places; shop orders join the nearest route', async () => {
+  test('route order is set by hand and keeps drops with no food in their places; shop orders wait off-route until placed', async () => {
     const day = addDays(today, 2)
     const ra = (await request(app).post('/api/admin/community/routes').set(owner()).send({ name: 'Plan A', defaultRunnerId: id.prem })).body.data.id
     const rb = (await request(app).post('/api/admin/community/routes').set(owner()).send({ name: 'Plan B' })).body.data.id
@@ -567,7 +559,7 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     await request(app).put('/api/admin/community/kitchen').set(owner()).send({ mapUrl: 'https://maps.google.com/?q=13.0,77.6' }).expect(200)
     const pins = (await request(app).post('/api/admin/community/pins').set(owner())).body.data
     assert.equal(pins.found, 5)
-    // A shop order for the day near "Mid": it goes on Plan A, right after Mid.
+    // A shop order for the day: it stays off every route until the owner places it.
     const u = (await pool.query(`INSERT INTO users (name, email, password_hash, role) VALUES ('Shop Buyer', 'buyer@example.com', 'x', 'CUSTOMER') RETURNING id`)).rows[0].id
     const order = (await pool.query(
       `INSERT INTO orders (user_id, delivery_date, address, total_amount, paid_amount, payment_status, status) VALUES ($1, $2, $3, 25000, 0, 'UNSETTLED', 'CONFIRMED') RETURNING id`,
@@ -577,20 +569,19 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     const r = (await request(app).get(`/api/admin/community/routes?date=${day}`).set(owner())).body.data
     assert.equal(r.kitchen.set, true)
     const shop = r.shop.find((x: any) => x.id === order)
-    assert.equal(shop.routeId, ra)
+    assert.equal(shop.routeId, null)
     assert.equal(shop.placed, false)
     assert.equal(r.spots.find((s: any) => s.id === none).monthKg, 0) // inactive this month
     assert.equal(r.spots.find((s: any) => s.id === far).pinned, true)
 
-    const s = (await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).body.data
-    assert.deepEqual(s.stops.map((x: any) => x.name), ['Near', 'Mid', 'Shop Buyer', 'Far'])
-    assert.ok(s.kmSuggested < s.kmNow)
-    await request(app).put(`/api/admin/community/routes/${ra}/order`).set(owner()).send({ date: day, keys: s.stops.map((x: any) => x.key) }).expect(204)
+    // The owner sets Plan A's order by hand, with the shop stop right after Mid.
+    await request(app).put(`/api/admin/community/routes/${ra}/order`).set(owner()).send({ date: day, keys: [near, mid, `order:${order}`, far] }).expect(204)
     const order2 = (await pool.query('SELECT name FROM cf_spots WHERE route_id = $1 ORDER BY drop_order', [ra])).rows.map((x) => x.name)
     assert.deepEqual(order2, ['Near', 'Nothing today', 'Mid', 'Far']) // "Nothing today" kept its place
-    const again = (await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).body.data
-    assert.equal(again.kmSuggested, again.kmNow)
-    assert.deepEqual(again.stops.map((x: any) => x.was), [1, 2, 3, 4])
+    const placedNow = (await request(app).get(`/api/admin/community/routes?date=${day}`).set(owner())).body.data.shop.find((x: any) => x.id === order)
+    assert.deepEqual([placedNow.routeId, placedNow.placed], [ra, true])
+    // The route optimiser is gone.
+    assert.equal((await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).status, 404)
 
     // The runner of Plan A sees the shop stop and can mark it delivered. Runners never handle money:
     // they see only that something is still to pay (no amount), and can't record a payment.
@@ -616,25 +607,31 @@ describe('route planning: pins, best order, shop deliveries, inactive months', (
     const moved = (await request(app).get(`/api/admin/community/routes?date=${day}`).set(owner())).body.data.shop.find((x: any) => x.id === order)
     assert.equal(moved.routeId, rb)
     assert.equal(moved.placed, true)
+    // The pick is kept for that customer: their next order, another day, goes on Plan B too.
+    const day2 = addDays(day, 1)
+    const order3 = (await pool.query(
+      `INSERT INTO orders (user_id, delivery_date, address, total_amount, paid_amount, payment_status, status) VALUES ($1, $2, $3, 25000, 25000, 'SETTLED', 'CONFIRMED') RETURNING id`,
+      [u, day2, { line1: '1 Main Rd', city: 'Bengaluru', pin: '560024', phone: '9000000002', lat: 13.031, lng: 77.6 }],
+    )).rows[0].id
+    const next = (await request(app).get(`/api/admin/community/routes?date=${day2}`).set(owner())).body.data.shop.find((x: any) => x.id === order3)
+    assert.deepEqual([next.routeId, next.placed], [rb, true])
+    // Put back on Plan A after Mid by the route order: it stays right after Mid on later days.
+    await request(app).put(`/api/admin/community/routes/${ra}/order`).set(owner()).send({ date: day2, keys: [near, mid, `order:${order3}`, far] }).expect(204)
+    const back = (await request(app).get(`/api/admin/community/routes?date=${day2}`).set(owner())).body.data
+    const b3 = back.shop.find((x: any) => x.id === order3)
+    assert.equal(b3.routeId, ra)
+    assert.ok(b3.pos > back.spots.find((x: any) => x.id === mid).dropOrder && b3.pos < back.spots.find((x: any) => x.id === far).dropOrder)
     assert.ok(other)
     // A small scooter (4 kg a trip) splits Plan A's 6 kg into two trips with a reload in between.
     const k4 = await request(app).put('/api/admin/community/kitchen').set(owner()).send({ mapUrl: 'https://maps.google.com/?q=13.0,77.6', capacityKg: 4 })
     assert.equal(k4.body.data.capacityKg, 4)
     assert.equal(k4.body.data.set, true)
-    const small = (await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(owner())).body.data
-    assert.equal(small.capacityKg, 4)
-    assert.equal(small.totalKg, 6)
-    assert.equal(small.trips.length, 2)
-    assert.ok(small.trips.every((x: any) => x.kg <= 4))
-    assert.ok(small.kmSuggested > again.kmSuggested) // the reload is counted
     const packed = (await request(app).get(`/api/admin/community/packing?date=${day}`).set(owner())).body.data
     assert.equal(packed.capacityKg, 4)
     const planA = packed.drops.filter((x: any) => x.routeId === ra)
     assert.equal(Math.max(...planA.map((x: any) => x.trip)), 2)
     for (const tr of [1, 2]) assert.ok(planA.filter((x: any) => x.trip === tr).reduce((n: number, x: any) => n + x.kg, 0) <= 4)
     assert.equal((await request(app).get(`/api/admin/community/packing.pdf?date=${day}`).set(owner())).status, 200)
-    // Staff can't plan routes.
-    assert.equal((await request(app).get(`/api/admin/community/routes/${ra}/suggest?date=${day}`).set(auth(t.prem))).status, 403)
   })
 })
 
