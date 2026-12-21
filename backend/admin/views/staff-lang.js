@@ -202,6 +202,22 @@ const W = {
   g_cook1: ['Tap Start cooking when you start.', 'खाना बनाना शुरू करते समय "शुरू करें" दबाएँ।', 'ಅಡುಗೆ ಶುರು ಮಾಡುವಾಗ "ಶುರು ಮಾಡಿ" ಒತ್ತಿ.'],
   g_cook2: ['Every pot gets the same things, in the amounts shown.', 'हर बर्तन में यही चीज़ें, इतनी ही मात्रा में डालें।', 'ಪ್ರತಿ ಪಾತ್ರೆಗೆ ಇದೇ ವಸ್ತುಗಳು, ತೋರಿಸಿದಷ್ಟು ಹಾಕಿ.'],
   g_cook3: ['When a pot is cooked, tap Pot done.', 'बर्तन पक जाए तो "बर्तन हो गया" दबाएँ।', 'ಪಾತ್ರೆ ಬೆಂದ ಮೇಲೆ "ಪಾತ್ರೆ ಮುಗಿಯಿತು" ಒತ್ತಿ.'],
+  // one screen per route (2026-12-21): 1 pack, 2 deliver; one button for photo + delivered
+  packDeliver: ['Pack & deliver', 'पैक और डिलीवरी', 'ಪ್ಯಾಕ್ ಮತ್ತು ಡೆಲಿವರಿ'],
+  step1Pack: ['Pack the bags', 'थैले पैक करें', 'ಚೀಲ ಪ್ಯಾಕ್ ಮಾಡಿ'],
+  step2Go: ['Deliver', 'डिलीवर करें', 'ಡೆಲಿವರಿ ಮಾಡಿ'],
+  tapBag: ['Tap a bag when it is packed.', 'थैला पैक हो जाए तो उसे दबाएँ।', 'ಚೀಲ ಪ್ಯಾಕ್ ಆದ ಮೇಲೆ ಅದನ್ನು ಒತ್ತಿ.'],
+  lockedGo: ['Opens when every bag is packed', 'सारे थैले पैक होने पर खुलेगा', 'ಎಲ್ಲಾ ಚೀಲ ಪ್ಯಾಕ್ ಆದಾಗ ತೆರೆಯುತ್ತದೆ'],
+  routePackedGo: ['Every bag is packed. The runner can go.', 'सारे थैले पैक हो गए। रनर जा सकता है।', 'ಎಲ್ಲಾ ಚೀಲ ಪ್ಯಾಕ್ ಆಯಿತು. ರನ್ನರ್ ಹೋಗಬಹುದು.'],
+  packedShort: ['packed', 'पैक', 'ಪ್ಯಾಕ್'],
+  photoDone: ['Photo & Delivered', 'फ़ोटो और डिलीवर', 'ಫೋಟೋ ಮತ್ತು ಡೆಲಿವರಿ'],
+  photoDoneNote: ['Put the food down and take its photo. That is all.', 'खाना रखें और उसकी फ़ोटो खींचें। बस।', 'ಊಟ ಇಟ್ಟು ಅದರ ಫೋಟೋ ತೆಗೆಯಿರಿ. ಅಷ್ಟೇ.'],
+  send: ['Send', 'भेजें', 'ಕಳುಹಿಸಿ'],
+  settings: ['Language, sound and my days', 'भाषा, आवाज़ और मेरे दिन', 'ಭಾಷೆ, ಧ್ವನಿ ಮತ್ತು ನನ್ನ ದಿನಗಳು'],
+  g_f1: ['Pick your route at the top.', 'ऊपर अपना रूट चुनें।', 'ಮೇಲೆ ನಿಮ್ಮ ರೂಟ್ ಆರಿಸಿ.'],
+  g_f2: ['Step 1: pack each bag and tap it. Step 2 opens when all bags are packed.', 'पहला: हर थैला पैक करें और उसे दबाएँ। सारे थैले पैक होने पर दूसरा खुलेगा।', 'ಹಂತ 1: ಪ್ರತಿ ಚೀಲ ಪ್ಯಾಕ್ ಮಾಡಿ ಅದನ್ನು ಒತ್ತಿ. ಎಲ್ಲಾ ಪ್ಯಾಕ್ ಆದಾಗ ಹಂತ 2 ತೆರೆಯುತ್ತದೆ.'],
+  g_f3: ['Step 2: tap Map to find the place. Tap Call if you cannot find it.', 'दूसरा: जगह ढूँढने के लिए मैप दबाएँ। न मिले तो कॉल दबाएँ।', 'ಹಂತ 2: ಸ್ಥಳ ಹುಡುಕಲು ಮ್ಯಾಪ್ ಒತ್ತಿ. ಸಿಗದಿದ್ದರೆ ಕಾಲ್ ಒತ್ತಿ.'],
+  g_f4: ['Put the food down. Tap the green Photo & Delivered button and take the photo. The next stop opens by itself.', 'खाना रखें। हरा "फ़ोटो और डिलीवर" दबाकर फ़ोटो खींचें। अगला स्टॉप अपने आप खुलेगा।', 'ಊಟ ಇಡಿ. ಹಸಿರು "ಫೋಟೋ ಮತ್ತು ಡೆಲಿವರಿ" ಒತ್ತಿ ಫೋಟೋ ತೆಗೆಯಿರಿ. ಮುಂದಿನ ಸ್ಟಾಪ್ ತಾನಾಗಿ ತೆರೆಯುತ್ತದೆ.'],
 }
 const IDX = { en: 0, hi: 1, kn: 2 }
 
