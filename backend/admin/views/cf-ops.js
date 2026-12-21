@@ -7,9 +7,21 @@ let packDate = ''
 let routeFilter = 'all'
 let assigning = false
 
+let dayTimer = null
+/** A kitchen screen left open past midnight moves to the new day by itself (checked once a minute). */
+function followToday(date) {
+  clearInterval(dayTimer)
+  const page = location.hash
+  dayTimer = setInterval(() => {
+    if (location.hash !== page) return clearInterval(dayTimer)
+    if (todayIST() !== date) refresh()
+  }, 60_000)
+}
+
 export async function cfProduction() {
   // Always today's cooking (Dipak 2026-12-21): no other day to pick, and it moves on by itself after midnight.
   const p = await api(`/admin/community/production?date=${todayIST()}`)
+  followToday(p.date)
   if (simpleOn()) return productionSimple(p, refresh, [`/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`])
   const lockBtn = p.locked
     ? isOwner() ? `<button class="ghost" id="unlock">Unlock production</button>` : ''
