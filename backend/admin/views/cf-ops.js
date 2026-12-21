@@ -3,20 +3,18 @@ import { api, ask, bindDatePicker, rupees, bindSharePdf, contactButtons, datePic
 import { kg, qty } from './cf-lib.js'
 import { bindPhotoThumbs, bindViewSwitch, packingSimple, photoThumb, productionSimple, simpleOn, viewSwitch } from './simple.js'
 
-let prodDate = ''
 let packDate = ''
 let routeFilter = 'all'
 let assigning = false
 
 export async function cfProduction() {
-  prodDate ||= todayIST()
-  const p = await api(`/admin/community/production?date=${prodDate}`)
-  if (simpleOn()) return productionSimple(p, (d) => { prodDate = d; refresh() }, [`/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`])
+  // Always today's cooking (Dipak 2026-12-21): no other day to pick, and it moves on by itself after midnight.
+  const p = await api(`/admin/community/production?date=${todayIST()}`)
+  if (simpleOn()) return productionSimple(p, refresh, [`/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`])
   const lockBtn = p.locked
     ? isOwner() ? `<button class="ghost" id="unlock">Unlock production</button>` : ''
     : `<button class="primary" id="lock" style="width:100%">Lock ${esc(fmtDay(p.date))} production</button>`
-  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks for one day. All items cook together, split into the vessels.', viewSwitch() + sharePdfButton('share-pdf'))}
-    ${datePicker('pdate', p.date)}
+  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks today. All items cook together, split into the vessels.', viewSwitch() + sharePdfButton('share-pdf'))}
     ${p.total ? `<div class="stats">
       ${stat('Total to cook', kg(p.total), plural(p.drops, 'drop'), 'hot')}
       ${stat('Vessels', `${p.vessels.count} × ${num1(p.vessels.kgEach)} kg`, `of ${p.vessels.capacityKg} kg each`)}
@@ -40,8 +38,7 @@ export async function cfProduction() {
     <details class="card" style="margin-top:14px"><summary><b>Recipe by item</b> <span class="muted">(for checking)</span></summary>
       ${p.items.map((i) => `<h3 style="margin-top:12px">${esc(i.name)} · ${num1(i.kg)} kg</h3><table class="rows">${i.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${qty(l.qty, l.unit)}</td></tr>`).join('')}</table>`).join('')}
     </details>`
-    : empty('Nothing to cook for this day.', 'bowl')}`
-  bindDatePicker('pdate', p.date, (d) => { prodDate = d; refresh() })
+    : empty('Nothing to cook today.', 'bowl')}`
   bindViewSwitch()
   bindSharePdf('share-pdf', `/admin/community/production.pdf?date=${p.date}`, `community-production-${p.date}.pdf`, `Production ${p.date}`)
   const lock = (locked) => save(() => api('/admin/community/production/lock', { method: 'POST', body: { date: p.date, locked } }), locked ? 'Production locked' : 'Unlocked')
