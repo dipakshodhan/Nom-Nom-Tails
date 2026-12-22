@@ -523,7 +523,6 @@ export function productionSimple(p, setDate, pdf) {
   const potsDone = pots.filter((i) => tk.has(i)).length
   const pieces = p.items?.reduce((n, i) => n + (i.pieces || 0), 0)
   view().innerHTML = `${head('🔥', t('cooking'), t('community'), 'cf', { guide: 'cook' })}
-    ${dayButtons(p.date, 'today')}
     ${p.total ? `
       <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b><span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg</span></div>
       ${p.lateChanges.length ? `<div class="s-alert"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changedAfterStart'))}</b><span>${p.lateChanges.map((c) => `${esc(c.spot)} ${esc(c.summary)}`).join(' · ')}</span></div></div>` : ''}
