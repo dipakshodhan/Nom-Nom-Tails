@@ -45,7 +45,7 @@ export default function NotificationSettings() {
                 <p className="text-sm font-semibold text-gray-800">{o.label}</p>
                 <p className="text-xs text-gray-400 mt-0.5">{o.description}</p>
               </div>
-              <Toggle enabled={prefs[o.key]} onChange={() => toggle(o.key)} />
+              <Toggle label={o.label} enabled={prefs[o.key]} onChange={() => toggle(o.key)} />
             </div>
           ))}
         </div>

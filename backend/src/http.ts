@@ -71,6 +71,15 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(413).json({ error: { message: 'File is too large (max 5 MB).' } })
     return
   }
+  // A broken link (%E0), a too large body or a character the database can't store: the request is wrong, not the server.
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: { message: 'That is too much to send at once.' } })
+    return
+  }
+  if (err?.code === '22021' || err?.code === '22008' || (err?.status >= 400 && err?.status < 500)) {
+    res.status(400).json({ error: { message: 'Invalid request' } })
+    return
+  }
   console.error(err)
   res.status(500).json({ error: { message: 'Something went wrong on our side. Please try again.' } })
 }

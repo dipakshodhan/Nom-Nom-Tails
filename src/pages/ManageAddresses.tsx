@@ -116,10 +116,10 @@ export default function ManageAddresses() {
                       {type.icon} {type.label}
                     </span>
                     <div className="flex items-center gap-3">
-                      <button onClick={() => startEdit(a)} className="flex items-center gap-1 text-xs text-blue-500 font-medium hover:underline">
+                      <button onClick={() => startEdit(a)} className="flex items-center gap-1 -my-2 py-2 px-1 text-xs text-blue-500 font-medium hover:underline">
                         <FiEdit2 size={11} /> Edit
                       </button>
-                      <button onClick={() => removeAddress(a.id)} className="text-gray-300 hover:text-red-400 transition-colors">
+                      <button onClick={() => removeAddress(a.id)} aria-label="Remove address" className="p-2.5 -m-2.5 text-gray-400 hover:text-red-400 transition-colors">
                         <FiTrash2 size={14} />
                       </button>
                     </div>

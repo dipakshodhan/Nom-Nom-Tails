@@ -155,6 +155,11 @@ describe('super admin', () => {
       '/community/dashboard', '/staff', '/users/x', '/subscriptions']) {
       assert.equal(await get(path), 403, path)
     }
+    // Planning only: the money a customer brought forward is for owners.
+    await pool.query(`INSERT INTO cf_accounts (name, opening_balance_paise, opening_month) VALUES ('Asha', 12300, '2026-12')`)
+    const opening = async (who: string) => (await request(app).get('/api/admin/community/feeders').set(auth(who))).body.data.accounts[0].openingBalancePaise
+    assert.equal(await opening(tok), undefined)
+    assert.equal(await opening(t.dipak), 12300)
     // Can add a supplier; can't make logins.
     assert.equal((await request(app).post('/api/admin/suppliers').set(auth(tok)).send({ name: 'Chicken Mart' })).status < 300, true)
     assert.equal((await request(app).post('/api/admin/staff').set(auth(tok)).send({ name: 'X', email: 'x@example.com', password: 'xxxxxxxx', access: ['manager'] })).status, 403)

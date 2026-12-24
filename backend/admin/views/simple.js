@@ -140,6 +140,7 @@ export function showGuide(kind) {
   d.querySelector('[data-g="ok"]').onclick = () => d.close()
   d.addEventListener('close', () => { try { speechSynthesis.cancel() } catch {} }, { once: true })
   d.showModal()
+  d.scrollTop = 0 // the browser focuses the button at the bottom, which hid the first steps on short phones
   try { localStorage.setItem(`nnt_help_${kind}`, '1') } catch {}
 }
 /** The help button, the 🔊 buttons, and the guide by itself the first time this phone opens the page. */

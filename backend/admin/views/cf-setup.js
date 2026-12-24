@@ -1,5 +1,5 @@
 // Community food: recipes & costs (items, ingredients, vessels, reminder message) and the dashboard.
-import { api, barChart, esc, fmtDay, icon, openForm, pageHead, refresh, save, stat, view } from '../lib.js'
+import { api, barChart, esc, fmtDay, icon, isOwner, openForm, pageHead, refresh, save, stat, view } from '../lib.js'
 import { bindMonthPicker, curMonth, dialogForm, kg, money, monthLabel, monthPicker, num, qty, shortMonth, toPaise, val } from './cf-lib.js'
 
 export async function cfRecipes() {
@@ -21,7 +21,7 @@ export async function cfRecipes() {
         <table class="rows"><tr><td>Vessels</td><td class="num">${r.settings.vessels.count} × up to ${num(r.settings.vessels.capacityKg)} kg</td></tr>
           <tr><td>Packaging per kg</td><td class="num">${money(oc.packagingPaise)}</td></tr><tr><td>Firewood per kg</td><td class="num">${money(oc.fuelPaise)}</td></tr>
           <tr><td>Other costs per kg</td><td class="num">${money(oc.miscPaise)}</td></tr></table>
-        <div class="item-actions"><button class="small ghost" id="kset">Edit kitchen settings</button><button class="small ghost" id="rem">${icon('message')} Edit reminder message</button></div>
+        ${isOwner() ? `<div class="item-actions"><button class="small ghost" id="kset">Edit kitchen settings</button><button class="small ghost" id="rem">${icon('message')} Edit reminder message</button></div>` : ''}
         <h2>Quick calculator</h2>
         <div class="row-2"><label>Item<select id="calc-item">${r.items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('')}</select></label><label>Kg<input id="calc-kg" type="number" min="0" step="0.5" value="10" inputmode="decimal"></label></div>
         <table class="rows" id="calc-out"></table></div>
@@ -37,6 +37,7 @@ export async function cfRecipes() {
   view().querySelectorAll('[data-item]').forEach((b) => (b.onclick = () => itemForm(r, r.items.find((i) => i.id === b.dataset.item))))
   view().querySelectorAll('[data-ing]').forEach((b) => (b.onclick = () => ingredientForm(r.ingredients.find((g) => g.id === b.dataset.ing))))
   document.getElementById('adding').onclick = () => ingredientForm()
+  if (!isOwner()) return
   document.getElementById('kset').onclick = async () => {
     const v = await openForm('Kitchen settings', [
       { name: 'count', label: 'Vessels used each day', type: 'number', value: r.settings.vessels.count },

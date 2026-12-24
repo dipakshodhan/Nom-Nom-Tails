@@ -239,6 +239,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .stack td { border: 0; padding: 4px 0; }
   .stack td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 800; color: var(--muted); }
   .stack td:empty { display: none; }
+  .stack td.dish-btns { display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; }
   .stack td.num { text-align: left; }
 }
 
@@ -661,7 +662,8 @@ td a[data-edit]:hover { text-decoration: underline; }
 @media (max-width: 700px) { .pay-table { display: none; } .pay-cards { display: grid; } }
 .spot { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
 .spot-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.route-list .drop-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.route-list .drop-row { display: grid; overflow-wrap: anywhere; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dish-btns { white-space: nowrap; }
 .route-list .drop-row:last-child { border-bottom: 0; }
 .route-list .drop-row select { width: auto; min-height: 34px; padding: 4px 8px; font-size: 13px; }
 .route-list .ord { font-weight: 800; color: var(--muted); text-align: center; }

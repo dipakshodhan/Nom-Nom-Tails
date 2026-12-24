@@ -145,6 +145,7 @@ export default function PetProfile() {
               autoFocus
               value={pet.name}
               onChange={(e) => setPet({ ...pet, name: e.target.value })}
+              aria-label="Your furbaby's name"
               placeholder="e.g. Bruno"
               maxLength={60}
               className="w-full px-4 py-3.5 bg-white border border-gray-200 rounded-2xl text-lg font-semibold outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"

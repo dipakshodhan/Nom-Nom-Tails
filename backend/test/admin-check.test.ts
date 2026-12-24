@@ -184,3 +184,19 @@ describe("the customer's phone shows even when the account has none", () => {
     assert.equal(cal.lapsed.length, 0)
   })
 })
+
+describe('odd requests get a clear answer, not a server error', () => {
+  test('no order further ahead than two months', async () => {
+    const book = (deliveryDate: string) =>
+      request(app).post('/api/customer/orders').set(auth(bob)).send({ items: [{ dishId: bowl, quantity: 1 }], deliveryDate, addressId: bobAddress })
+    assert.equal((await book(addDays(today, 61))).status, 400)
+    assert.equal((await book('2099-01-01')).status, 400)
+    assert.ok((await book(addDays(today, 60))).status < 300)
+  })
+
+  test('bad links, null characters and huge messages are 4xx', async () => {
+    assert.equal((await request(app).get('/api/products/%E0%A4%A')).status, 400)
+    assert.equal((await request(app).get('/api/products/a%00b')).status, 400)
+    assert.equal((await request(app).post('/api/auth/login').send({ email: 'x'.repeat(1_200_000), password: 'x' })).status, 413)
+  })
+})

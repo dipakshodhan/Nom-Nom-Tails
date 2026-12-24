@@ -27,6 +27,8 @@ import MealsTicker from '../components/MealsTicker'
 
 /** Orders placed before midnight (India time) are delivered from the next day. */
 const MIN_LEAD_DAYS = 1
+/** Same limit as the server (MAX_DAYS_AHEAD in routes/customer.ts). */
+const MAX_DAYS_AHEAD = 60
 /** Today in India (IST), as a local-midnight Date, so the calendar's cut-off is the same everywhere. */
 function todayInIndia() {
   const [y, m, d] = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10).split('-').map(Number)
@@ -106,7 +108,7 @@ export default function Checkout() {
       return {
         date,
         dateStr: toDateString(date),
-        isPast: daysAway < MIN_LEAD_DAYS,
+        isClosed: daysAway < MIN_LEAD_DAYS || daysAway > MAX_DAYS_AHEAD,
         isToday: daysAway === 0,
       }
     })
@@ -625,10 +627,10 @@ export default function Checkout() {
             <div key={wi} className="grid grid-cols-7">
               {week.map((cell, ci) => {
                 if (!cell) return <div key={ci} />
-                const { date, dateStr, isPast } = cell
+                const { date, dateStr, isClosed } = cell
                 const selected = selections.includes(dateStr)
-                const full = !isPast && soldOut(dateStr)
-                const disabled = isPast || full
+                const full = !isClosed && soldOut(dateStr)
+                const disabled = isClosed || full
                 return (
                   <button
                     key={ci}
@@ -760,6 +762,7 @@ export default function Checkout() {
                 setCouponError('')
               }}
               onKeyDown={(e) => e.key === 'Enter' && applyCoupon()}
+              aria-label="Coupon code"
               placeholder="Enter code"
               maxLength={30}
               autoCapitalize="characters"
