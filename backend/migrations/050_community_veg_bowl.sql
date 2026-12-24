@@ -3,7 +3,12 @@
 ALTER TABLE cf_items ADD COLUMN IF NOT EXISTS batch_kg NUMERIC(10, 3) CHECK (batch_kg > 0);
 ALTER TABLE cf_items ADD COLUMN IF NOT EXISTS cook_note TEXT NOT NULL DEFAULT '';
 
+-- The first four are already there unless renamed in the admin: listed so the recipe never loses a line.
 INSERT INTO cf_ingredients (name, unit, cost_paise, buy_days, track_stock, sort) VALUES
+  ('Water', 'L', 0, 0, FALSE, 1),
+  ('Broken rice', 'kg', 3800, 5, TRUE, 6),
+  ('Ration rice', 'kg', 2500, 5, TRUE, 7),
+  ('Turmeric powder', 'tbsp', 300, 5, TRUE, 8),
   ('Masoor dal', 'kg', 12000, 5, TRUE, 20),
   ('Pumpkin', 'kg', 8000, 2, TRUE, 21),
   ('Carrot', 'kg', 8000, 2, TRUE, 22),
