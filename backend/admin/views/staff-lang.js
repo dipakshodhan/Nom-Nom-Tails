@@ -86,6 +86,8 @@ const W = {
   potsDone: ['pots done', 'बर्तन हो गए', 'ಪಾತ್ರೆ ಮುಗಿದಿದೆ'],
   pot: ['Pot {x}', 'बर्तन {x}', 'ಪಾತ್ರೆ {x}'],
   kgFood: ['{x} kg food', '{x} kg खाना', '{x} kg ಊಟ'],
+  cookAlone: ['Cook separately', 'अलग से पकाएँ', 'ಬೇರೆಯಾಗಿ ಬೇಯಿಸಿ'],
+  notWithChicken: ['Do not mix with the chicken pots', 'चिकन वाले बर्तनों में न मिलाएँ', 'ಚಿಕನ್ ಪಾತ್ರೆಗಳ ಜೊತೆ ಬೆರೆಸಬೇಡಿ'],
   potDone: ['Pot done', 'बर्तन हो गया', 'ಪಾತ್ರೆ ಮುಗಿಯಿತು'],
   notDone: ['Not done', 'नहीं हुआ', 'ಆಗಿಲ್ಲ'],
   wholeDay: ['Whole day total', 'पूरे दिन का कुल', 'ಇಡೀ ದಿನದ ಒಟ್ಟು'],
@@ -235,7 +237,7 @@ const FOOD = [
   [/spinach|palak/, 'पालक', 'ಪಾಲಕ್ ಸೊಪ್ಪು'], [/beans/, 'बीन्स', 'ಬೀನ್ಸ್'], [/sweet potato/, 'शकरकंद', 'ಗೆಣಸು'], [/potato/, 'आलू', 'ಆಲೂಗಡ್ಡೆ'],
   [/turmeric|haldi/, 'हल्दी', 'ಅರಿಶಿನ'], [/salt/, 'नमक', 'ಉಪ್ಪು'], [/oil/, 'तेल', 'ಎಣ್ಣೆ'], [/ghee/, 'घी', 'ತುಪ್ಪ'],
   [/curd/, 'दही', 'ಮೊಸರು'], [/milk/, 'दूध', 'ಹಾಲು'], [/ragi/, 'रागी', 'ರಾಗಿ'], [/oats/, 'ओट्स', 'ಓಟ್ಸ್'], [/dal|lentil/, 'दाल', 'ಬೇಳೆ'],
-  [/vegetable|veggies/, 'सब्ज़ी', 'ತರಕಾರಿ'],
+  [/vegetable|veggies/, 'सब्ज़ी', 'ತರಕಾರಿ'], [/^veg\b/, 'वेज', 'ವೆಜ್'],
 ]
 /** "Boneless chicken" → "चिकन" in Hindi; '' in English or when no word is known. */
 export function foodWord(name) {

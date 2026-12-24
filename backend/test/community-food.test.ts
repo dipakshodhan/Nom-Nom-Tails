@@ -693,6 +693,50 @@ describe('full check (2026-12-16): edits keep what they leave out, amounts, date
   })
 })
 
+describe('Veg Bowl: cooked on its own, never in the chicken vessels', () => {
+  const day = addDays(today, 45)
+  const production = async (d: string) => (await request(app).get(`/api/admin/community/production?date=${d}`).set(auth(t.cook))).body.data
+  test('own batches, chicken vessels unchanged, both count in the day total and the bill price', async () => {
+    const before = await production(day)
+    assert.deepEqual(before.separate, [])
+    const veg = (await items()).find((i) => i.shortName === 'Veg')
+    assert.equal(veg.pricePaise, 6250)
+    const s = await request(app).post('/api/admin/community/spots').set(owner()).send({
+      name: 'Veg spot', itemId: veg.id, pricePaise: veg.pricePaise, schedule: { startDate: day, rules: [{ kind: 'DAILY', kg: 3 }] },
+    })
+    assert.equal(s.status, 201, JSON.stringify(s.body))
+    const p = await production(day)
+    assert.equal(p.total, cf.r2(before.total + 3))
+    assert.deepEqual(p.vessels, before.vessels)
+    assert.equal(p.separate.length, 1)
+    assert.deepEqual([p.separate[0].count, p.separate[0].kgEach], [1, 3])
+    const of = (lines: any[], n: string) => lines.find((l) => l.name === n)?.qty
+    assert.equal(of(p.separate[0].lines, 'Ghee'), 0.027)
+    assert.equal(of(p.separate[0].lines, 'Masoor dal'), 0.28)
+    assert.equal(of(p.dayTotal, 'Ghee'), 0.027)
+    // Each side is rounded to a gram, so allow for that.
+    assert.ok(Math.abs(of(p.dayTotal, 'Broken rice') - (of(before.dayTotal, 'Broken rice') ?? 0) - 0.17) < 0.0021)
+    // More than one cooker load: equal batches.
+    await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [s.body.data.id], from: day, kg: 5 })
+    const big = (await production(day)).separate[0]
+    assert.deepEqual([big.count, big.kgEach], [2, 2.5])
+    assert.equal(of(big.lines, 'Ghee'), cf.r3((0.027 * 2.5) / 3))
+    assert.equal((await request(app).get(`/api/admin/community/production.pdf?date=${day}`).set(auth(t.cook))).status, 200)
+  })
+  test('ingredient cost matches the sheet, and the owner can edit how it is cooked', async () => {
+    const recipes = async () => (await request(app).get('/api/admin/community/recipes').set(owner())).body.data.items.find((i: any) => i.code === 'VEG')
+    const v = await recipes()
+    assert.equal(v.costPerKgPaise, 3365) // sheet ₹33.77 with broken rice at ₹40; the app's shared rate is ₹38
+    assert.equal(v.batchKg, 3)
+    const patch = (b: object) => request(app).patch(`/api/admin/community/items/${v.id}`).set(owner()).send(b)
+    assert.equal((await patch({ pricePaise: 6300 })).status, 204)
+    assert.equal((await recipes()).batchKg, 3) // left alone when not sent
+    assert.equal((await patch({ batchKg: null })).status, 204)
+    assert.equal((await production(day)).separate.length, 0)
+    assert.equal((await patch({ batchKg: 3, pricePaise: 6250 })).status, 204)
+  })
+})
+
 describe('one customer, several delivery spots', () => {
   const api = (path: string, body: object) => request(app).post(`/api/admin/community${path}`).set(owner()).send(body)
   const bill = async (name: string) => (await request(app).get(`/api/admin/community/bills?month=${cur}`).set(owner())).body.data.rows.find((r: any) => r.name === name)

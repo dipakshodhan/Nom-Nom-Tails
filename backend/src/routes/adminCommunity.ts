@@ -806,7 +806,7 @@ adminCommunityRouter.get('/community/recipes', async (_req, res) => {
   ok(res, {
     items: items.map((i) => ({
       id: i.id, code: i.code, name: i.name, shortName: i.short_name, chickenNote: i.chicken_note, baseKg: i.base_kg, pricePaise: i.price_paise,
-      piecesPerKg: i.pieces_per_kg, isActive: i.is_active,
+      piecesPerKg: i.pieces_per_kg, isActive: i.is_active, batchKg: i.batch_kg, cookNote: i.cook_note,
       recipe: i.recipe.map((l) => ({ ingredientId: l.ingredient_id, qty: l.qty })),
       costPerKgPaise: Math.round(i.recipe.reduce((n, l) => n + l.qty * (cost.get(l.ingredient_id) ?? 0), 0) / i.base_kg),
     })),
@@ -820,6 +820,7 @@ adminCommunityRouter.patch('/community/items/:id', async (req, res) => {
     z.object({
       name: text(100).min(1), shortName: text(30).min(1), chickenNote: text(60), baseKg: z.coerce.number().positive().max(1000),
       pricePaise: paise, piecesPerKg: z.coerce.number().min(0).max(200), isActive: z.boolean(),
+      batchKg: z.coerce.number().positive().max(1000).nullable(), cookNote: text(1000),
       recipe: z.array(z.object({ ingredientId: z.string(), qty: z.coerce.number().min(0).max(10000) })).max(30),
     }).partial(),
     req.body,
@@ -832,9 +833,11 @@ adminCommunityRouter.patch('/community/items/:id', async (req, res) => {
   await tx(async (db) => {
     const i = await one(
       `UPDATE cf_items SET name = COALESCE($2, name), short_name = COALESCE($3, short_name), chicken_note = COALESCE($4, chicken_note),
-         base_kg = COALESCE($5, base_kg), price_paise = COALESCE($6, price_paise), pieces_per_kg = COALESCE($7, pieces_per_kg), is_active = COALESCE($8, is_active)
+         base_kg = COALESCE($5, base_kg), price_paise = COALESCE($6, price_paise), pieces_per_kg = COALESCE($7, pieces_per_kg), is_active = COALESCE($8, is_active),
+         batch_kg = CASE WHEN $9 THEN $10::numeric ELSE batch_kg END, cook_note = COALESCE($11, cook_note)
        WHERE id = $1 RETURNING id`,
-      [req.params.id, b.name ?? null, b.shortName ?? null, b.chickenNote ?? null, b.baseKg ?? null, b.pricePaise ?? null, b.piecesPerKg ?? null, b.isActive ?? null],
+      [req.params.id, b.name ?? null, b.shortName ?? null, b.chickenNote ?? null, b.baseKg ?? null, b.pricePaise ?? null, b.piecesPerKg ?? null, b.isActive ?? null,
+        b.batchKg !== undefined, b.batchKg ?? null, b.cookNote ?? null],
       db,
     )
     if (!i) throw notFound('Item not found')
@@ -1191,6 +1194,7 @@ adminCommunityRouter.get('/community/dashboard', async (req, res) => {
 
 const ITEM_CODE = (name: string) => {
   const n = name.toLowerCase()
+  if (/^veg/.test(n)) return 'VEG'
   if (/2\s*x/.test(n)) return 'EXTRA2'
   if (n.includes('extra')) return 'EXTRA'
   if (n.includes('basic')) return 'BASIC'

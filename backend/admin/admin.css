@@ -757,6 +757,8 @@ body.staff .cf-strip a { font-size: 17px; min-height: 52px; }
 .s-step-no { width: 40px; height: 40px; border-radius: 50%; background: var(--orange); color: var(--cocoa); font: 800 22px/40px var(--display); text-align: center; flex: none; }
 .s-step h2 { font-size: 28px; }
 .s-step-note { color: var(--muted); font-weight: 700; font-size: 15px; }
+.s-cook-steps { white-space: pre-line; font-size: 18px; line-height: 1.5; font-weight: 600; margin: 16px 0; }
+.s-recipe-row b { white-space: nowrap; }
 .s-sub { font-size: 20px; margin: 16px 0 8px; }
 .s-cook { display: grid; gap: 10px; }
 .s-cook-row { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 18px; padding: 12px 16px; box-shadow: var(--shadow); }

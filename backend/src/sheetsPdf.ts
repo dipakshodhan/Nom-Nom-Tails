@@ -355,12 +355,17 @@ export async function renderDeliveryPdf(d: Deliveries): Promise<Buffer> {
 
 type CfProduction = Awaited<ReturnType<typeof import('./communityFood.js').production>>
 type CfPacking = Awaited<ReturnType<typeof import('./communityFood.js').packing>>
-const qtyText = (q: number, unit: string) => `${q.toLocaleString('en-IN', { maximumFractionDigits: unit === 'tbsp' ? 1 : 2 })} ${unit}`
+const SMALL: Record<string, [string, number]> = { kg: ['g', 1000], L: ['ml', 1000], tbsp: ['tsp', 3] }
+/** Under 1 kg, 1 L or 1 tbsp in grams, ml and teaspoons (same as qty in admin/views/cf-lib.js). */
+const qtyText = (q: number, unit: string) => {
+  const [u, by] = (q > 0 && q < 1 && SMALL[unit]) || [unit, 1]
+  return `${(q * by).toLocaleString('en-IN', { maximumFractionDigits: unit === 'tbsp' ? 1 : by > 1 ? 0 : 2 })} ${u}`
+}
 const kgText = (n: number) => `${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg`
 
 /** Community food production sheet: kg per item, recipe per vessel and the whole day's ingredients. */
 export async function renderCfProductionPdf(p: CfProduction): Promise<Buffer> {
-  const s = await startSheet('Community food production', p.date, `${kgText(p.total)} to cook · ${plural(p.drops, 'drop')} · ${plural(p.vessels.count, 'vessel')} of ${kgText(p.vessels.kgEach)}`)
+  const s = await startSheet('Community food production', p.date, `${kgText(p.total)} to cook · ${plural(p.drops, 'drop')}${p.vessels.count ? ` · ${plural(p.vessels.count, 'vessel')} of ${kgText(p.vessels.kgEach)}` : ''}`)
   if (!p.items.length) s.para('Nothing to cook for this day.', { size: 11 })
   else {
     s.heading('By item')
@@ -368,8 +373,16 @@ export async function renderCfProductionPdf(p: CfProduction): Promise<Buffer> {
       [{ label: 'Item', width: 5 }, { label: 'Kg', width: 2, align: 'right' }, { label: 'Chicken pieces', width: 2, align: 'right' }],
       [...p.items.map((i) => [{ main: i.name, sub: i.chickenNote }, kgText(i.kg), i.pieces == null ? '—' : String(i.pieces)]), [{ main: 'Total' }, { main: kgText(p.total) }, '']],
     )
-    s.heading(`Recipe for each vessel`, `${plural(p.vessels.count, 'vessel')} × ${kgText(p.vessels.kgEach)}`)
-    s.table([{ label: 'Ingredient', width: 5 }, { label: 'Per vessel', width: 3, align: 'right' }, { label: 'Done', width: 1, align: 'center' }], p.vessels.lines.map((l) => [l.name, { main: qtyText(l.qty, l.unit) }, { box: true }]))
+    if (p.vessels.count) {
+      s.heading(`Recipe for each vessel`, `${plural(p.vessels.count, 'vessel')} × ${kgText(p.vessels.kgEach)}`)
+      s.table([{ label: 'Ingredient', width: 5 }, { label: 'Per vessel', width: 3, align: 'right' }, { label: 'Done', width: 1, align: 'center' }], p.vessels.lines.map((l) => [l.name, { main: qtyText(l.qty, l.unit) }, { box: true }]))
+    }
+    for (const x of p.separate) {
+      s.room(130 + x.lines.length * 21) // the cooking steps stay on the same page as their ingredients
+      s.heading(`${x.name}: cook separately`, `${plural(x.count, 'batch', 'batches')} × ${kgText(x.kgEach)}`)
+      s.table([{ label: 'Ingredient', width: 5 }, { label: 'Per batch', width: 3, align: 'right' }, { label: 'Done', width: 1, align: 'center' }], x.lines.map((l) => [l.name, { main: qtyText(l.qty, l.unit) }, { box: true }]))
+      if (x.note) s.para(x.note, { size: 11 })
+    }
     s.heading('Whole day total')
     s.table([{ label: 'Ingredient', width: 5 }, { label: 'Total', width: 3, align: 'right' }], p.dayTotal.map((l) => [l.name, qtyText(l.qty, l.unit)]))
     if (p.lateChanges.length) {
