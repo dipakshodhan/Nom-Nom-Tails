@@ -43,7 +43,7 @@ export function foodEmoji(name) {
   const pick = [
     [/water/, '💧'], [/wing/, WING_ICON], [/chicken|meat|mutton/, '🍗'], [/egg/, '🥚'], [/fish/, '🐟'], [/rice/, '🍚'], [/pumpkin/, '🎃'],
     [/carrot/, '🥕'], [/spinach|greens|palak|leaf|beans/, '🥬'], [/sweet potato/, '🍠'], [/potato/, '🥔'], [/oil|ghee/, '🫗'],
-    [/turmeric|haldi|salt|spice|powder|calcium|supplement/, '🧂'], [/curd|milk|paneer/, '🥛'], [/ragi|oats|millet|dal|lentil|soya/, '🌾'], [/veg/, '🥦'],
+    [/turmeric|haldi|salt|spice|powder|calcium|supplement/, '🧂'], [/curd|milk|paneer/, '🥛'], [/ragi|oats|millet|dal|lentil/, '🌾'], [/veg/, '🥦'],
   ]
   return pick.find(([re]) => re.test(n))?.[1] ?? '🥄'
 }
