@@ -1217,6 +1217,7 @@ summary.s-bigstep::after { content: '▾'; font-size: 20px; }
    Sales and expenses colours are checked for colour-blind readers against white. */
 .c-sales { background: #e0701a; }
 .c-spent { background: #1b66b0; }
+.c-food { background: #8a7468; }
 .c-profit { background: var(--ok); }
 .c-loss { background: var(--bad); }
 .biz-legend { margin: -4px 0 10px; }
@@ -1243,6 +1244,10 @@ summary.s-bigstep::after { content: '▾'; font-size: 20px; }
 .biz-col:nth-last-child(-n + 2) .biz-tip { left: auto; right: 0; transform: none; }
 .biz-x { grid-column: 2; display: flex; margin-top: 6px; }
 .biz-x span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+@media (min-width: 760px) { .biz-main .biz-chart { grid-template-rows: 256px auto; } .biz-main :is(.biz-ticks, .biz-plot) { height: 240px; } .biz-main .biz-slot { flex-basis: 32px; } }
+@media (max-width: 759px) { .c-food + .biz-cap { display: none; } } /* five digits don’t fit side by side on a phone; tap a bar for the figure */
+.biz-pair { margin-bottom: 14px; }
+.biz-pair > .card { margin: 0; }
 .biz-notes { min-height: 64px; }
 @media (min-width: 760px) { .biz-cats .rank { display: block; columns: 2; column-gap: 32px; } .biz-cats .rank li { break-inside: avoid; margin-bottom: 14px; } }
 

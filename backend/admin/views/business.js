@@ -79,20 +79,19 @@ export async function businessTab(head) {
     ${missing.length ? `<div class="callout warn">${icon('alert')}<div>${esc(missing.map((m) => monthLabel(m.month)).join(', '))}: no ${missing.some((m) => !m.expenses.find((e) => e.category === 'Ingredients')?.amount) ? 'ingredient' : 'staff'} cost yet, so the profit looks better than it is. Add it under <b>Month by month</b>.</div></div>` : ''}
     ${done.length ? `<div class="section-title"><h2>${fyLabel(d.fy)} so far</h2><span class="muted">${esc(span)}, finished months only</span></div>
     <div class="stats">
-      ${stat(profit < 0 ? 'Loss' : 'Profit', signed(profit), sales ? `${signed(pct(profit, sales) * 100, (v) => `${v / 100}%`)} of sales` : '', 'hot')}
+      ${stat(profit < 0 ? 'Loss' : 'Profit', whole(Math.abs(profit)), sales ? `${pct(Math.abs(profit), sales)}% of sales` : '', 'hot')}
       ${stat('Sales', whole(sales), `${whole(sales / done.length)} a month`)}
       ${stat('Expenses', whole(spent), `${whole(spent / done.length)} a month`)}
       ${owed ? stat('Still to collect', whole(owed.outstanding), `from customers, end of ${esc(shortMonth(owed.month))}`) : stat('Food made', `${num(sum((m) => m.kg ?? 0), 0)} kg`)}
     </div>
-    <div class="section-title"><h2>${esc(monthLabel(last.month))}</h2>${prev ? `<span class="muted">compared with ${esc(monthLabel(prev.month))}</span>` : ''}</div>
+    <div class="section-title"><h2>${esc(monthLabel(last.month))}</h2><button class="small ghost" id="edit-last">${icon('edit')} Edit ${esc(shortMonth(last.month))}</button></div>
     <div class="stats">
       ${stat('Sales', whole(last.sales.total), change(last.sales.total, prev?.sales.total, prev?.month))}
       ${stat('Expenses', whole(last.spent), change(last.spent, prev?.spent, prev?.month, false))}
       ${last.kg ? stat('Food made', `${num(last.kg, 0)} kg`, change(last.kg, prev?.kg, prev?.month)) : ''}
       ${last.spots ? stat('Feeding spots', num(last.spots, 0), change(last.spots, prev?.spots, prev?.month)) : ''}
     </div>` : ''}
-    <div class="grid-2">
-      <div class="card"><h2>Sales and expenses</h2>${columns(
+    <div class="card biz-main"><h2>Sales and expenses</h2>${columns(
         withFigures.map((m) => ({
           label: shortMonth(m.month), faded: m.current, values: [m.sales.total, m.spent],
           title: tip(monthLabel(m.month) + (m.current ? ' so far' : ''), [['Sales', whole(m.sales.total)], ['Expenses', whole(m.spent)]]),
@@ -100,6 +99,7 @@ export async function businessTab(head) {
         [{ name: 'Sales', cls: 'c-sales' }, { name: 'Expenses', cls: 'c-spent' }],
         { label: 'Sales and expenses for each month' },
       )}</div>
+    <div class="grid-2 biz-pair">
       ${done.length ? `<div class="card"><h2>Profit or loss</h2>${columns(
         done.map((m) => ({
           label: shortMonth(m.month), values: [m.profit], cap: signed(m.profit, rupeesShort),
@@ -110,23 +110,16 @@ export async function businessTab(head) {
       )}</div>` : ''}
       ${withFigures.some((m) => m.kg) ? `<div class="card"><h2>Food made, kg</h2>${columns(
         withFigures.map((m) => ({
-          label: shortMonth(m.month), faded: m.current, values: [m.kg ?? 0], cap: num((m.kg ?? 0) / 1000, 1) + 't',
+          label: shortMonth(m.month), faded: m.current, values: [m.kg ?? 0], cap: num(m.kg ?? 0, 0),
           title: tip(monthLabel(m.month), [['Food', `${num(m.kg, 0)} kg`], ['Feeding spots', num(m.spots, 0)]]),
         })),
-        [{ name: 'Kg', cls: 'c-sales' }],
-        { format: (v) => (v >= 1000 ? `${num(v / 1000, 1)}t` : num(v, 0)), label: 'Kg of food made each month' },
-      )}</div>` : ''}
-      ${done.some((m) => m.kg) ? `<div class="card"><h2>What each kg brings in and costs</h2>${columns(
-        done.filter((m) => m.kg).map((m) => ({
-          label: shortMonth(m.month), values: [m.sales.total / m.kg, m.spent / m.kg],
-          title: tip(monthLabel(m.month), [['Sales a kg', rupees(Math.round(m.sales.total / m.kg))], ['Expenses a kg', rupees(Math.round(m.spent / m.kg))]]),
-        })),
-        [{ name: 'Sales a kg', cls: 'c-sales' }, { name: 'Expenses a kg', cls: 'c-spent' }],
-        { format: whole, label: 'Sales and expenses for each kg, by month' },
+        [{ name: 'Kg', cls: 'c-food' }],
+        { format: (v) => num(v, 0), label: 'Kg of food made each month' },
       )}</div>` : ''}
     </div>
     ${cats.length ? `<div class="card biz-cats"><h2>Where the money went</h2>${rankBars(cats.map((x) => ({ label: x.c, value: x.v, note: `${pct(x.v, spent)}% of expenses` })), whole)}</div>` : ''}
     ${now ? `<p class="muted">${esc(monthLabel(now.month))} is not finished, so its bars are lighter and it is left out of the totals and the profit. Its sales count every community delivery booked for the month.</p>` : ''}`
+  $('#edit-last')?.addEventListener('click', () => monthForm(last))
   bindYears()
 }
 
