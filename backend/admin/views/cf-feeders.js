@@ -32,13 +32,13 @@ export async function cfFeeders() {
   const drawList = () => {
     const list = shown()
     document.getElementById('fcount').innerHTML = `${plural(list.length, 'bill')} · ${plural(list.reduce((n, a) => n + a.spots.length, 0), 'spot')}`
-    list$.innerHTML = `${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px">
+    list$.innerHTML = `${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px;align-content:start">
       <div class="spot-head"><div><h2>${esc(a.name)} ${a.isActive ? (idle(a) ? '<span class="pill off">Inactive this month</span>' : '') : '<span class="pill off">Off</span>'}</h2>
         <span class="muted">${esc([a.phone, a.spots.length > 1 ? `${a.spots.length} spots on one bill` : '', a.deliveryChargePaise ? `${money(a.deliveryChargePaise)}/day delivery` : '', a.gstPct ? `${a.gstPct}% GST` : ''].filter(Boolean).join(' · '))}</span></div>
         <div class="item-actions"><button class="small ghost" data-acc="${esc(a.id)}">Edit bill</button></div></div>
       ${a.notes ? `<p class="muted" style="margin:0">${esc(a.notes)}</p>` : ''}
       ${a.spots.map(spotHtml).join('')}
-      <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button><button class="small ghost" data-merge="${esc(a.id)}">Merge with another customer</button>${a.phone ? contactButtons(a.phone) : ''}</div>
+      <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button><button class="small ghost" data-merge="${esc(a.id)}">Merge customer</button>${a.phone ? contactButtons(a.phone) : ''}</div>
     </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', 'heart')}`
     list$.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => spotForm(f, all.find((s) => s.id === b.dataset.spot))))
     list$.querySelectorAll('[data-addspot]').forEach((b) => (b.onclick = () => spotForm(f, null, b.dataset.addspot)))
@@ -75,13 +75,14 @@ async function accountForm(a) {
 /** Two customers into one bill. The money owed stays the same (the server checks it). */
 async function mergeForm(f, a) {
   const plain = (name) => name.replace(/\s+\d+$/, '')
-  // Same name apart from the number first (Asha 1, Asha 2), then everyone else.
-  const others = f.accounts.filter((x) => x.id !== a.id).sort((x, y) => (plain(y.name) === plain(a.name)) - (plain(x.name) === plain(a.name)))
+  const same = (x) => plain(x.name).toLowerCase() === plain(a.name).toLowerCase()
+  const others = f.accounts.filter((x) => x.id !== a.id)
+  const options = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((x) => `<option value="${esc(x.id)}">${esc([x.name, x.phone, x.spots.map((s) => s.route || 'No route').join(', '), x.isActive ? '' : 'Switched off'].filter(Boolean).join(' · '))}</option>`).join('')}</optgroup>` : '')
   const form = await dialogForm(`Merge with ${a.name}`, `
-    <label>Which customer is the same person?<select name="fromId" required><option value="">Pick a customer</option>${others.map((x) => `<option value="${esc(x.id)}">${esc([x.name, x.phone, x.spots.map((s) => s.route || 'No route').join(', ')].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>
+    <label>Which customer is the same person?<select name="fromId" required><option value="">Pick a customer</option>${options('Same name', others.filter(same))}${options('Everyone else', others.filter((x) => !same(x)))}</select></label>
     <label>Name on the bill<input name="name" value="${esc(plain(a.name))}" required maxlength="100"></label>
-    <p class="muted">They become one customer with one bill and one reminder. Payments and old balances are added together. Every spot keeps its own route, price, kg and schedule.
-      Use the same name in the sheet’s Bill To column. This can’t be undone with a button.</p>`, { submit: 'Merge' })
+    <p class="muted" style="margin:0">They get one bill and one reminder, with payments and balances added together. Each spot keeps its own route, price and schedule. Write this same name under Bill To in the sheet.</p>
+    <div class="callout warn">${icon('alert')}<div>You can’t undo a merge, so check the name and phone first.</div></div>`, { submit: 'Merge' })
   if (!form) return
   save(() => api(`/admin/community/accounts/${a.id}/merge`, { method: 'POST', body: { fromId: val(form, 'fromId'), name: val(form, 'name') } }), 'Merged into one bill')
 }
