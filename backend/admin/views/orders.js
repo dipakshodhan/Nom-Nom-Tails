@@ -141,7 +141,7 @@ export async function orders() {
   view().innerHTML = `${pageHead('Orders', `New orders, meal plans and meal sponsorships wait for payment: send the invoice on WhatsApp, then tap “Paid · confirm” (or “Paid · start plan”) when the money comes in.${isOwner() ? ' Tap a name to see the customer.' : ''}`, isOwner() ? `<button class="ghost" id="csv">${icon('download')} CSV</button>` : '')}
     <div class="chips">${chips.map(([v, l]) => `<button class="chip ${(v === 'SPONSORSHIP' ? filter.kind === v : !filter.kind && v === filter.status) ? 'on' : ''}" data-chip="${v}">${l}</button>`).join('')}</div>
     <div class="toolbar">
-      <input id="f-search" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
+      <input id="f-search" aria-label="Search orders" type="search" placeholder="Search name, email, phone" value="${esc(filter.search)}">
       <label class="toolbar-date">Delivery from<input type="date" id="f-from" value="${filter.from}"></label>
       <label class="toolbar-date">to<input type="date" id="f-to" value="${filter.to}"></label>
       <button id="f-go" class="ghost">${icon('search')} Filter</button>

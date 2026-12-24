@@ -42,13 +42,13 @@ export function MonthNav({ cursor, onChange }: { cursor: MonthCursor; onChange: 
   return (
     <>
       <div className="flex items-center justify-between mb-3">
-        <button onClick={() => onChange(prevMonth(cursor))} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors">
+        <button onClick={() => onChange(prevMonth(cursor))} aria-label="Previous month" className="p-2.5 hover:bg-gray-100 rounded-full transition-colors">
           <FiChevronLeft size={18} className="text-gray-600" />
         </button>
         <span className="text-sm font-bold text-gray-800">
           {new Date(cursor.year, cursor.month).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
         </span>
-        <button onClick={() => onChange(nextMonth(cursor))} className="p-1.5 hover:bg-gray-100 rounded-full transition-colors">
+        <button onClick={() => onChange(nextMonth(cursor))} aria-label="Next month" className="p-2.5 hover:bg-gray-100 rounded-full transition-colors">
           <FiChevronRight size={18} className="text-gray-600" />
         </button>
       </div>

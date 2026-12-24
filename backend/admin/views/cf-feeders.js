@@ -1,5 +1,5 @@
 // Community food feeders (bills and their feeding spots), delivery routes, and the import from the Google Sheet.
-import { addDays, api, ask, bindDatePicker, contactButtons, datePicker, empty, esc, icon, openForm, pageHead, plural, refresh, rupees, save, toast, todayIST, view } from '../lib.js'
+import { addDays, api, ask, bindDatePicker, contactButtons, datePicker, empty, esc, icon, isOwner, openForm, pageHead, plural, refresh, rupees, save, toast, todayIST, view } from '../lib.js'
 import { bindRules, curMonth, dialogForm, money, num, parseTable, readRules, ruleRow, toPaise, val } from './cf-lib.js'
 
 let search = ''
@@ -22,8 +22,8 @@ export async function cfFeeders() {
     <div class="item-actions"><button class="small" data-sched="${esc(s.id)}">${icon('calendar')} Schedule</button><button class="small ghost" data-spot="${esc(s.id)}">Edit spot</button>
       ${s.mapUrl ? `<a class="btn small ghost" href="${esc(s.mapUrl)}" target="_blank" rel="noopener">${icon('pin')} Map</a>` : ''}</div></div>`
   view().innerHTML = `${pageHead('Customers', 'Each bill can have one or more feeding spots. Each spot is its own drop with its own item, price, route and schedule.',
-    `<button class="ghost" id="import">${icon('download')} Import from sheet</button><button class="primary" id="add">${icon('plus')} Add customer</button>`)}
-    <div class="toolbar"><input id="q" placeholder="Search name, phone or area" value="${esc(search)}"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> Show inactive and switched-off</label>
+    `${isOwner() ? `<button class="ghost" id="import">${icon('download')} Import from sheet</button>` : ''}<button class="primary" id="add">${icon('plus')} Add customer</button>`)}
+    <div class="toolbar"><input id="q" aria-label="Search customers" placeholder="Search name, phone or area" value="${esc(search)}"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> Show inactive and switched-off</label>
       <span class="muted" id="fcount"></span></div>
     <div id="flist"></div>`
   // Only the cards are redrawn while searching, so the search box (and the phone keyboard) stays put.
@@ -35,10 +35,10 @@ export async function cfFeeders() {
     list$.innerHTML = `${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px;align-content:start">
       <div class="spot-head"><div><h2>${esc(a.name)} ${a.isActive ? (idle(a) ? '<span class="pill off">Inactive this month</span>' : '') : '<span class="pill off">Off</span>'}</h2>
         <span class="muted">${esc([a.phone, a.spots.length > 1 ? `${a.spots.length} spots on one bill` : '', a.deliveryChargePaise ? `${money(a.deliveryChargePaise)}/day delivery` : '', a.gstPct ? `${a.gstPct}% GST` : ''].filter(Boolean).join(' · '))}</span></div>
-        <div class="item-actions"><button class="small ghost" data-acc="${esc(a.id)}">Edit bill</button></div></div>
+        ${isOwner() ? `<div class="item-actions"><button class="small ghost" data-acc="${esc(a.id)}">Edit bill</button></div>` : ''}</div>
       ${a.notes ? `<p class="muted" style="margin:0">${esc(a.notes)}</p>` : ''}
       ${a.spots.map(spotHtml).join('')}
-      <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button><button class="small ghost" data-merge="${esc(a.id)}">Merge customer</button>${a.phone ? contactButtons(a.phone) : ''}</div>
+      <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button>${isOwner() ? `<button class="small ghost" data-merge="${esc(a.id)}">Merge customer</button>` : ''}${a.phone ? contactButtons(a.phone) : ''}</div>
     </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', 'heart')}`
     list$.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => spotForm(f, all.find((s) => s.id === b.dataset.spot))))
     list$.querySelectorAll('[data-addspot]').forEach((b) => (b.onclick = () => spotForm(f, null, b.dataset.addspot)))
@@ -51,7 +51,7 @@ export async function cfFeeders() {
   q$.oninput = () => { search = q$.value; drawList() }
   document.getElementById('off').onchange = (e) => { showOff = e.target.checked; drawList() }
   document.getElementById('add').onclick = () => spotForm(f, null, null)
-  document.getElementById('import').onclick = () => importDialog()
+  if (isOwner()) document.getElementById('import').onclick = () => importDialog()
 }
 
 async function accountForm(a) {

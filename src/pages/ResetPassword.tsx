@@ -67,6 +67,7 @@ export default function ResetPassword() {
                 <div className="relative">
                   <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
                   <input
+                    aria-label={label as string}
                     type={show ? 'text' : 'password'}
                     autoComplete="new-password"
                     minLength={8}
@@ -75,7 +76,7 @@ export default function ResetPassword() {
                     required
                     className={input}
                   />
-                  <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300" aria-label="Show password">
+                  <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300" aria-label={show ? 'Hide password' : 'Show password'}>
                     {show ? <FiEyeOff size={16} /> : <FiEye size={16} />}
                   </button>
                 </div>

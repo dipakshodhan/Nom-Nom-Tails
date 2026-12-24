@@ -9,7 +9,7 @@ let q = ''
 export async function customers() {
   const list = await api(`/admin/users${q ? '?search=' + encodeURIComponent(q) : ''}`)
   view().innerHTML = `${pageHead('Customers', 'Tap someone to see their pets, orders and notes.', `<button class="ghost" id="csv">${icon('download')} CSV</button><button id="add">${icon('plus')} Add</button>`)}
-    <div class="toolbar"><input id="q" type="search" placeholder="Search name, email or phone" value="${esc(q)}"><button id="go" class="ghost">${icon('search')} Search</button></div>
+    <div class="toolbar"><input id="q" aria-label="Search customers" type="search" placeholder="Search name, email or phone" value="${esc(q)}"><button id="go" class="ghost">${icon('search')} Search</button></div>
     <div class="list">${list.map((u) => `<a class="item" href="#/customer/${u.id}"><div class="item-top"><div class="profile-head" style="gap:10px">
         <div class="avatar" style="width:40px;height:40px;font-size:18px">${esc(u.name.charAt(0).toUpperCase())}</div>
         <div><h3>${esc(u.name)}${u.role === 'ADMIN' ? ' <span class="pill orange">Admin</span>' : ''}${u.isLoyalty ? ' <span class="pill on">Loyal</span>' : ''}</h3>

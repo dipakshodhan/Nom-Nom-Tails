@@ -102,7 +102,7 @@ export function Contact() {
       </div>
       <Section title="Support hours">
         <p>
-          <Fact value={b.supportHours} what="support hours" />. We reply within one working day.
+          {b.supportHours && `${b.supportHours}. `}We reply within one working day.
         </p>
       </Section>
       <Section title="Address">
@@ -118,8 +118,7 @@ export function Contact() {
       </Section>
       <Section title="Complaints (grievance officer)">
         <p>
-          Not happy with how we handled something? Write to our grievance officer,{' '}
-          <Fact value={b.grievanceOfficer} what="grievance officer name" />, at <Fact value={b.email} what="email" /> or on WhatsApp{' '}
+          Not happy with how we handled something? Write to our grievance officer{b.grievanceOfficer && `, ${b.grievanceOfficer},`} at <Fact value={b.email} what="email" /> or on WhatsApp{' '}
           {b.phone}. We acknowledge complaints within 48 hours and resolve them within 30 days.
         </p>
       </Section>
@@ -362,7 +361,7 @@ export function Privacy() {
       </Section>
       <Section title="Contact for privacy">
         <p>
-          Write to our grievance officer, <Fact value={b.grievanceOfficer} what="grievance officer name" />, at{' '}
+          Write to our grievance officer{b.grievanceOfficer && `, ${b.grievanceOfficer},`} at{' '}
           <Fact value={b.email} what="email" /> or WhatsApp {b.phone}.
         </p>
       </Section>

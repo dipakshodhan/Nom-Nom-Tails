@@ -183,8 +183,10 @@ export default function EditProfile() {
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-      {children}
+      <label className="block">
+        <span className="block text-sm font-medium text-gray-700 mb-1">{label}</span>
+        {children}
+      </label>
       {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
     </div>
   )
