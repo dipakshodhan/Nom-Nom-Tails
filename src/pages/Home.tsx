@@ -13,6 +13,7 @@ import { MealPlanBanner, OrderBanner } from '../components/HomeBanners'
 import SponsorBanner from '../components/SponsorBanner'
 import VetNote from '../components/VetNote'
 import FivePercentPromise from '../components/FivePercentPromise'
+import PartnerBanner from '../components/PartnerBanner'
 import { ProductCardSkeleton } from '../components/Skeletons'
 import { useAuth } from '../context/AuthContext'
 import { useUserLocation } from '../hooks/useUserLocation'
@@ -205,6 +206,8 @@ export default function Home() {
           </>
         )}
         <FivePercentPromise className="mt-8 mb-5 md:mt-12 md:mb-8" />
+
+        <PartnerBanner className="reveal mb-5 md:mb-8" />
 
         <CommunityStory className="reveal mb-5 md:mb-8" />
 
