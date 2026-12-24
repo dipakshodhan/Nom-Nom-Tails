@@ -473,14 +473,14 @@ export const frozenBill = (b: any): Bill => ({
  * Bills, payments and balances for a month. Balance brought forward = opening balance + every
  * earlier month's bill − payments for those months, so unpaid money moves on by itself.
  */
-export async function billsForMonth(month: string) {
+export async function billsForMonth(month: string, db: Queryable = pool) {
   const [accounts, spots, items, closes, frozen, payments] = await Promise.all([
-    query('SELECT * FROM cf_accounts ORDER BY lower(name)'),
-    loadSpots(),
-    loadItems(),
-    query('SELECT month FROM cf_month_closes'),
-    query('SELECT * FROM cf_bills WHERE month <= $1', [month]),
-    query('SELECT * FROM cf_payments WHERE month <= $1 ORDER BY paid_on, created_at', [month]),
+    query('SELECT * FROM cf_accounts ORDER BY lower(name)', [], db),
+    loadSpots(db),
+    loadItems(db),
+    query('SELECT month FROM cf_month_closes', [], db),
+    query('SELECT * FROM cf_bills WHERE month <= $1', [month], db),
+    query('SELECT * FROM cf_payments WHERE month <= $1 ORDER BY paid_on, created_at', [month], db),
   ])
   const closed = new Set(closes.map((c) => c.month))
   const first = accounts.reduce((m, a) => (a.opening_month < m ? a.opening_month : m), month)
@@ -488,7 +488,7 @@ export async function billsForMonth(month: string) {
   for (let m = first; m <= month; m = addMonths(m, 1)) months.push(m)
   const openMonths = months.filter((m) => !closed.has(m))
   const schedule = openMonths.length
-    ? await loadSchedule(monthStart(openMonths[0]), monthEnd(openMonths[openMonths.length - 1]))
+    ? await loadSchedule(monthStart(openMonths[0]), monthEnd(openMonths[openMonths.length - 1]), db)
     : undefined
   const perMonth = new Map<string, Map<string, Bill>>()
   for (const m of months) {
@@ -560,7 +560,8 @@ export function reminderText(template: string, row: Awaited<ReturnType<typeof bi
     total_kgs: String(b?.kg ?? 0),
     price_per_kg: [...new Set(lines.map((l) => rupeeText(l.pricePaise)))].join(', '),
     food_charges: rupeeText(b?.foodPaise ?? 0),
-    delivery_days: String(b?.days ?? 0),
+    // Days, not drops: two spots fed on the same day are one day for the customer.
+    delivery_days: String(new Set(lines.flatMap((l) => l.daily.map((x) => x.date))).size),
     delivery_charges: rupeeText(b?.deliveryPaise ?? 0),
     balance_brought_forward: rupeeText(row.broughtForwardPaise),
     current_month_due: rupeeText(b?.totalPaise ?? 0),
