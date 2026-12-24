@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { addMonths, billsForMonth, isMonth, monthEnd, monthStart, payroll, r2 } from '../communityFood.js'
 import { todayIST } from '../dates.js'
 import { one, query, tx } from '../db.js'
-import { badRequest, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, notFound, ok, parse } from '../http.js'
 import { EXPENSE_CATEGORIES, NOT_PL, summary } from './adminAccounts.js'
 
 /**
@@ -104,6 +104,7 @@ adminBusinessRouter.get('/accounts/year', async (req, res) => {
       spent,
       profit: income - spent,
       notes: t?.notes ?? '',
+      savedAt: t?.updated_at ?? null,
       // What was typed and what the app has, so the edit form can show both.
       typed: { billed: t?.billed_paise ?? null, received: t?.received_paise ?? null, outstanding: t?.outstanding_paise ?? null, kg: t?.kg == null ? null : Number(t.kg), spots: t?.spots ?? null },
       app: { billed: app.billed, received: app.received, outstanding: app.outstanding, kg: app.kg, spots: app.spots },
@@ -115,6 +116,8 @@ adminBusinessRouter.get('/accounts/year', async (req, res) => {
 
 const paise = z.number().int('Amounts are whole paise').min(0, 'Amounts can’t be below zero').max(1_000_000_000, 'That amount is too big').nullable()
 const monthBody = z.object({
+  /** savedAt from when the form was opened, so an older open form can't undo a newer save. */
+  savedAt: z.string().nullable(),
   billed: paise,
   received: paise,
   outstanding: paise,
@@ -133,6 +136,8 @@ adminBusinessRouter.put('/accounts/month/:month', async (req, res) => {
   if (month > todayIST().slice(0, 7)) throw badRequest('That month hasn’t started yet')
   const b = parse(monthBody, req.body)
   await tx(async (db) => {
+    const { rows: [saved] } = await db.query('SELECT updated_at FROM account_months WHERE month = $1 FOR UPDATE', [month])
+    if ((saved?.updated_at.toISOString() ?? null) !== b.savedAt) throw conflict('This month was changed somewhere else after you opened it. Close this, refresh the page and make your change again.')
     await db.query(
       `INSERT INTO account_months (month, billed_paise, received_paise, outstanding_paise, kg, spots, notes, updated_by)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

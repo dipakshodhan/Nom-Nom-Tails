@@ -28,7 +28,7 @@ const put = (path: string, body: object, t = owner) => request(app).put(`/api/ad
 const post = (path: string, body: object) => request(app).post(`/api/admin${path}`).set({ Authorization: `Bearer ${owner}` }).send(body)
 const month = async (m: string) => (await get(`/accounts/year?fy=${fyOf(m)}`)).body.data.months.find((x: any) => x.month === m)
 const cat = (m: any, c: string) => m.expenses.find((e: any) => e.category === c)
-const empty = { billed: null, received: null, outstanding: null, kg: null, spots: null, expenses: [] }
+const empty = { billed: null, received: null, outstanding: null, kg: null, spots: null, savedAt: null as string | null, expenses: [] }
 
 before(async () => {
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public')
@@ -79,12 +79,17 @@ describe('accounts by month', () => {
     assert.deepEqual([m.received, m.outstanding, m.kg, m.spots], [4000000, null, 1200.5, 80])
   })
 
+  test('a form opened before someone else saved cannot undo that save', async () => {
+    assert.equal((await put(`/accounts/month/${past}`, empty)).status, 409)
+    assert.equal(cat(await month(past), 'Ingredients').amount, 3000000)
+  })
+
   test('saving again replaces the month, and emptying it goes back to the app’s figures', async () => {
-    await put(`/accounts/month/${past}`, { ...empty, expenses: [{ category: 'Vehicles', amount: 435000 }] })
+    await put(`/accounts/month/${past}`, { ...empty, savedAt: (await month(past)).savedAt, expenses: [{ category: 'Vehicles', amount: 435000 }] })
     let m = await month(past)
     assert.equal(cat(m, 'Ingredients').amount, 250000)
     assert.equal(cat(m, 'Vehicles').amount, 435000)
-    await put(`/accounts/month/${past}`, empty)
+    await put(`/accounts/month/${past}`, { ...empty, savedAt: m.savedAt })
     m = await month(past)
     assert.equal(m.spent, 400000)
   })

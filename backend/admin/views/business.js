@@ -206,7 +206,7 @@ function monthForm(m) {
       if (lost) throw new Error(`${lost.category}: enter the amount too, or clear the details.`)
       return api(`/admin/accounts/month/${m.month}`, {
         method: 'PUT',
-        body: { billed: paise(v('billed')), received: paise(v('received')), outstanding: paise(v('outstanding')), kg: n(v('kg')), spots: n(v('spots')), notes: v('notes'), expenses },
+        body: { savedAt: m.savedAt, billed: paise(v('billed')), received: paise(v('received')), outstanding: paise(v('outstanding')), kg: n(v('kg')), spots: n(v('spots')), notes: v('notes'), expenses },
       })
     },
     successMsg: `${monthLabel(m.month)} saved`,
