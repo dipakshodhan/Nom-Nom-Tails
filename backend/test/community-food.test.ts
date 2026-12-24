@@ -711,23 +711,23 @@ describe('Veg Bowl: cooked on its own, never in the chicken vessels', () => {
     assert.equal(p.separate.length, 1)
     assert.deepEqual([p.separate[0].count, p.separate[0].kgEach], [1, 3])
     const of = (lines: any[], n: string) => lines.find((l) => l.name === n)?.qty
-    assert.equal(of(p.separate[0].lines, 'Ghee'), 0.005)
-    assert.equal(of(p.separate[0].lines, 'Masoor dal'), 0.18)
-    assert.equal(of(p.separate[0].lines, 'Soya chunks'), 0.05)
-    assert.equal(of(p.dayTotal, 'Ghee'), 0.005)
+    assert.equal(of(p.separate[0].lines, 'Ghee'), 0.009)
+    assert.equal(of(p.separate[0].lines, 'Masoor dal'), 0.25)
+    assert.equal(of(p.separate[0].lines, 'Soya chunks'), undefined)
+    assert.equal(of(p.dayTotal, 'Ghee'), 0.009)
     // Each side is rounded to a gram, so allow for that.
-    assert.ok(Math.abs(of(p.dayTotal, 'Broken rice') - (of(before.dayTotal, 'Broken rice') ?? 0) - 0.185) < 0.0021)
+    assert.ok(Math.abs(of(p.dayTotal, 'Broken rice') - (of(before.dayTotal, 'Broken rice') ?? 0) - 0.18) < 0.0021)
     // More than one cooker load: equal batches.
     await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [s.body.data.id], from: day, kg: 5 })
     const big = (await production(day)).separate[0]
     assert.deepEqual([big.count, big.kgEach], [2, 2.5])
-    assert.equal(of(big.lines, 'Ghee'), cf.r3((0.0045 * 2.5) / 3))
+    assert.equal(of(big.lines, 'Ghee'), cf.r3((0.009 * 2.5) / 3))
     assert.equal((await request(app).get(`/api/admin/community/production.pdf?date=${day}`).set(auth(t.cook))).status, 200)
   })
   test('ingredient cost matches the sheet, and the owner can edit how it is cooked', async () => {
     const recipes = async () => (await request(app).get('/api/admin/community/recipes').set(owner())).body.data.items.find((i: any) => i.code === 'VEG')
     const v = await recipes()
-    assert.equal(v.costPerKgPaise, 2334) // sheet ₹23.47 with broken rice at ₹40; the app's shared rate is ₹38
+    assert.equal(v.costPerKgPaise, 2326) // sheet ₹23.38 with broken rice at ₹40; the app's shared rate is ₹38
     assert.equal(v.batchKg, 3)
     const patch = (b: object) => request(app).patch(`/api/admin/community/items/${v.id}`).set(owner()).send(b)
     assert.equal((await patch({ pricePaise: 6300 })).status, 204)
