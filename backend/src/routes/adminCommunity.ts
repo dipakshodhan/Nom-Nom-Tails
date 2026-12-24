@@ -389,6 +389,55 @@ adminCommunityRouter.patch('/community/accounts/:id', async (req, res) => {
   noContent(res)
 })
 
+// Two customers become one bill: spots (each keeps its route, price and schedule), payments, opening
+// balance and closed months all move together, so the money owed stays the same.
+adminCommunityRouter.post('/community/accounts/:id/merge', async (req, res) => {
+  const b = parse(z.object({ fromId: z.string(), name: text(100).min(1, 'Enter the name on the bill') }), req.body)
+  const intoId = req.params.id
+  if (b.fromId === intoId) throw badRequest('Pick a different customer to merge')
+  await tx(async (db) => {
+    const both = await query('SELECT * FROM cf_accounts WHERE id = ANY($1) ORDER BY id FOR UPDATE', [[intoId, b.fromId]], db)
+    const into = both.find((a) => a.id === intoId)
+    const from = both.find((a) => a.id === b.fromId)
+    if (!into || !from) throw notFound('Customer not found')
+    if (!into.is_active) throw conflict(`${into.name} is switched off. Switch it on first, or merge it into the other customer.`)
+    if (await one('SELECT 1 FROM cf_accounts WHERE lower(name) = lower($1) AND id <> ALL($2)', [b.name, [intoId, b.fromId]], db)) throw conflict('Another bill already has this name')
+    if (into.delivery_charge_paise !== from.delivery_charge_paise || Number(into.gst_pct) !== Number(from.gst_pct)) {
+      throw conflict('These two have a different delivery charge or GST. Make them the same under Edit bill first.')
+    }
+    const owed = async () => {
+      const rows = (await billsForMonth(monthOf(todayIST()), db)).rows.filter((x) => x.accountId === intoId || x.accountId === b.fromId)
+      return `${rows.reduce((n, x) => n + (x.bill?.totalPaise ?? 0), 0)}|${rows.reduce((n, x) => n + x.balancePaise, 0)}`
+    }
+    const before = await owed()
+    // A switched-off customer's spots stay off, from the same day; runners keep calling the number they had.
+    await query(
+      `UPDATE cf_spots SET account_id = $1, phone = CASE WHEN phone = '' AND $3 <> $4 THEN $3 ELSE phone END,
+         off_from = CASE WHEN $5 THEN off_from ELSE LEAST(off_from, $6::date) END, is_active = is_active AND $5 WHERE account_id = $2`,
+      [intoId, b.fromId, from.phone, into.phone, from.is_active, from.off_from ?? todayIST()],
+      db,
+    )
+    await query('UPDATE cf_payments SET account_id = $1 WHERE account_id = $2', [intoId, b.fromId], db)
+    await query(
+      `INSERT INTO cf_bills (account_id, month, kg, days, food_paise, delivery_paise, gst_paise, total_paise, lines)
+       SELECT $1, month, kg, days, food_paise, delivery_paise, gst_paise, total_paise, lines FROM cf_bills WHERE account_id = $2
+       ON CONFLICT (account_id, month) DO UPDATE SET kg = cf_bills.kg + EXCLUDED.kg, days = cf_bills.days + EXCLUDED.days,
+         food_paise = cf_bills.food_paise + EXCLUDED.food_paise, delivery_paise = cf_bills.delivery_paise + EXCLUDED.delivery_paise,
+         gst_paise = cf_bills.gst_paise + EXCLUDED.gst_paise, total_paise = cf_bills.total_paise + EXCLUDED.total_paise, lines = cf_bills.lines || EXCLUDED.lines`,
+      [intoId, b.fromId],
+      db,
+    )
+    await query('DELETE FROM cf_accounts WHERE id = $1', [b.fromId], db)
+    await query(
+      `UPDATE cf_accounts SET name = $2, phone = $3, notes = $4, opening_month = LEAST(opening_month, $5), opening_balance_paise = opening_balance_paise + $6 WHERE id = $1`,
+      [intoId, b.name, into.phone || from.phone, [into.notes, from.notes].filter(Boolean).join(' · '), from.opening_month, from.opening_balance_paise],
+      db,
+    )
+    if ((await owed()) !== before) throw conflict('Nothing was merged: the amount owed would have changed. Check the first month and balance of both bills.')
+  })
+  noContent(res)
+})
+
 adminCommunityRouter.delete('/community/accounts/:id', async (req, res) => {
   if (await one('SELECT 1 FROM cf_spots WHERE account_id = $1 LIMIT 1', [req.params.id])) throw conflict('Move or remove its feeding spots first')
   if (await one('SELECT 1 FROM cf_payments WHERE account_id = $1 LIMIT 1', [req.params.id])) throw conflict('This bill has payments, so switch it off instead')
@@ -1154,7 +1203,7 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
     z.object({
       month,
       rows: z.array(z.object({
-        name: text(100).min(1), area: text(100).default(''), phone: text(20).default(''), item: text(60).default(''), route: text(60).default(''),
+        name: text(100).min(1), billTo: text(100).default(''), area: text(100).default(''), phone: text(20).default(''), item: text(60).default(''), route: text(60).default(''),
         packing: text(200).default(''), pricePaise: paise.default(0), mapUrl: text(500).default('').transform((v) => (isWebLink(v) ? v : '')), notes: text(500).default(''), days: z.array(z.number().min(0).max(5000).nullable()).max(31),
       })).max(1000).default([]),
       staff: z.array(z.object({
@@ -1169,7 +1218,7 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
   const dim = daysInMonth(b.month)
   const items = await loadItems()
   const itemByCode = new Map(items.map((i) => [i.code, i]))
-  const summary = { staff: 0, absences: 0, spotsAdded: 0, spotsUpdated: 0, schedules: 0, dayChanges: 0, routes: 0, balances: 0, payments: 0, skippedPayments: 0, unknown: [] as string[] }
+  const summary = { staff: 0, absences: 0, spotsAdded: 0, spotsUpdated: 0, schedules: 0, dayChanges: 0, routes: 0, balances: 0, payments: 0, skippedPayments: 0, unknown: [] as string[], otherBill: [] as string[] }
   await tx(async (db) => {
     const routeId = async (name: string) => {
       if (!name) return null
@@ -1187,8 +1236,8 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
       let spot = await one('SELECT * FROM cf_spots WHERE lower(name) = lower($1)', [row.name], db)
       const sizes = packetSizesOf(row.packing)
       if (!spot) {
-        let account = await one('SELECT id FROM cf_accounts WHERE lower(name) = lower($1)', [row.name], db)
-        account ??= await one(`INSERT INTO cf_accounts (name, phone, opening_month) VALUES ($1,$2,$3) RETURNING id`, [row.name, row.phone, b.month], db)
+        let account = await one('SELECT id FROM cf_accounts WHERE lower(name) = lower($1)', [row.billTo || row.name], db)
+        account ??= await one(`INSERT INTO cf_accounts (name, phone, opening_month) VALUES ($1,$2,$3) RETURNING id`, [row.billTo || row.name, row.phone, b.month], db)
         spot = await one(
           `INSERT INTO cf_spots (account_id, name, area, phone, map_url, route_id, drop_order, item_id, price_paise, packet_sizes, packing_note, notes)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
@@ -1197,6 +1246,9 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
         )
         summary.spotsAdded++
       } else {
+        // Never moved here: payments and balances have to move with it, which Merge does.
+        const bill = await one('SELECT name FROM cf_accounts WHERE id = $1', [spot.account_id], db)
+        if (row.billTo && bill!.name.toLowerCase() !== row.billTo.toLowerCase()) summary.otherBill.push(`${row.name} (sheet: ${row.billTo}, app: ${bill!.name})`)
         await query(
           `UPDATE cf_spots SET area = $2, phone = COALESCE(NULLIF($3, ''), phone), map_url = COALESCE(NULLIF($4, ''), map_url), route_id = $5, drop_order = $6,
              item_id = $7, price_paise = $8, packet_sizes = $9, packing_note = $10, notes = COALESCE(NULLIF($11, ''), notes) WHERE id = $1`,
@@ -1238,11 +1290,16 @@ adminCommunityRouter.post('/community/import', async (req, res) => {
     const accountOf = async (name: string) =>
       (await one('SELECT id FROM cf_accounts WHERE lower(name) = lower($1)', [name], db))?.id ??
       (await one('SELECT account_id AS id FROM cf_spots WHERE lower(name) = lower($1)', [name], db))?.id
+    // Two rows of the sheet can belong to one bill (its spots), so their balances add up.
+    const opening = new Map<string, number>()
     for (const bal of b.balances) {
       const id = await accountOf(bal.name)
       if (!id) { summary.unknown.push(bal.name); continue }
-      await query('UPDATE cf_accounts SET opening_month = $2, opening_balance_paise = $3 WHERE id = $1', [id, b.month, bal.amountPaise], db)
+      opening.set(id, (opening.get(id) ?? 0) + bal.amountPaise)
       summary.balances++
+    }
+    for (const [id, amountPaise] of opening) {
+      await query('UPDATE cf_accounts SET opening_month = $2, opening_balance_paise = $3 WHERE id = $1', [id, b.month, amountPaise], db)
     }
     for (const p of b.payments) {
       const id = await accountOf(p.name)

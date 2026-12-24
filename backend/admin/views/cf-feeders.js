@@ -32,17 +32,18 @@ export async function cfFeeders() {
   const drawList = () => {
     const list = shown()
     document.getElementById('fcount').innerHTML = `${plural(list.length, 'bill')} · ${plural(list.reduce((n, a) => n + a.spots.length, 0), 'spot')}`
-    list$.innerHTML = `${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px">
+    list$.innerHTML = `${list.length ? `<div class="grid-2">${list.map((a) => `<div class="card" style="display:grid;gap:10px;align-content:start">
       <div class="spot-head"><div><h2>${esc(a.name)} ${a.isActive ? (idle(a) ? '<span class="pill off">Inactive this month</span>' : '') : '<span class="pill off">Off</span>'}</h2>
         <span class="muted">${esc([a.phone, a.spots.length > 1 ? `${a.spots.length} spots on one bill` : '', a.deliveryChargePaise ? `${money(a.deliveryChargePaise)}/day delivery` : '', a.gstPct ? `${a.gstPct}% GST` : ''].filter(Boolean).join(' · '))}</span></div>
         <div class="item-actions"><button class="small ghost" data-acc="${esc(a.id)}">Edit bill</button></div></div>
       ${a.notes ? `<p class="muted" style="margin:0">${esc(a.notes)}</p>` : ''}
       ${a.spots.map(spotHtml).join('')}
-      <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button>${a.phone ? contactButtons(a.phone) : ''}</div>
+      <div class="item-actions"><button class="small ghost" data-addspot="${esc(a.id)}">${icon('plus')} Add a spot to this bill</button><button class="small ghost" data-merge="${esc(a.id)}">Merge customer</button>${a.phone ? contactButtons(a.phone) : ''}</div>
     </div>`).join('')}</div>` : empty(f.accounts.length ? 'No customers match.' : 'No customers yet. Add one, or import this month from the Google Sheet.', 'heart')}`
     list$.querySelectorAll('[data-spot]').forEach((b) => (b.onclick = () => spotForm(f, all.find((s) => s.id === b.dataset.spot))))
     list$.querySelectorAll('[data-addspot]').forEach((b) => (b.onclick = () => spotForm(f, null, b.dataset.addspot)))
     list$.querySelectorAll('[data-sched]').forEach((b) => (b.onclick = () => scheduleForm(all.find((s) => s.id === b.dataset.sched))))
+    list$.querySelectorAll('[data-merge]').forEach((b) => (b.onclick = () => mergeForm(f, f.accounts.find((a) => a.id === b.dataset.merge))))
     list$.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accountForm(f.accounts.find((a) => a.id === b.dataset.acc))))
   }
   drawList()
@@ -69,6 +70,21 @@ async function accountForm(a) {
     name: v.name, phone: v.phone, notes: v.notes, deliveryChargePaise: toPaise(v.delivery), gstPct: Number(v.gst || 0),
     openingMonth: v.openingMonth, openingBalancePaise: toPaise(v.opening), isActive: v.active,
   } }))
+}
+
+/** Two customers into one bill. The money owed stays the same (the server checks it). */
+async function mergeForm(f, a) {
+  const plain = (name) => name.replace(/\s+\d+$/, '')
+  const same = (x) => plain(x.name).toLowerCase() === plain(a.name).toLowerCase()
+  const others = f.accounts.filter((x) => x.id !== a.id)
+  const options = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((x) => `<option value="${esc(x.id)}">${esc([x.name, x.phone, x.spots.map((s) => s.route || 'No route').join(', '), x.isActive ? '' : 'Switched off'].filter(Boolean).join(' · '))}</option>`).join('')}</optgroup>` : '')
+  const form = await dialogForm(`Merge with ${a.name}`, `
+    <label>Which customer is the same person?<select name="fromId" required><option value="">Pick a customer</option>${options('Same name', others.filter(same))}${options('Everyone else', others.filter((x) => !same(x)))}</select></label>
+    <label>Name on the bill<input name="name" value="${esc(plain(a.name))}" required maxlength="100"></label>
+    <p class="muted" style="margin:0">They get one bill and one reminder, with payments and balances added together. Each spot keeps its own route, price and schedule. Write this same name under Bill To in the sheet.</p>
+    <div class="callout warn">${icon('alert')}<div>You can’t undo a merge, so check the name and phone first.</div></div>`, { submit: 'Merge' })
+  if (!form) return
+  save(() => api(`/admin/community/accounts/${a.id}/merge`, { method: 'POST', body: { fromId: val(form, 'fromId'), name: val(form, 'name') } }), 'Merged into one bill')
 }
 
 async function spotForm(f, s, accountId) {
@@ -285,7 +301,7 @@ function parseMonthTab(text) {
   const dayCols = head.map((x, i) => (/^\d{1,2}-[a-z]{3}$/.test(x) ? i : -1)).filter((i) => i >= 0)
   const loc = head.findIndex((x) => x.startsWith('location'))
   return rows.slice(h + 1).filter((r) => r[0] && !/^(mon|tue|wed|thu|fri|sat|sun)$/i.test(r[dayCols[0]] ?? '')).map((r) => ({
-    name: r[0], area: r[col('area')] ?? '', phone: (r[col('contact')] ?? '').replace(/[^0-9+]/g, ''), item: r[col('item')] ?? '', route: r[col('route')] ?? '',
+    name: r[0], billTo: col('bill to') >= 0 ? r[col('bill to')] ?? '' : '', area: r[col('area')] ?? '', phone: (r[col('contact')] ?? '').replace(/[^0-9+]/g, ''), item: r[col('item')] ?? '', route: r[col('route')] ?? '',
     packing: r[col('package')] ?? '', notes: col('notes') >= 0 ? r[col('notes')] ?? '' : '', pricePaise: parseMoney(r[col('price')]) ?? 0, mapUrl: loc >= 0 && /^https?:\/\//.test(r[loc] ?? '') ? r[loc] : '',
     days: dayCols.map((i) => { const v = parseFloat(r[i]); return isNaN(v) ? null : v }),
   }))
@@ -334,7 +350,8 @@ async function importDialog() {
       <tr><td>New routes</td><td class="num">${r.routes}</td></tr><tr><td>Balances brought forward</td><td class="num">${r.balances}</td></tr>
       <tr><td>Payments added</td><td class="num">${r.payments}</td></tr><tr><td>Payments already there (skipped)</td><td class="num">${r.skippedPayments}</td></tr>
       ${r.staff ? `<tr><td>Staff</td><td class="num">${r.staff}</td></tr><tr><td>Absent or half days</td><td class="num">${r.absences}</td></tr>` : ''}</table>
-      ${r.unknown.length ? `<div class="callout warn">${icon('alert')}<div>No customer called ${esc(r.unknown.join(', '))}. Fix the name in the sheet or add the customer, then import again.</div></div>` : ''}`, { submit: 'OK' })
+      ${r.unknown.length ? `<div class="callout warn">${icon('alert')}<div>No customer called ${esc(r.unknown.join(', '))}. Fix the name in the sheet or add the customer, then import again.</div></div>` : ''}
+      ${r.otherBill.length ? `<div class="callout warn">${icon('alert')}<div>On a different bill in the app: ${esc(r.otherBill.join('; '))}. Use Merge on the Customers page, or fix Bill To in the sheet.</div></div>` : ''}`, { submit: 'OK' })
     refresh()
   } catch (err) { toast(err.message) }
 }
