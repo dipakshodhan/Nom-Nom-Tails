@@ -76,6 +76,10 @@ if ($page && isset($page['head']) && is_string($page['head']) && $page['head'] !
     if (isset($page['status']) && (int)$page['status'] === 404) $status = 404;
 }
 
+// WhatsApp used the page title and app icon and ignored every og: tag (2026-12-24). The likely cause is
+// our data-seo marker sitting before property/name, so it goes last, where simple tag readers don't trip.
+$html = preg_replace('#<meta data-seo ([^>]*?)\s*/?>#', '<meta $1 data-seo>', $html);
+
 http_response_code($status);
 header_remove('X-Powered-By');
 header('Content-Type: text/html; charset=utf-8');
