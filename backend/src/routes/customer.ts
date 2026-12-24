@@ -21,6 +21,8 @@ customerRouter.use(requireUser)
 const placing = rateLimit({ windowMs: 60 * 60 * 1000, max: 30, key: (req) => `u:${req.user!.id}`, message: 'You have placed a lot of orders in the last hour. Please wait a little, or message us on WhatsApp.' })
 customerRouter.post(['/orders', '/sponsorships', '/subscriptions', '/subscriptions/dish', '/campaigns/:id/contributions'], placing)
 
+/** Orders and new plans can start at most this many days ahead (same number in the website's Checkout.tsx). */
+const MAX_DAYS_AHEAD = 60
 const date = z.string().refine(isValidDate, 'Use a date like 2026-12-01')
 const weekday = z.enum(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'])
 
@@ -162,6 +164,10 @@ customerRouter.post('/orders', async (req, res) => {
   // Orders placed before midnight IST are delivered from the next day.
   if (body.deliveryDate < nextDeliveryDayIST()) {
     throw badRequest('Orders are delivered from tomorrow. Please pick tomorrow or a later date.', [{ path: 'deliveryDate', message: 'Pick tomorrow or later' }])
+  }
+
+  if (body.deliveryDate > addDays(todayIST(), MAX_DAYS_AHEAD)) {
+    throw badRequest('Pick a delivery date within the next two months.', [{ path: 'deliveryDate', message: 'Pick an earlier date' }])
   }
 
   const created = await tx(async (db) => {
@@ -383,7 +389,7 @@ customerRouter.post('/subscriptions/dish', async (req, res) => {
   )
   const userId = req.user!.id
   if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
-  if (body.startDate > addDays(todayIST(), 60)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
+  if (body.startDate > addDays(todayIST(), MAX_DAYS_AHEAD)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
   const p = await one('SELECT * FROM products WHERE id = $1 AND is_active', [body.dishId])
   const sizing = p && readSizing(p.sizing)
   if (!p || !sizing) throw notFound('This dish is no longer available.')
@@ -437,7 +443,7 @@ customerRouter.post('/subscriptions', async (req, res) => {
   )
   if (body.endDate < body.startDate) throw badRequest('The end date is before the start date.')
   if (body.startDate < nextDeliveryDayIST()) throw badRequest('Start from tomorrow or later.', [{ path: 'startDate', message: 'Pick a later date' }])
-  if (body.startDate > addDays(todayIST(), 60)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
+  if (body.startDate > addDays(todayIST(), MAX_DAYS_AHEAD)) throw badRequest('Pick a start date within the next two months.', [{ path: 'startDate', message: 'Pick an earlier date' }])
   if (body.endDate > addDays(body.startDate, 366)) throw badRequest('A plan can run for up to 12 months.', [{ path: 'endDate', message: 'Pick an earlier end date' }])
   const plan = await one('SELECT * FROM meal_plans WHERE id = $1 AND is_active', [body.mealPlanId])
   if (!plan) throw notFound('This meal plan is no longer available.')

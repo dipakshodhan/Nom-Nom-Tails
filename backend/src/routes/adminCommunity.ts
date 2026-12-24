@@ -308,7 +308,7 @@ const ruleJson = (r: any) => ({
   anchorDate: r.anchor_date, kg: Number(r.kg), text: describeRule({ kind: r.kind, days: (r.days ?? []).map(Number), every_n: Number(r.every_n), kg: Number(r.kg) }),
 })
 
-adminCommunityRouter.get('/community/feeders', async (_req, res) => {
+adminCommunityRouter.get('/community/feeders', async (req, res) => {
   const today = todayIST()
   const [accounts, spots, rules, items, routes, runners] = await Promise.all([
     query('SELECT * FROM cf_accounts ORDER BY lower(name)'),
@@ -337,7 +337,8 @@ adminCommunityRouter.get('/community/feeders', async (_req, res) => {
   ok(res, {
     accounts: accounts.map((a) => ({
       id: a.id, name: a.name, phone: a.phone, notes: a.notes, deliveryChargePaise: a.delivery_charge_paise, gstPct: Number(a.gst_pct),
-      openingMonth: a.opening_month, openingBalancePaise: a.opening_balance_paise, isActive: a.is_active,
+      openingMonth: a.opening_month, openingBalancePaise: isOwner(req) ? a.opening_balance_paise : undefined, // managers see no money owed
+      isActive: a.is_active,
       spots: spots.filter((s) => s.account_id === a.id).map(spotJson),
     })),
     items: items.map((i) => ({ id: i.id, name: i.name, shortName: i.short_name, pricePaise: i.price_paise })),

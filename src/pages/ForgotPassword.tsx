@@ -51,10 +51,11 @@ export default function ForgotPassword() {
             <form onSubmit={onSubmit} className="flex flex-col gap-4">
               {error && <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">{error}</div>}
               <div>
-                <label className="text-xs font-medium text-gray-500 mb-1.5 block">Your account email</label>
+                <label htmlFor="email" className="text-xs font-medium text-gray-500 mb-1.5 block">Your account email</label>
                 <div className="relative">
                   <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
                   <input
+                id="email"
                     type="email"
                     placeholder="you@example.com"
                     value={email}

@@ -39,9 +39,9 @@ export async function cfCalendar() {
       ${tomorrow >= 0 ? stat(`Tomorrow, ${fmtDay(c.dates[tomorrow])}`, kg(c.dayTotals[tomorrow]), plural(c.rows.filter((r) => r.days[tomorrow].kg > 0).length, 'drop'), 'hot') : stat('Average a day', kg(c.totalKg / c.dates.length))}
       ${stat('Changes logged', String(c.changes.length), c.changes[0] ? `last: ${esc(c.changes[0].spot)}, ${esc(fmtTime(c.changes[0].at))}` : '')}
     </div>
-    <div class="toolbar"><input id="q" placeholder="Search customer or area" value="${esc(search)}">
-      <select id="rf"><option value="">All routes</option>${routes.map((r) => `<option ${r === routeF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
-      <select id="itf"><option value="">All items</option>${items.map((r) => `<option ${r === itemF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+    <div class="toolbar"><input id="q" aria-label="Search customer or area" placeholder="Search customer or area" value="${esc(search)}">
+      <select id="rf" aria-label="Route"><option value="">All routes</option>${routes.map((r) => `<option ${r === routeF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+      <select id="itf" aria-label="Item"><option value="">All items</option>${items.map((r) => `<option ${r === itemF ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" id="he" ${hideEmpty ? 'checked' : ''}> Hide inactive (no orders this month)</label></div>
     <div class="card cf-scroll" id="cgrid" style="padding:0">${gridHtml()}</div>
     <div class="card" style="margin-top:14px"><h2>Recent changes</h2>

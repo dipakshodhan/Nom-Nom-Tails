@@ -104,6 +104,7 @@ export default function Home() {
               <button
                 onClick={() => navigate('/notifications')}
                 className="relative p-2 rounded-full hover:bg-gray-100 transition-colors"
+                aria-label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
               >
                 <FiBell size={22} className="text-gray-700" />
                 {unread > 0 && (
@@ -141,6 +142,7 @@ export default function Home() {
           <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
           <input
             type="text"
+            aria-label="Search dishes"
             placeholder="Search dishes…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

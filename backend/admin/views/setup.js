@@ -50,7 +50,7 @@ export async function products() {
     <div class="table-wrap stack"><table><thead><tr><th></th><th>Name</th><th>Price</th><th>Daily limit</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map((p) => `<tr><td>${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="">${p.images?.length > 1 ? `<div class="muted photo-count">${p.images.length} photos</div>` : ''}` : ''}</td><td data-label="Dish"><b>${esc(p.name)}</b><div class="muted">${esc(p.description.slice(0, 110))}</div></td>
       <td data-label="Price">${p.sizing ? `from ${rupees(p.price)}/day<div class="muted">${p.sizing.sizes.length} sizes by dog weight</div>` : rupees(p.price)}</td><td data-label="Daily limit">${p.dailyCapacity ? `${p.dailyCapacity} a day` : '<span class="muted">No limit</span>'}</td><td data-label="Status">${pill(p.isActive)}</td>
-      <td style="white-space:nowrap"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small ghost" data-seo="${p.id}">SEO</button> <button class="small ghost" data-addons="${p.id}">Add-ons${p.addons?.length ? ` (${p.addons.reduce((n, g) => n + g.options.length, 0)})` : ''}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
+      <td class="dish-btns"><button class="small ghost" data-edit="${p.id}">Edit</button> <button class="small ghost" data-sizes="${p.id}">${p.sizing ? 'Sizes &amp; prices' : 'Price by weight'}</button> <button class="small ghost" data-seo="${p.id}">SEO</button> <button class="small ghost" data-addons="${p.id}">Add-ons${p.addons?.length ? ` (${p.addons.reduce((n, g) => n + g.options.length, 0)})` : ''}</button> <button class="small danger" data-del="${p.id}">Remove</button></td></tr>`).join('')}
     </tbody></table></div>`
   document.getElementById('add').onclick = async () => { const v = await openForm('Add dish', fields()); if (v) save(() => api('/admin/products', { method: 'POST', body: toBody(v) })) }
   view().querySelectorAll('[data-edit]').forEach((b) => (b.onclick = async () => {
@@ -404,9 +404,9 @@ export async function pincodes() {
   const activeCount = (all ?? list).filter((p) => p.isActive).length
   view().innerHTML = `${pageHead('Delivery areas', `${activeCount} active of ${(all ?? list).length} pincodes. Orders are only accepted for active ones.`, `<button id="add">${icon('plus')} Add pincode</button>`)}
     <div class="toolbar">
-      <input id="f-q" type="search" placeholder="Search pincode, area or locality" value="${esc(f.q)}">
-      <select id="f-zone"><option value="">All zones</option>${zones.map((z) => `<option ${z === f.zone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
-      <select id="f-status">${[['', 'Any status'], ['active', 'Active'], ['inactive', 'Paused']].map(([v, l]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <input id="f-q" aria-label="Search delivery areas" type="search" placeholder="Search pincode, area or locality" value="${esc(f.q)}">
+      <select id="f-zone" aria-label="Zone"><option value="">All zones</option>${zones.map((z) => `<option ${z === f.zone ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
+      <select id="f-status" aria-label="Status">${[['', 'Any status'], ['active', 'Active'], ['inactive', 'Paused']].map(([v, l]) => `<option value="${v}" ${v === f.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
     </div>
     <div class="table-wrap stack"><table><thead><tr><th>Pincode</th><th>Area</th><th>Zone</th><th>Status</th><th></th></tr></thead><tbody>
     ${list.map((p) => `<tr><td data-label="Pincode"><b>${esc(p.pincode)}</b>${p.latitude == null ? '<div class="muted">No map point</div>' : ''}</td>

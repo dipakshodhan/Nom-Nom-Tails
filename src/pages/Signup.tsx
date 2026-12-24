@@ -66,10 +66,11 @@ export default function Signup() {
         <form onSubmit={onSubmit} className="flex flex-col gap-4 max-w-sm mx-auto">
           {error && <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">{error}</div>}
           <div>
-            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Full name</label>
+            <label htmlFor="name" className="text-xs font-medium text-gray-500 mb-1.5 block">Full name</label>
             <div className="relative">
               <FiUser className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
               <input
+                id="name"
                 type="text"
                 placeholder="Your name"
                 value={name}
@@ -81,10 +82,11 @@ export default function Signup() {
             </div>
           </div>
           <div>
-            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Email</label>
+            <label htmlFor="email" className="text-xs font-medium text-gray-500 mb-1.5 block">Email</label>
             <div className="relative">
               <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
               <input
+                id="email"
                 type="email"
                 placeholder="you@example.com"
                 value={email}
@@ -95,10 +97,11 @@ export default function Signup() {
             </div>
           </div>
           <div>
-            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Password</label>
+            <label htmlFor="password" className="text-xs font-medium text-gray-500 mb-1.5 block">Password</label>
             <div className="relative">
               <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
               <input
+                id="password"
                 type={showPassword ? 'text' : 'password'}
                 placeholder="Min 8 characters"
                 value={password}
@@ -109,7 +112,8 @@ export default function Signup() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute p-2 right-1 top-1/2 -translate-y-1/2 text-gray-300"
               >
                 {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
               </button>
@@ -128,10 +132,11 @@ export default function Signup() {
             )}
           </div>
           <div>
-            <label className="text-xs font-medium text-gray-500 mb-1.5 block">Invite code from a friend (optional)</label>
+            <label htmlFor="invite" className="text-xs font-medium text-gray-500 mb-1.5 block">Invite code from a friend (optional)</label>
             <div className="relative">
               <FiGift className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" size={16} />
               <input
+                id="invite"
                 type="text"
                 placeholder="e.g. ASHA7K2P"
                 value={inviteCode}

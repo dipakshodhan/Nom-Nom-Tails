@@ -279,7 +279,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
                   <button
                     onClick={() => run(date, { action: 'unskip', date }, `${fmt(date, true)} is back on.`)}
                     disabled={!!busy}
-                    className="flex items-center gap-1 text-xs font-semibold text-orange-700"
+                    className="flex items-center gap-1 -my-2 -mr-2 p-2 min-h-9 text-xs font-semibold text-orange-700"
                   >
                     {busy === date ? <span className="loading loading-spinner loading-xs" /> : <FiRotateCcw size={12} />} Undo skip
                   </button>
@@ -287,7 +287,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
                   <button
                     onClick={() => run(date, { action: 'skip', date }, `Skipped ${fmt(date, true)}. We've added a ${unit} at the end.`)}
                     disabled={!!busy || paused}
-                    className="flex items-center gap-1 text-xs font-semibold text-gray-600 hover:text-orange-700 disabled:opacity-40"
+                    className="flex items-center gap-1 -my-2 -mr-2 p-2 min-h-9 text-xs font-semibold text-gray-600 hover:text-orange-700 disabled:opacity-40"
                   >
                     {busy === date ? <span className="loading loading-spinner loading-xs" /> : <FiSkipForward size={12} />} Skip
                   </button>

@@ -32,7 +32,7 @@ export async function cfBills() {
       ${stat('Received', money(b.totals.receivedPaise), plural(b.totals.payments, 'payment'))}
       ${stat('Outstanding', money(b.totals.outstandingPaise), `${counts.PENDING} pending · ${counts.PARTIAL} partial`, 'hot')}
     </div>
-    <div class="toolbar"><input id="q" placeholder="Search customer" value="${esc(billSearch)}"></div>
+    <div class="toolbar"><input id="q" aria-label="Search customer" placeholder="Search customer" value="${esc(billSearch)}"></div>
     <div class="chips" style="margin-bottom:12px">${['ALL', 'PENDING', 'PARTIAL', 'PAID', 'CREDIT', 'FREE'].map((k) => `<button class="chip ${billFilter === k ? 'on' : ''}" data-f="${k}">${k === 'ALL' ? 'All' : STATUS[k][0]} <b>${k === 'ALL' ? b.rows.length : counts[k]}</b></button>`).join('')}</div>
     <div id="blist"></div>`
   // Only the list is redrawn while searching, so the search box (and the phone keyboard) stays put.
