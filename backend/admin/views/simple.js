@@ -5,6 +5,7 @@ import { $, addDays, addressText, api, authImage, bindSharePdf, canOpen, esc, is
 import { celebrate, pawBurst, pawIcon, puppy } from '../fx.js'
 import { popSound, setSound, soundOn } from '../sound.js'
 import { bindShareCard, shareCard } from './runners.js'
+import { qty } from './cf-lib.js'
 import { LANGS, LOCALE, dayLabel, foodWord, lang, monthWord, setLang, t, timeLabel } from './staff-lang.js'
 
 const PREVIEW_KEY = 'nnt_staff_view'
@@ -519,27 +520,31 @@ export function deliveriesSimple(d, setDate, pdf) {
 /** p: /admin/community/production. */
 export function productionSimple(p, setDate, pdf) {
   const tk = ticks('cfpots', p.date)
-  const pots = p.total ? Array.from({ length: p.vessels.count }, (_, i) => i) : []
-  const potsDone = pots.filter((i) => tk.has(i)).length
+  const shared = Array.from({ length: p.vessels.count }, (_, i) => ({ id: String(i), no: i + 1, title: t('pot', { x: i + 1 }), kg: p.vessels.kgEach, lines: p.vessels.lines }))
+  // Veg Bowl: its own small batches, never in the chicken pots.
+  const alone = p.separate.map((x) => ({ ...x, batches: Array.from({ length: x.count }, (_, i) => ({ id: `${x.id}-${i}`, no: i + 1, title: x.count > 1 ? `${x.name} ${i + 1}` : x.name, kg: x.kgEach, lines: x.lines, note: x.note })) }))
+  const pots = [...shared, ...alone.flatMap((x) => x.batches)]
+  const potCard = (b) => {
+    const done = tk.has(b.id)
+    return `<div class="s-card pot ${done ? 'done' : ''}"><div class="s-card-top"><span class="s-no">${done ? '✓' : b.no}</span><div class="s-card-name"><h3>${esc(b.title)}</h3><span>${esc(t('kgFood', { x: kgText(b.kg) }))}</span></div></div>
+          ${done ? '' : `<div class="s-recipe-list">${b.lines.map((l) => `<div class="s-recipe-row big"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(qty(l.qty, l.unit))}</b></div>`).join('')}</div>${b.note ? `<p class="s-cook-steps">${esc(b.note)}</p>` : ''}`}
+          <button type="button" class="s-main ${done ? 'undo' : 'ok'}" data-pot="${esc(b.id)}">${done ? `↩ ${esc(t('notDone'))}` : `✓ ${esc(t('potDone'))}`}</button></div>`
+  }
+  const potsDone = pots.filter((b) => tk.has(b.id)).length
   const pieces = p.items?.reduce((n, i) => n + (i.pieces || 0), 0)
   view().innerHTML = `${head('🔥', t('cooking'), t('community'), 'cf', { guide: 'cook' })}
     ${p.total ? `
-      <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b><span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg</span></div>
+      <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b>${p.vessels.count ? `<span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg</span>` : ''}</div>
       ${p.lateChanges.length ? `<div class="s-alert"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changedAfterStart'))}</b><span>${p.lateChanges.map((c) => `${esc(c.spot)} ${esc(c.summary)}`).join(' · ')}</span></div></div>` : ''}
       <div class="s-items-big">${p.items.map((i) => `<div><span>${foodEmoji(i.name)}</span><h3>${foodName(i.name)}</h3><b>${kgText(i.kg)} kg</b></div>`).join('')}
         ${pieces ? `<div><span>🍗</span><h3>${esc(t('chickenPieces'))}</h3><b>${kgText(pieces)}</b></div>` : ''}</div>
       ${p.locked
         ? `<div class="s-paid">🔥 ${esc(t('cookingStarted', { x: timeLabel(p.locked.at) }))}${p.locked.by ? ` · ${esc(p.locked.by)}` : ''}</div>`
         : `<button type="button" class="s-main go" id="lock">🔥 ${esc(t('startCooking'))}</button><p class="s-note">${esc(t('startCookingNote'))}</p>`}
-      ${step(1, '🍲', t('eachPot'), t('samePot'))}
       ${progress(potsDone, pots.length, t('potsDone'))}
-      <div class="s-cards">${pots.map((i) => {
-        const done = tk.has(i)
-        return `<div class="s-card pot ${done ? 'done' : ''}"><div class="s-card-top"><span class="s-no">${done ? '✓' : i + 1}</span><div class="s-card-name"><h3>${esc(t('pot', { x: i + 1 }))}</h3><span>${esc(t('kgFood', { x: kgText(p.vessels.kgEach) }))}</span></div></div>
-          ${done ? '' : `<div class="s-recipe-list">${p.vessels.lines.map((l) => `<div class="s-recipe-row big"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(kgText(l.qty))} ${esc(l.unit)}</b></div>`).join('')}</div>`}
-          <button type="button" class="s-main ${done ? 'undo' : 'ok'}" data-pot="${i}">${done ? `↩ ${esc(t('notDone'))}` : `✓ ${esc(t('potDone'))}`}</button></div>`
-      }).join('')}</div>
-      <details class="s-recipe"><summary>${esc(t('wholeDay'))}</summary>${p.dayTotal.map((l) => `<div class="s-recipe-row"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(kgText(l.qty))} ${esc(l.unit)}</b></div>`).join('')}</details>`
+      ${shared.length ? `${step(1, '🍲', t('eachPot'), t('samePot'))}<div class="s-cards">${shared.map(potCard).join('')}</div>` : ''}
+      ${alone.map((x, i) => `${step((shared.length ? 2 : 1) + i, foodEmoji(x.name), x.name, `${t('cookAlone')}. ${t('notWithChicken')}`)}<div class="s-cards">${x.batches.map(potCard).join('')}</div>`).join('')}
+      <details class="s-recipe"><summary>${esc(t('wholeDay'))}</summary>${p.dayTotal.map((l) => `<div class="s-recipe-row"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(qty(l.qty, l.unit))}</b></div>`).join('')}</details>`
       : emptyBig('😴', t('nothingCook'))}
     ${foot()}`
   bindCommon(setDate, pdf, 'cook')
@@ -551,7 +556,7 @@ export function productionSimple(p, setDate, pdf) {
     const was = tk.has(b.dataset.pot)
     tk.toggle(b.dataset.pot)
     if (!was) markWork('cook')
-    const all = pots.every((i) => tk.has(i))
+    const all = pots.every((b) => tk.has(b.id))
     tickFx(b, was, all, t('cheerAllPots'))
     if (!was && !all) celebrate(t('cheerPot'), '', { ms: 1400 })
     productionSimple(p, setDate, pdf)

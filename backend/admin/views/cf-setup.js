@@ -11,7 +11,7 @@ export async function cfRecipes() {
       <button class="small ghost" data-item="${esc(i.id)}">Edit</button></div>
       <table class="rows"><thead><tr><th>Base recipe for ${num(i.baseKg)} kg</th><th class="num">Qty</th></tr></thead><tbody>
       ${i.recipe.map((l) => `<tr><td>${esc(ing.get(l.ingredientId)?.name ?? '?')}</td><td class="num">${qty(l.qty, ing.get(l.ingredientId)?.unit ?? '')}</td></tr>`).join('')}</tbody></table>
-      <p class="muted" style="margin:6px 0 0">Chicken pieces per kg: ${i.piecesPerKg ? num(i.piecesPerKg) : '<b>not set</b> (packing sheets hide piece counts)'}</p></div>`).join('')}</div>
+      <p class="muted" style="margin:6px 0 0">${i.batchKg ? `Cooked separately, up to ${num(i.batchKg)} kg a batch` : `Chicken pieces per kg: ${i.piecesPerKg ? num(i.piecesPerKg) : '<b>not set</b> (packing sheets hide piece counts)'}`}</p></div>`).join('')}</div>
     <div class="grid-2" style="margin-top:14px">
       <div class="card"><div class="spot-head"><h2>Ingredients</h2><button class="small ghost" id="adding">${icon('plus')} Add</button></div>
         <table class="rows"><thead><tr><th>Ingredient</th><th class="num">Cost</th><th class="num">Buy ahead</th><th></th></tr></thead><tbody>
@@ -62,6 +62,8 @@ async function itemForm(r, i) {
     <div class="row-3"><label>Chicken share<input name="note" value="${esc(i.chickenNote)}"></label><label>Usual price / kg (₹)<input name="price" type="number" step="0.01" value="${i.pricePaise / 100}"></label>
       <label>Chicken pieces per kg<input name="pieces" type="number" step="0.1" min="0" value="${i.piecesPerKg || ''}" placeholder="not set"></label></div>
     <label>Recipe makes (kg of food)<input name="base" type="number" step="0.001" value="${i.baseKg}"></label>
+    <label>Cooked separately: most kg in one batch<input name="batch" type="number" step="0.1" min="0" inputmode="decimal" value="${i.batchKg ?? ''}" placeholder="empty = cooked in the shared vessels"></label>
+    <label>Cooking steps for the kitchen<textarea name="cook" rows="4" maxlength="1000">${esc(i.cookNote)}</textarea></label>
     <h4 class="form-section">Base recipe</h4>
     ${r.ingredients.filter((g) => g.isActive || i.recipe.some((l) => l.ingredientId === g.id)).map((g) => `<label>${esc(g.name)} (${esc(g.unit)})<input type="number" step="0.0001" min="0" inputmode="decimal" name="q_${esc(g.id)}" value="${i.recipe.find((l) => l.ingredientId === g.id)?.qty ?? ''}"></label>`).join('')}
     <p class="muted">Changing the recipe changes production and purchasing from now on. Bills don't change.</p>`, { wide: true })
@@ -70,6 +72,7 @@ async function itemForm(r, i) {
   save(() => api(`/admin/community/items/${i.id}`, { method: 'PATCH', body: {
     name: val(form, 'name'), shortName: val(form, 'short'), chickenNote: val(form, 'note'), pricePaise: toPaise(val(form, 'price')),
     piecesPerKg: Number(val(form, 'pieces') || 0), baseKg: Number(val(form, 'base')), recipe,
+    batchKg: Number(val(form, 'batch')) || null, cookNote: val(form, 'cook'),
   } }))
 }
 

@@ -15,7 +15,12 @@ export const weekdayOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay()
 /** 13420.5 → "13,420.5 kg" */
 export const kg = (n) => `${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg`
 export const num = (n, d = 2) => Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: d })
-export const qty = (q, unit) => `${num(q, unit === 'tbsp' ? 1 : 2)} ${unit}`
+export const qty = (q, unit) => {
+  // Small batches (Veg Bowl) need grams and teaspoons: 0.027 kg of ghee must not read as 0.03 kg.
+  const small = q > 0 && q < 1 && { kg: ['g', 1000], L: ['ml', 1000], tbsp: ['tsp', 3] }[unit]
+  if (small) return `${num(q * small[1], unit === 'tbsp' ? 1 : 0)} ${small[0]}`
+  return `${num(q, unit === 'tbsp' ? 1 : 2)} ${unit}`
+}
 /** Rupees with paise (community bills keep their paise). */
 export const money = (paise) => `${paise < 0 ? '−' : ''}₹${(Math.abs(Number(paise || 0)) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 export const moneyShort = (paise) => `₹${Math.round(Number(paise || 0) / 100).toLocaleString('en-IN')}`
