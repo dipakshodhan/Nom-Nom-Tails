@@ -18,30 +18,27 @@ import { PAY_METHODS } from './adminPurchases.js'
  */
 export const adminAccountsRouter = Router()
 
+/** The same names as the monthly account sheets, plus the kinds that stay out of profit. */
 export const EXPENSE_CATEGORIES = [
-  'Rent',
-  'Salaries & wages',
-  'Gas & fuel',
-  'Electricity & water',
-  'Packaging',
-  'Delivery & transport',
+  'Ingredients',
+  'Staff',
+  'Partner salary',
+  'Delivery and transport',
+  'Vehicles',
+  'Fuel',
+  'Supplies',
+  'Equipment and setup',
+  'Technology',
+  'Rent and bills',
   'Marketing',
-  'Repairs & maintenance',
-  'Kitchen supplies',
-  'Phone & internet',
-  'Software & apps',
-  'Bank & payment charges',
-  'Licences & fees',
-  'Professional fees',
-  'Ingredients (no bill)',
-  'Equipment',
+  'Legal and admin',
+  'Other',
   'Owner drawings',
   'Loan repayment',
-  'Other',
 ]
 export const INCOME_CATEGORIES = ['Other sales', 'Donations', 'Interest', 'Owner capital', 'Loan received', 'Other']
-/** Money that isn't profit or loss: owner's own money, loans and equipment (an asset, not a running cost). */
-const NOT_PL = ['Equipment', 'Owner drawings', 'Loan repayment', 'Owner capital', 'Loan received']
+/** Money that isn't profit or loss: owner's own money and loans ('Equipment' only for entries from before December 2026). */
+export const NOT_PL = ['Equipment', 'Owner drawings', 'Loan repayment', 'Owner capital', 'Loan received']
 
 const date = z.string().refine(isValidDate, 'Pick a date')
 const paise = z.number().int('Amounts are whole paise').min(0).max(1_000_000_000)
@@ -81,7 +78,7 @@ async function gstSetup() {
 }
 
 adminAccountsRouter.get('/accounts/settings', async (_req, res) => {
-  ok(res, { ...(await accountSettings()), gst: await gstSetup(), expenseCategories: EXPENSE_CATEGORIES, incomeCategories: INCOME_CATEGORIES, notInProfit: NOT_PL })
+  ok(res, { ...(await accountSettings()), gst: await gstSetup(), expenseCategories: EXPENSE_CATEGORIES, incomeCategories: INCOME_CATEGORIES, notInProfit: NOT_PL.filter((c) => c !== 'Equipment') })
 })
 
 adminAccountsRouter.put('/accounts/settings', async (req, res) => {
@@ -216,7 +213,7 @@ adminAccountsRouter.delete('/money/:id', async (req, res) => {
 
 // ---- Profit and loss + GST ----
 
-async function summary(from: string, to: string) {
+export async function summary(from: string, to: string) {
   const [settings, gst] = await Promise.all([accountSettings(), gstSetup()])
   const kindness = `COALESCE((SELECT SUM(cc.amount) FROM campaign_contributions cc WHERE cc.order_id = o.id), 0)`
   const [orderSales, subSales, entries, bills, usage, cashIn, supplierPaid, invoiceGst] = await Promise.all([

@@ -1214,3 +1214,58 @@ summary.s-bigstep::after { content: '▾'; font-size: 20px; }
 .s-main.ok.photo { background: var(--ok); }
 .s-main.ok.photo:hover { background: #1a6a40; }
 .s-packed-again > summary.s-bigstep { margin-bottom: 0; }
+
+/* Accounts dashboard: monthly columns, the month-by-month table and its edit form.
+   Sales and expenses colours are checked for colour-blind readers against white. */
+.c-sales { background: #e0701a; }
+.c-spent { background: #1b66b0; }
+.c-food { background: #8a7468; }
+.c-profit { background: var(--ok); }
+.c-loss { background: var(--bad); }
+.biz-legend { margin: -4px 0 10px; }
+.biz-chart { display: grid; grid-template: 200px auto / 44px 1fr; }
+.biz-ticks, .biz-plot { position: relative; margin-top: 16px; height: 184px; }
+.biz-ticks span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.biz-plot { display: flex; }
+.biz-plot hr { position: absolute; left: 0; right: 0; margin: 0; border: 0; border-top: 1px solid var(--line); }
+.biz-plot hr.zero { border-color: #cdbdb1; }
+.biz-col { position: relative; flex: 1; display: flex; justify-content: center; gap: 2px; padding: 0 3px; border-radius: 8px; outline: none; }
+.biz-col:hover, .biz-col:focus-visible { background: rgba(253, 220, 194, .35); }
+.biz-slot { position: relative; flex: 0 1 22px; }
+.biz-bar { position: absolute; left: 0; right: 0; border-radius: 4px 4px 0 0; }
+.biz-bar.neg { border-radius: 0 0 4px 4px; }
+.biz-col.faded .biz-bar { opacity: .45; }
+.biz-cap { position: absolute; left: 50%; transform: translate(-50%, -100%); padding-bottom: 2px; font-size: 11px; white-space: nowrap; color: var(--cocoa); text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+.biz-cap.neg { transform: translate(-50%, 0); padding: 2px 0 0; }
+.biz-tip {
+  position: absolute; bottom: calc(100% - 12px); left: 50%; transform: translateX(-50%); z-index: 4; display: none; gap: 2px; padding: 8px 10px; border-radius: 10px;
+  background: var(--cocoa); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none;
+}
+.biz-tip span { display: flex; justify-content: space-between; gap: 12px; }
+.biz-col:hover .biz-tip, .biz-col:focus .biz-tip { display: grid; }
+.biz-col:nth-last-child(-n + 2) .biz-tip { left: auto; right: 0; transform: none; }
+.biz-x { grid-column: 2; display: flex; margin-top: 6px; }
+.biz-x span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+@media (min-width: 760px) { .biz-main .biz-chart { grid-template-rows: 256px auto; } .biz-main :is(.biz-ticks, .biz-plot) { height: 240px; } .biz-main .biz-slot { flex-basis: 32px; } }
+@media (max-width: 759px) { .c-food + .biz-cap { display: none; } } /* five digits don’t fit side by side on a phone; tap a bar for the figure */
+.biz-pair { margin-bottom: 14px; }
+.biz-pair > .card { margin: 0; }
+.biz-notes { min-height: 64px; }
+@media (min-width: 760px) { .biz-cats .rank { display: block; columns: 2; column-gap: 32px; } .biz-cats .rank li { break-inside: avoid; margin-bottom: 14px; } }
+
+.biz-months table { min-width: 900px; }
+.biz-months th, .biz-months td { white-space: nowrap; padding: 9px 12px; }
+.biz-months th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.biz-months tbody th { font-size: 14px; font-weight: 600; color: var(--text); }
+.biz-months .total-row th, .biz-months .total-row td { font-weight: 800; border-top: 2px solid var(--line); }
+.biz-months .own::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--orange); margin-right: 5px; vertical-align: 3px; }
+@media (max-width: 759px) { .biz-months tbody th, .biz-months th:first-child { white-space: normal; min-width: 116px; max-width: 116px; font-size: 13px; } }
+
+.dialog-body h4 { margin: 6px 0 0; font: 700 16px/1.2 var(--display); color: var(--cocoa); }
+.biz-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }
+.biz-exp { display: grid; gap: 10px; }
+.biz-exp-row { display: grid; gap: 6px 10px; grid-template-columns: 1fr 150px; align-items: center; }
+.biz-exp-row label { font-size: 14px; color: var(--text); }
+.biz-exp-row textarea { grid-column: 1 / -1; min-height: 44px; font-size: 14px; resize: none; overflow: hidden; }
+@media (min-width: 760px) { .biz-exp-row { grid-template-columns: 170px 150px 1fr; align-items: start; } .biz-exp-row label { padding-top: 12px; } .biz-exp-row textarea { grid-column: auto; } }
+.biz-sum { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 12px 14px; border-radius: 12px; background: var(--peach-soft); }
