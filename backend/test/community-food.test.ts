@@ -692,3 +692,77 @@ describe('full check (2026-12-16): edits keep what they leave out, amounts, date
     assert.match(r.body.error.message, /later day/)
   })
 })
+
+describe('one customer, several delivery spots', () => {
+  const api = (path: string, body: object) => request(app).post(`/api/admin/community${path}`).set(owner()).send(body)
+  const bill = async (name: string) => (await request(app).get(`/api/admin/community/bills?month=${cur}`).set(owner())).body.data.rows.find((r: any) => r.name === name)
+  const spotRow = async (name: string) => (await pool.query('SELECT s.*, a.name AS bill FROM cf_spots s JOIN cf_accounts a ON a.id = s.account_id WHERE s.name = $1', [name])).rows[0]
+  /** A customer with their own bill since last month: food every day, a balance brought in and a payment this month. */
+  const customer = async (name: string, routeId: string, kg: number, opening: number, paid: number, phone = '9000000001') => {
+    await request(app).delete(`/api/admin/community/months/${prev}/close`).set(owner())
+    const s = await api('/spots', { newAccount: true, name, phone, routeId, itemId: id.classic, pricePaise: 3500, schedule: { startDate: cf.monthStart(prev), rules: [{ kind: 'DAILY', kg }] } })
+    assert.equal(s.status, 201, JSON.stringify(s.body))
+    const accountId = (await spotRow(name)).account_id as string
+    await pool.query('UPDATE cf_accounts SET opening_month = $2, opening_balance_paise = $3 WHERE id = $1', [accountId, prev, opening])
+    assert.equal((await api('/payments', { accountId, month: cur, paidOn: today, amountPaise: paid })).status, 201)
+    return accountId
+  }
+
+  test('merge: one bill with both spots, payments and balances; routes stay; money owed is the same', async () => {
+    const one = await customer('Merge 1', id.r0, 10, 5000, 100000)
+    const two = await customer('Merge 2', id.r1, 2, -700, 20000, '9000000002')
+    // Last month is closed, so its frozen bills have to be joined too.
+    assert.equal((await api(`/months/${prev}/close`, {})).status, 204)
+    const [a, b] = [await bill('Merge 1'), await bill('Merge 2')]
+    const r = await api(`/accounts/${one}/merge`, { fromId: two, name: 'Merge' })
+    assert.equal(r.status, 204, JSON.stringify(r.body))
+    const m = await bill('Merge')
+    assert.equal(m.balancePaise, a.balancePaise + b.balancePaise)
+    assert.equal(m.bill.totalPaise, a.bill.totalPaise + b.bill.totalPaise)
+    assert.equal(m.broughtForwardPaise, a.broughtForwardPaise + b.broughtForwardPaise)
+    assert.equal(m.receivedPaise, 120000)
+    assert.deepEqual(m.bill.lines.map((l: any) => l.spot).sort(), ['Merge 1', 'Merge 2'])
+    assert.equal(await bill('Merge 2'), undefined)
+    assert.match(m.reminder, new RegExp(`${cf.daysInMonth(cur)} days`)) // both spots every day: a month of days, not two
+    const [s1, s2] = [await spotRow('Merge 1'), await spotRow('Merge 2')]
+    assert.equal(s1.route_id, id.r0)
+    assert.equal(s2.route_id, id.r1)
+    assert.equal(s2.phone, '9000000002')
+    assert.equal((await pool.query('SELECT lines FROM cf_bills WHERE account_id = $1 AND month = $2', [one, prev])).rows[0].lines.length, 2)
+  })
+
+  test('merge: a switched-off customer keeps its spot off; bad picks change nothing', async () => {
+    const on = await customer('Join 1', id.r0, 3, 0, 1000)
+    const off = await customer('Join 2', id.r1, 4, 0, 1000)
+    assert.equal((await api(`/accounts/${on}/merge`, { fromId: on, name: 'Join' })).status, 400)
+    assert.equal((await api(`/accounts/${on}/merge`, { fromId: off, name: 'Merge' })).status, 409)
+    await pool.query('UPDATE cf_accounts SET delivery_charge_paise = 1000 WHERE id = $1', [off])
+    assert.equal((await api(`/accounts/${on}/merge`, { fromId: off, name: 'Join' })).status, 409)
+    assert.equal((await spotRow('Join 2')).bill, 'Join 2')
+    await pool.query('UPDATE cf_accounts SET delivery_charge_paise = 0 WHERE id = $1', [off])
+    await request(app).patch(`/api/admin/community/accounts/${off}`).set(owner()).send({ isActive: false })
+    assert.equal((await api(`/accounts/${off}/merge`, { fromId: on, name: 'Join' })).status, 409)
+    assert.equal((await request(app).post(`/api/admin/community/accounts/${on}/merge`).set(auth(t.packer)).send({ fromId: off, name: 'Join' })).status, 403)
+    const r = await api(`/accounts/${on}/merge`, { fromId: off, name: 'Join' })
+    assert.equal(r.status, 204, JSON.stringify(r.body))
+    assert.equal((await spotRow('Join 1')).is_active, true)
+    assert.equal((await spotRow('Join 2')).is_active, false)
+    assert.equal((await spotRow('Join 2')).off_from, today)
+  })
+
+  test('import: Bill To puts new rows on one bill, adds their balances, and reports a row on another bill', async () => {
+    const row = (name: string, billTo: string, route: string) => ({ name, billTo, item: 'Classic Chicken Bowl', route, pricePaise: 3500, days: [1] })
+    const body = {
+      month: cur, rows: [row('Two 1', 'Two', 'Route 0'), row('Two 2', 'Two', 'Route 1'), row('Join 1', 'Someone', 'Route 0')],
+      balances: [{ name: 'Two 1', amountPaise: 100 }, { name: 'Two 2', amountPaise: 50 }], payments: [{ name: 'Two', paidOn: today, amountPaise: 200 }],
+    }
+    const r = await api('/import', body)
+    assert.equal(r.status, 200, JSON.stringify(r.body))
+    assert.deepEqual(r.body.data.otherBill, ['Join 1 (sheet: Someone, app: Join)'])
+    assert.equal((await spotRow('Join 1')).bill, 'Join')
+    const b = await bill('Two')
+    assert.equal(b.spots, 2)
+    assert.equal(b.broughtForwardPaise, 150)
+    assert.equal(b.receivedPaise, 200)
+  })
+})
