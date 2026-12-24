@@ -2,7 +2,7 @@
 // The app shell (HTML, CSS, JS, icons) is served network-first, so a new version shows up on the next
 // open, with the cached copy as a fallback when the phone is offline. API calls are never cached:
 // orders and payments must always be live.
-const CACHE = 'nnt-admin-v44'
+const CACHE = 'nnt-admin-v45'
 const SHELL = [
   './',
   'index.html',
@@ -24,6 +24,7 @@ const SHELL = [
   'views/stock.js',
   'views/purchases.js',
   'views/accounts.js',
+  'views/business.js',
   'views/invoices.js',
   'views/gateway.js',
   'views/notifications.js',

@@ -1,9 +1,10 @@
-// Accounts: profit and loss, GST collected vs paid, expenses and other income, cash and bank books,
+// Accounts: the whole business by month (business.js), shop profit and loss, GST collected vs paid, expenses and other income, cash and bank books,
 // and exports for the accountant.
 import { $, $$, api, ask, download, empty, esc, fmtDate, icon, openForm, pageHead, plural, rankBars, refresh, rupees, save, stat, toast, toPaise, todayIST, view } from '../lib.js'
+import { businessTab, monthsTab } from './business.js'
 import { METHOD_LABELS, METHODS, periodRange, rupeeInput, tabs } from './books-lib.js'
 
-let tab = 'overview'
+let tab = 'business'
 let period = 'month'
 let custom = {}
 
@@ -12,12 +13,15 @@ const signed = (p) => `${p < 0 ? '−' : ''}${rupees(Math.abs(p))}`
 export async function accounts() {
   const r = periodRange(period, custom)
   const q = `from=${r.from}&to=${r.to}`
-  const head = `${pageHead('Accounts', 'Profit, GST, expenses and your cash and bank books.', `<button class="ghost" id="acc-settings">${icon('more')} Settings</button><button id="add-expense">${icon('plus')} Expense</button>`)}
-    ${tabs([['overview', 'Profit & GST'], ['entries', 'Expenses & income'], ['CASH', 'Cash book'], ['BANK', 'Bank book'], ['export', 'For accountant']], tab)}
-    <div class="chips">${[['month', 'This month'], ['last-month', 'Last month'], ['fy', 'This financial year'], ['custom', 'Pick dates']].map(([k, l]) => `<button class="chip ${k === period ? 'on' : ''}" data-period="${k}">${l}</button>`).join('')}
+  const yearly = tab === 'business' || tab === 'months'
+  const head = `${pageHead('Accounts', 'Growth, profit, expenses and your cash and bank books.', `<button class="ghost" id="acc-settings">${icon('more')} Settings</button><button id="add-expense">${icon('plus')} Expense</button>`)}
+    ${tabs([['business', 'Dashboard'], ['months', 'Month by month'], ['entries', 'Expenses & income'], ['CASH', 'Cash book'], ['BANK', 'Bank book'], ['overview', 'Shop profit & GST'], ['export', 'For accountant']], tab)}
+    ${yearly ? '' : `<div class="chips">${[['month', 'This month'], ['last-month', 'Last month'], ['fy', 'This financial year'], ['custom', 'Pick dates']].map(([k, l]) => `<button class="chip ${k === period ? 'on' : ''}" data-period="${k}">${l}</button>`).join('')}
       ${period === 'custom' ? `<input type="date" id="c-from" value="${r.from}" aria-label="From" style="width:auto"> <input type="date" id="c-to" value="${r.to}" aria-label="To" style="width:auto">` : ''}
-      <span class="muted" style="align-self:center">${esc(fmtDate(r.from))} to ${esc(fmtDate(r.to))}</span></div>`
-  if (tab === 'entries') await entriesTab(head, q)
+      <span class="muted" style="align-self:center">${esc(fmtDate(r.from))} to ${esc(fmtDate(r.to))}</span></div>`}`
+  if (tab === 'business') await businessTab(head)
+  else if (tab === 'months') await monthsTab(head)
+  else if (tab === 'entries') await entriesTab(head, q)
   else if (tab === 'CASH' || tab === 'BANK') await bookTab(head, q, tab)
   else if (tab === 'export') exportTab(head, r)
   else await overviewTab(head, q)
@@ -37,6 +41,7 @@ async function overviewTab(head, q) {
   const row = (label, amount, opts = {}) =>
     `<tr${opts.total ? ' class="total-row"' : ''}><td>${opts.indent ? '<span style="padding-left:14px"></span>' : ''}${opts.total ? `<b>${esc(label)}</b>` : esc(label)}${opts.note ? `<div class="muted">${opts.note}</div>` : ''}</td><td class="num">${opts.total ? `<b>${signed(amount)}</b>` : signed(amount)}</td></tr>`
   view().innerHTML = `${head}
+    <p class="muted">The website shop only. Community food is in Dashboard and Month by month.</p>
     ${!g.registered ? `<div class="callout">${icon('alert')}<div>GST isn’t worked out because there’s no GSTIN in your invoice settings. Sales below are what customers paid.</div></div>` : ''}
     <div class="stats">
       ${stat('Profit', signed(pl.profit), pl.margin == null || Math.abs(pl.margin) > 100 ? '' : `${pl.margin}% of sales`, pl.profit < 0 ? 'warn' : 'hot')}
@@ -138,8 +143,8 @@ async function entryForm(e = {}, settings) {
   }
   const cats = kind === 'INCOME' ? settings.incomeCategories : settings.expenseCategories
   const v = await openForm(e.id ? 'Edit entry' : kind === 'INCOME' ? 'Money in (not from customers)' : 'Add expense', [
-    { name: 'category', label: 'Category', value: e.category || '', list: cats, required: true, placeholder: kind === 'INCOME' ? 'e.g. Owner capital' : 'e.g. Gas & fuel', help: `${settings.notInProfit.join(', ')} are kept out of profit and loss.` },
-    { name: 'description', label: 'Details', value: e.description, placeholder: kind === 'INCOME' ? 'e.g. Dipak added money' : 'e.g. 2 LPG cylinders' },
+    { name: 'category', label: 'Category', value: e.category || '', list: cats, required: true, placeholder: kind === 'INCOME' ? 'e.g. Owner capital' : 'e.g. Fuel', help: `${settings.notInProfit.join(', ')} are kept out of profit and loss.` },
+    { name: 'description', label: 'Details', value: e.description, placeholder: kind === 'INCOME' ? 'e.g. Dipak added money' : 'e.g. Firewood' },
     { name: 'amount', label: 'Amount (₹, including GST)', type: 'number', step: '0.01', min: 0.01, required: true, value: rupeeInput(e.amount), inputmode: 'decimal' },
     { name: 'gstAmount', label: 'GST included (₹, from the receipt)', type: 'number', step: '0.01', min: 0, value: rupeeInput(e.gstAmount) || '', inputmode: 'decimal', help: 'Leave empty if there was no GST bill.' },
     { name: 'method', label: kind === 'INCOME' ? 'Received by' : 'Paid by', type: 'select', value: e.method || 'UPI', options: METHODS },

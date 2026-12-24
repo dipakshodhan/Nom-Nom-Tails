@@ -21,6 +21,7 @@ import { adminNotificationsRouter } from './adminNotifications.js'
 import { adminOffersRouter } from './adminOffers.js'
 import { adminOpsRouter } from './adminOps.js'
 import { adminAccountsRouter } from './adminAccounts.js'
+import { adminBusinessRouter } from './adminBusiness.js'
 import { adminPurchasesRouter } from './adminPurchases.js'
 import { adminStockRouter } from './adminStock.js'
 import { adminCommunityRouter } from './adminCommunity.js'
@@ -64,6 +65,7 @@ adminRouter.use(adminPurchasesRouter)
 // Automatic attendance: a staff member's own days, and work ticks kept on the phone.
 adminRouter.use(adminWorkRouter)
 adminRouter.use(adminAccountsRouter)
+adminRouter.use(adminBusinessRouter)
 // Invoices, invoice settings and the "Feed a community dog" price
 adminRouter.use(adminInvoicesRouter)
 // Online payment gateway keys and switch (super admin only)
