@@ -35,6 +35,15 @@ export function parse<T>(schema: ZodType<T>, input: unknown): T {
   throw zodToHttp(result.error)
 }
 
+/**
+ * For PATCH: only the fields the request actually sent. zod 4 fills in .default() values even inside
+ * .partial(), so without this an edit that leaves out a field would wipe it (phone to '', price to 0...).
+ */
+export function parsePatch<T extends object>(partialSchema: ZodType<T>, input: unknown): Partial<T> {
+  const b = parse(partialSchema, input)
+  return Object.fromEntries(Object.entries(b).filter(([k]) => Object.hasOwn(Object(input), k))) as Partial<T>
+}
+
 function zodToHttp(err: ZodError) {
   const fields = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
   return badRequest(fields[0]?.message ?? 'Invalid request', fields)

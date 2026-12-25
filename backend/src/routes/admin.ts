@@ -11,7 +11,7 @@ import { checkUploadedImage } from '../imageType.js'
 import { createAccountToken, OWNER_RESET_HOURS, resetUrl } from '../accountTokens.js'
 import { one, query, tx } from '../db.js'
 import { isValidDate } from '../dates.js'
-import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, forbidden, noContent, notFound, ok, parse, parsePatch } from '../http.js'
 import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { rupeePrice } from '../money.js'
 import { adminPincodesRouter } from './adminPincodes.js'
@@ -34,7 +34,7 @@ import { afterOrderPayment, lateStart } from '../paid.js'
 import { allergenList, nutritionSchema } from '../petFood.js'
 import { fromPrice, readSizing, sizingSchema } from '../sizing.js'
 import { addonsSchema, jsonList } from '../addons.js'
-import { resumeDuePauses } from '../subscriptions.js'
+import { pausePlan, resumeDuePauses, resumePlan } from '../subscriptions.js'
 import { adminPhotosRouter, checkCfRunnerShopStop, isCfRunnerOnly, requirePhoto } from './adminPhotos.js'
 import { campaigns, imageUrl, mealPlans, orders, product, subscription } from '../serializers.js'
 import { countsAsSaleSql, customerPhoneSql } from '../sqlBits.js'
@@ -194,9 +194,7 @@ adminRouter.post('/products', async (req, res) => {
 adminRouter.patch('/products/:id', async (req, res) => {
   const current = await one('SELECT * FROM products WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Product not found')
-  // .partial() keeps the defaults, so drop keys the request didn't send before merging.
-  const sent = parse(productSchema.partial(), req.body)
-  const p = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
+  const p = parsePatch(productSchema.partial(), req.body)
   const sizing = p.sizing === undefined ? readSizing(current.sizing) : p.sizing
   // Photos: a new list replaces the gallery (its first photo is the main image). Older admin builds
   // send only imageUrl: that changes the main image and drops a gallery it no longer starts.
@@ -297,7 +295,7 @@ adminRouter.post('/meal-plans', async (req, res) => {
 adminRouter.patch('/meal-plans/:id', async (req, res) => {
   const current = await one('SELECT * FROM meal_plans WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Meal plan not found')
-  const m = parse(mealPlanSchema.partial(), req.body)
+  const m = parsePatch(mealPlanSchema.partial(), req.body)
   await tx(async (db) => {
     await query(
       `UPDATE meal_plans SET name=$2, description=$3, price=$4, image_url=$5, is_active=$6, sort_order=$7, updated_at=now() WHERE id=$1`,
@@ -517,6 +515,7 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
     }),
     req.body,
   )
+  await resumeDuePauses()
   const row = await tx(async (db) => {
     const current = await one('SELECT * FROM subscriptions WHERE id = $1 FOR UPDATE', [req.params.id], db)
     if (!current) throw notFound('Subscription not found')
@@ -547,11 +546,20 @@ adminRouter.patch('/subscriptions/:id', async (req, res) => {
       startDate = moved.startDate
       if (body.endDate === undefined) endDate = moved.endDate
     }
+    // The same pause and resume as the customer's own buttons, so the kitchen stops and no paid delivery is lost.
+    let pause = { paused_from: current.paused_from, paused_until: current.paused_until }
+    if (nextStatus === 'PAUSED' && current.status !== 'PAUSED') pause = pausePlan(current, null)
+    else if (nextStatus !== 'PAUSED' && current.status === 'PAUSED') {
+      const resumed = resumePlan(current)
+      pause = resumed
+      if (body.endDate === undefined && nextStatus === 'ACTIVE') endDate = resumed.end_date
+    }
     if (endDate < startDate) throw badRequest('The end date is before the start date.')
     const updated = await one(
-      `UPDATE subscriptions SET status=$2, start_date=$3, end_date=$4, is_auto_renew=$5, paid_amount=$6, payment_status=$7, payment_method=$8, updated_at=now()
+      `UPDATE subscriptions SET status=$2, start_date=$3, end_date=$4, is_auto_renew=$5, paid_amount=$6, payment_status=$7, payment_method=$8,
+              paused_from=$9, paused_until=$10, updated_at=now()
         WHERE id=$1 RETURNING *`,
-      [current.id, nextStatus, startDate, endDate, body.isAutoRenew ?? current.is_auto_renew, paid, paymentStatus, method],
+      [current.id, nextStatus, startDate, endDate, body.isAutoRenew ?? current.is_auto_renew, paid, paymentStatus, method, pause.paused_from, pause.paused_until],
       db,
     )
     if (paid !== current.paid_amount) {
@@ -619,7 +627,7 @@ adminRouter.post('/campaigns', async (req, res) => {
 adminRouter.patch('/campaigns/:id', async (req, res) => {
   const current = await one('SELECT * FROM campaigns WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Campaign not found')
-  const c = parse(campaignSchema.partial(), req.body)
+  const c = parsePatch(campaignSchema.partial(), req.body)
   await query('UPDATE campaigns SET name=$2, description=$3, image_url=$4, cost_amount=$5, is_active=$6, updated_at=now() WHERE id=$1', [
     current.id,
     c.name ?? current.name,

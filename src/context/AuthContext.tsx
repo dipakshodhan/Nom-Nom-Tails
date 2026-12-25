@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AuthApi, MeApi } from '../lib/api'
+import { ApiError, AuthApi, MeApi } from '../lib/api'
 import type { User } from '../types'
 
 const TOKEN_KEY = 'nom_nom_token'
+/** What this device remembers about one person: gone with their sign-in, so the next person never sees it. */
+const PERSONAL_KEYS = [TOKEN_KEY, 'nom_nom_addresses', 'nom_nom_location', 'nnt_last_pincode']
+const forgetPerson = () => PERSONAL_KEYS.forEach((k) => localStorage.removeItem(k))
 const authApi = new AuthApi()
 const meApi = new MeApi()
 
@@ -29,14 +32,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!token) return
-    meApi
-      .getMe(token)
-      .then(setUser)
-      .catch(() => {
-        localStorage.removeItem(TOKEN_KEY)
-        setToken(null)
-      })
-      .finally(() => setIsLoading(false))
+    let retry: number | undefined
+    const load = () =>
+      meApi
+        .getMe(token)
+        .then(setUser)
+        .catch((e) => {
+          // Only a refused token signs you out. Bad signal or a server restart just tries again.
+          if (e instanceof ApiError && e.status === 401) {
+            // Signed in again meanwhile: leave the new session alone.
+            if (localStorage.getItem(TOKEN_KEY) !== token) return
+            forgetPerson()
+            setToken(null)
+          } else retry = window.setTimeout(load, 5000)
+        })
+        .finally(() => setIsLoading(false))
+    load()
+    return () => clearTimeout(retry)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -71,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY)
+    forgetPerson()
     setToken(null)
     setUser(null)
   }, [])

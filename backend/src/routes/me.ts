@@ -4,10 +4,12 @@ import { checkPassword, hashPassword, publicUser, requireUser, signToken, type A
 import { emailChangedNotice, emailVerifyLink } from '../accountTokens.js'
 import { emailEnabled } from '../mailer.js'
 import { one, query, tx, type Queryable } from '../db.js'
+import { todayIST } from '../dates.js'
 import { badRequest, conflict, HttpError, noContent, notFound, ok, parse } from '../http.js'
 import { allergenList } from '../petFood.js'
 import { address, pet, product } from '../serializers.js'
 import { ensureReferralCode, referralSettings, welcomeDiscount } from '../offers.js'
+import { failureCounter } from '../rateLimit.js'
 import { portionChoice, readSizing, resolvePortion, withAddons, type Portion, type PortionChoice } from '../sizing.js'
 import { addonChoice, addonsKey, jsonList, readAddons, resolveAddons, type ResolvedAddon } from '../addons.js'
 
@@ -17,6 +19,9 @@ meRouter.use(requireUser)
 // ---- Profile ----
 
 meRouter.get('/', (req, res) => ok(res, publicUser(req.user!)))
+
+// Guessing the password on a phone left signed in: 10 wrong tries, then 15 minutes' wait, the same as signing in.
+const wrongPasswords = failureCounter({ windowMs: 15 * 60 * 1000, max: 10 })
 
 meRouter.patch('/', async (req, res) => {
   const body = parse(
@@ -38,20 +43,27 @@ meRouter.patch('/', async (req, res) => {
     const taken = await one('SELECT id FROM users WHERE lower(email) = $1 AND id <> $2', [body.email, user.id])
     if (taken) throw conflict('That email is already used by another account.', [{ path: 'email', message: 'Email already registered' }])
   }
+  const emailChanged = !!body.email && body.email !== user.email.toLowerCase()
   // A new email (or password) needs the current password, so a phone left signed in can't be used to take the account.
-  if (body.email && body.email !== user.email.toLowerCase() && !(body.currentPassword && (await checkPassword(body.currentPassword, user.password_hash)))) {
+  let passwordOk = false
+  if ((emailChanged || body.newPassword) && body.currentPassword) {
+    wrongPasswords.check(user.id)
+    passwordOk = await checkPassword(body.currentPassword, user.password_hash)
+    if (passwordOk) wrongPasswords.clear(user.id)
+    else wrongPasswords.fail(user.id)
+  }
+  if (emailChanged && !passwordOk) {
     throw badRequest('Enter your current password to change your email. Signed up with Google? Use "Forgot password" on the login page to set one first.', [
       { path: 'currentPassword', message: 'Enter your current password' },
     ])
   }
   let passwordHash = user.password_hash
   if (body.newPassword) {
-    if (!body.currentPassword || !(await checkPassword(body.currentPassword, user.password_hash))) {
+    if (!passwordOk) {
       throw badRequest('Current password is incorrect.', [{ path: 'currentPassword', message: 'Current password is incorrect' }])
     }
     passwordHash = await hashPassword(body.newPassword)
   }
-  const emailChanged = !!body.email && body.email !== user.email.toLowerCase()
   // A new password signs out every other device; this one gets a fresh sign-in token back.
   // A new email needs confirming again.
   const updated = await one<AuthUser>(
@@ -243,6 +255,8 @@ meRouter.get('/addresses', async (req, res) => {
 
 meRouter.post('/addresses', async (req, res) => {
   const a = parse(addressSchema, req.body)
+  const saved = await one('SELECT COUNT(*)::int AS n FROM addresses WHERE user_id = $1', [req.user!.id])
+  if (saved!.n >= 20) throw badRequest('You can save up to 20 addresses. Remove an old one first.')
   const row = await one(
     `INSERT INTO addresses (user_id, type, full_name, phone, line1, line2, city, state, pin, lat, lng)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
@@ -292,6 +306,13 @@ meRouter.patch('/addresses/:id', async (req, res) => {
 })
 
 meRouter.delete('/addresses/:id', async (req, res) => {
+  // Meal plans are delivered to a saved address: the last one can't go while a plan needs it.
+  const needed = await one(
+    `SELECT 1 FROM subscriptions s WHERE s.user_id = $1 AND (s.status = 'PAUSED' OR (s.status IN ('PENDING', 'ACTIVE') AND s.end_date >= $3))
+        AND NOT EXISTS (SELECT 1 FROM addresses a WHERE a.user_id = $1 AND a.id <> $2) LIMIT 1`,
+    [req.user!.id, req.params.id, todayIST()],
+  )
+  if (needed) throw badRequest('Your meal plan is delivered to this address. Add your new address first, then remove this one.')
   const row = await one('DELETE FROM addresses WHERE id = $1 AND user_id = $2 RETURNING id', [req.params.id, req.user!.id])
   if (!row) throw notFound('Address not found')
   noContent(res)

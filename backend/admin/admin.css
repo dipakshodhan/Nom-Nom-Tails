@@ -60,6 +60,8 @@ button.small .i, .btn.small .i { width: 16px; height: 16px; }
 .icon-btn:hover { background: var(--peach-soft); }
 label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .help { font-weight: 400; font-size: 12px; }
+/* A long route or dish name in a dropdown never pushes the page sideways. */
+select { max-width: 100%; min-width: 0; }
 input, select, textarea {
   font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
   color: var(--text); width: 100%; min-height: 44px;

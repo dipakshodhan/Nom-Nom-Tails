@@ -18,7 +18,12 @@ export const inServiceArea = (p: Pin | null): p is Pin => !!p && km(SERVICE_CENT
 
 /** Coordinates written in a Google Maps link, if any. The exact place (!3d…!4d…) wins over the map centre (@…). */
 export function pinFromText(text: string): Pin | null {
-  const s = decodeURIComponent(text.replace(/\+/g, ' '))
+  let s = text.replace(/\+/g, ' ')
+  try {
+    s = decodeURIComponent(s)
+  } catch {
+    // A stray % in the link: read it as it is.
+  }
   const tries = [
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
     /[?&](?:q|query|ll|destination|daddr|center)=(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/,

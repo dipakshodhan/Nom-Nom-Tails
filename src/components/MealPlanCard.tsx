@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { FiCheck, FiChevronDown, FiChevronRight } from 'react-icons/fi'
 import { Link } from 'react-router-dom'
 import FadeImage from './FadeImage'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import type { MealPlan } from '../types'
 import { showFallbackImage, FALLBACK_IMG } from '../lib/fallbackImage'
 
@@ -38,7 +38,7 @@ export default function MealPlanCard({ plan, isSubscribed = false, onSubscribe }
         <div className="flex justify-between items-start mb-1">
           <h3 className="font-bold text-gray-800 text-base">{plan.name}</h3>
           <span className="text-orange-700 font-bold text-sm">
-            ₹{toRupees(plan.price)}
+            ₹{rupees(plan.price)}
             <span className="text-gray-400 font-normal text-xs">/mo</span>
           </span>
         </div>

@@ -311,7 +311,7 @@ export default function SizedDishPicker({ product, pets }: { product: Product; p
             <p className="text-[11px] text-gray-400">
               {sizing.weeklyDelivery
                 ? 'Frozen meals delivered once a week. Pause or skip a week any time.'
-                : 'Delivered fresh every morning. Pay on delivery by cash or UPI. Pause or skip days any time.'}
+                : 'Delivered fresh every morning. Pay by UPI to start. Pause or skip days any time.'}
             </p>
           </div>
         )}

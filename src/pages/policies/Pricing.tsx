@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_BASE, MealPlansApi, ProductsApi } from '../../lib/api'
 import { taxNote, useBusiness } from '../../lib/business'
-import { toRupees } from '../../lib/money'
-import { deliveryPerDay } from '../../lib/sizing'
+import { deliveryPerDay, rupees } from '../../lib/sizing'
 import type { MealPlan, Product } from '../../types'
 import PolicyLayout, { List, Section } from './PolicyLayout'
 
@@ -45,7 +44,7 @@ export default function Pricing() {
               <Link key={p.id} to={`/dish/${p.slug || p.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-orange-50">
                 <span className="font-medium text-gray-800">{p.name}</span>
                 <span className="font-bold text-cocoa whitespace-nowrap">
-                  {p.sizing ? <>from ₹{toRupees(p.price + deliveryPerDay(p.sizing))}/day</> : <>₹{toRupees(p.price)}</>}
+                  {p.sizing ? <>from ₹{rupees(p.price + deliveryPerDay(p.sizing))}/day</> : <>₹{rupees(p.price)}</>}
                 </span>
               </Link>
             ))}
@@ -59,7 +58,7 @@ export default function Pricing() {
             {plans.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="font-medium text-gray-800">{p.name}</span>
-                <span className="font-bold text-cocoa whitespace-nowrap">₹{toRupees(p.price)}/month</span>
+                <span className="font-bold text-cocoa whitespace-nowrap">₹{rupees(p.price)}/month</span>
               </div>
             ))}
           </div>
@@ -71,12 +70,12 @@ export default function Pricing() {
             'Prices are in Indian Rupees, rounded to whole rupees.',
             b.gstin ? 'GST is included. Your GST invoice shows the split.' : 'All taxes are included. You get an invoice for every paid order.',
             fees.length === 1
-              ? `Delivery (₹${toRupees(fees[0])} per delivery day) is included. No charges at the door.`
+              ? `Delivery (₹${rupees(fees[0])} per delivery day) is included. No charges at the door.`
               : 'Delivery is included in every price. No charges at the door.',
             ...(discounts.size > 0
               ? [`Plan savings: ${[...discounts].map(([label, pct]) => `${label} ${pct}% off`).join(', ')}.`]
               : []),
-            ...(streetie ? [`Feed a streetie: ₹${toRupees(streetie)} per meal, added at checkout.`] : []),
+            ...(streetie ? [`Feed a streetie: ₹${rupees(streetie)} per meal, added at checkout.`] : []),
             'Coupons, when you have one, are applied at checkout.',
           ]}
         />

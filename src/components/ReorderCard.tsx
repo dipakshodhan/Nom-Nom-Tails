@@ -1,7 +1,7 @@
 import { GiBowlOfRice } from 'react-icons/gi'
 import { FiRotateCcw } from 'react-icons/fi'
 import { useReorder } from '../hooks/useReorder'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import { orderItemSubject, type Order } from '../types'
 
 /** "Reorder last bowl" on the home page: the last order's items, back in the cart in one tap. */
@@ -23,7 +23,7 @@ export default function ReorderCard({ order }: { order: Order }) {
       <div className="flex-1 min-w-0">
         <p className="brand-label text-[11px] text-orange-700">Your last bowl · {when}</p>
         <p className="text-sm font-semibold text-gray-800 truncate">{names}</p>
-        <p className="text-xs text-gray-400">₹{toRupees(total)} at the time</p>
+        <p className="text-xs text-gray-400">₹{rupees(total)} at the time</p>
       </div>
       <button
         onClick={() => reorder(order)}

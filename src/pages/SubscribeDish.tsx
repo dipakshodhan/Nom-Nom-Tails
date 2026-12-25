@@ -250,7 +250,7 @@ export default function SubscribeDish() {
         </div>
 
         <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3 mb-4 text-sm text-orange-700">
-          <FiCreditCard className="inline-block align-[-0.125em] mr-1" aria-hidden />Pay on delivery by cash or UPI.
+          <FiCreditCard className="inline-block align-[-0.125em] mr-1" aria-hidden />After you subscribe, we'll WhatsApp you an invoice with a UPI QR code. Your plan starts once it's paid.
         </div>
 
         {error && (

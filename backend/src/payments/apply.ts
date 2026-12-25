@@ -90,7 +90,7 @@ export async function recordGatewayPayment(provider: string, paid: GatewayPaid):
       {
         type: 'SUBSCRIPTION_PAID_ONLINE',
         title: `Plan paid online · ${who}`,
-        body: `${rupees(amount)}${start ? ` · starts ${startDate}` : status === 'PARTIAL' ? ' · part paid' : ''}`,
+        body: `${rupees(amount)}${start ? ` · starts ${startDate}` : s.status === 'CANCELLED' ? ' · plan was cancelled, refund from Razorpay' : status === 'PARTIAL' ? ' · part paid' : ''}`,
         area: 'owner',
         subscriptionId: s.id,
         customerId: s.user_id,

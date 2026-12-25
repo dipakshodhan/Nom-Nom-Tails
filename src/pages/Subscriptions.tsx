@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader'
 import Toggle from '../components/Toggle'
 import { useAuth } from '../context/AuthContext'
 import { ApiError, MealPlansApi, SubscriptionsApi } from '../lib/api'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import type { Day, MealPlan, Subscription, SubscriptionChange } from '../types'
 import EmptyArt from '../components/EmptyArt'
 
@@ -232,7 +232,7 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
           <p className="text-xs text-gray-500 mt-0.5">
             {daily ? `Every day · ${sub.term === 'WEEK' ? 'weekly' : sub.term === 'QUARTER' ? 'quarterly' : 'monthly'} plan` : sub.deliveryDay ? `Every ${dayName(sub.deliveryDay as Day)}` : 'Weekly'}
             {sub.endDate ? ` · until ${fmt(sub.endDate)}` : ''}
-            {typeof sub.price === 'number' ? ` · ₹${toRupees(sub.price)}` : ''}
+            {typeof sub.price === 'number' ? ` · ₹${rupees(sub.price)}` : ''}
           </p>
         </div>
         <span
@@ -278,8 +278,8 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
                 ) : state === 'skipped' ? (
                   <button
                     onClick={() => run(date, { action: 'unskip', date }, `${fmt(date, true)} is back on.`)}
-                    disabled={!!busy}
-                    className="flex items-center gap-1 -my-2 -mr-2 p-2 min-h-9 text-xs font-semibold text-orange-700"
+                    disabled={!!busy || paused}
+                    className="flex items-center gap-1 -my-2 -mr-2 p-2 min-h-9 text-xs font-semibold text-orange-700 disabled:opacity-40"
                   >
                     {busy === date ? <span className="loading loading-spinner loading-xs" /> : <FiRotateCcw size={12} />} Undo skip
                   </button>
@@ -368,12 +368,12 @@ function SubscriptionCard({ sub, plans, onChange }: { sub: Subscription; plans: 
                   {p.imageUrl ? <img src={p.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover" /> : null}
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-semibold text-gray-800 truncate">{p.name}</span>
-                    <span className="block text-xs text-gray-500">₹{toRupees(p.price)}/month</span>
+                    <span className="block text-xs text-gray-500">₹{rupees(p.price)}/month</span>
                   </span>
                   {busy === `plan-${p.id}` && <span className="loading loading-spinner loading-xs" />}
                 </button>
               ))}
-            <p className="text-[11px] text-gray-400">The price for the rest of your term changes to the new plan's rate, settled on delivery.</p>
+            <p className="text-[11px] text-gray-400">The price for the rest of your term changes to the new plan's rate. We'll WhatsApp you if there's a difference to pay.</p>
           </div>
         </Panel>
       )}

@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom'
 import { FiAlertCircle, FiArrowRight } from 'react-icons/fi'
 import { GiPawPrint } from 'react-icons/gi'
 import { ALLERGEN_LABELS, DEFAULT_KCAL_PER_100G, type Recommendation } from '../lib/petPlan'
-import { toRupees } from '../lib/money'
 import { rupees } from '../lib/sizing'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import type { PetInput } from '../types'
@@ -69,7 +68,7 @@ export default function PetRecommendation({ pet, rec, compact = false }: { pet: 
             <div className="min-w-0 flex-1">
               <p className="font-bold text-gray-900 leading-tight">{rec.plan.name}</p>
               <p className="text-xs text-gray-500 mt-0.5">
-                ₹{toRupees(rec.plan.price)}/month
+                ₹{rupees(rec.plan.price)}/month
                 {pet.allergies.length > 0 ? ` · free of ${allergyText}` : ''}
               </p>
             </div>

@@ -185,12 +185,15 @@ describe('referrals and credit', () => {
     assert.equal(rewards.creditBalance, 7500)
     assert.equal(rewards.history[0].reason, 'Order cancelled, credit returned')
 
-    // A friend whose first order is fully covered (here by the welcome gift) rewards the referrer straight away.
+    // A friend whose first order is fully covered (here by the welcome gift) rewards the referrer without a payment...
     const leela = (await signUp('Leela', 'leela@example.com', mine.referralCode)).body.data.token
     const leelaAddress = await addAddress(leela)
     const free = await order(leela, leelaAddress, [{ dishId: treat, quantity: 1 }])
     assert.equal(free.body.data.settlement.totalAmount, 0)
     assert.equal(free.body.data.settlement.status, 'SETTLED')
+    // ...but only once the owner confirms it: placing and cancelling free orders earns nothing.
+    assert.equal((await request(app).get('/api/me/rewards').set(auth(asha))).body.data.creditBalance, 7500)
+    await request(app).patch(`/api/admin/orders/${free.body.data.id}`).set(auth(admin)).send({ status: 'CONFIRMED' })
     assert.equal((await request(app).get('/api/me/rewards').set(auth(asha))).body.data.creditBalance, 15000)
 
     const admin_ = (await request(app).get('/api/admin/referrals').set(auth(admin))).body.data

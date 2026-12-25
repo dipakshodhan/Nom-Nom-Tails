@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { one, query } from '../db.js'
 import { isValidDate } from '../dates.js'
-import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, noContent, notFound, ok, parse, parsePatch } from '../http.js'
 import { normaliseCode, referralSettings } from '../offers.js'
 import { roundRupee, rupeePrice } from '../money.js'
 
@@ -87,8 +87,7 @@ adminOffersRouter.post('/coupons', async (req, res) => {
 adminOffersRouter.patch('/coupons/:id', async (req, res) => {
   const current = await one('SELECT * FROM coupons WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Coupon not found')
-  const sent = parse(couponSchema.omit({ code: true }).partial(), req.body)
-  const c = Object.fromEntries(Object.keys(req.body ?? {}).filter((k) => k in sent).map((k) => [k, (sent as any)[k]])) as typeof sent
+  const c = parsePatch(couponSchema.omit({ code: true }).partial(), req.body)
   const next = {
     kind: c.kind ?? current.kind,
     value: couponValue(c.kind ?? current.kind, c.value ?? current.value),

@@ -389,6 +389,7 @@ function changeSubscription(s: Subscription, body: any): string {
       s.endDate = addDays(s.endDate!, 7)
       return `Skipped the delivery on ${body.date}.`
     case 'unskip':
+      if (s.status !== 'ACTIVE') throw new Error('Resume this subscription before bringing back a delivery.')
       if (!skipped.includes(body.date)) throw new Error('That delivery is not skipped.')
       s.skippedDates = skipped.filter((d) => d !== body.date)
       s.endDate = addDays(s.endDate!, -7)
