@@ -33,15 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!token) return
     let retry: number | undefined
+    // Signed in again or out meanwhile: the old session's answer no longer counts.
+    const replaced = () => localStorage.getItem(TOKEN_KEY) !== token
     const load = () =>
       meApi
         .getMe(token)
-        .then(setUser)
+        .then((u) => replaced() || setUser(u))
         .catch((e) => {
+          if (replaced()) return
           // Only a refused token signs you out. Bad signal or a server restart just tries again.
           if (e instanceof ApiError && e.status === 401) {
-            // Signed in again meanwhile: leave the new session alone.
-            if (localStorage.getItem(TOKEN_KEY) !== token) return
             forgetPerson()
             setToken(null)
           } else retry = window.setTimeout(load, 5000)
