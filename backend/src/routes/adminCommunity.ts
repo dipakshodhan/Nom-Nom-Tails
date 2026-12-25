@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { one, query, tx } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
-import { badRequest, conflict, forbidden, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, forbidden, noContent, notFound, ok, parse, parsePatch } from '../http.js'
 import {
   addMonths, billsForMonth, frozenBill, runnerOf, datesBetween, daysInMonth, describeRule, inferRules, isMonth, liveBills, loadIngredients, loadItems,
   loadSchedule, loadSpots, monthEnd, monthName, monthOf, monthStart, packing, paymentJson, payroll, production, r2, r3,
@@ -36,12 +36,6 @@ const TOO_BIG = 'That amount is too big. Check for an extra zero.'
 const paise = z.coerce.number().int().min(0).max(MAX_PAISE, TOO_BIG)
 /** Balances and payments may be minus (credit, refund). */
 const signedPaise = z.coerce.number().int().min(-MAX_PAISE, TOO_BIG).max(MAX_PAISE, TOO_BIG)
-/**
- * For PATCH: only the fields the request actually sent. zod 4 fills in .default() values even inside
- * .partial(), so without this an edit that leaves out a field would wipe it (phone to '', price to 0...).
- */
-const sent = <T extends object>(b: T, raw: unknown): Partial<T> =>
-  Object.fromEntries(Object.entries(b).filter(([k]) => !!raw && typeof raw === 'object' && Object.hasOwn(raw, k))) as Partial<T>
 /** A runner is an active owner login or a staff login with Community delivery. */
 async function checkRunner(id: string | null | undefined) {
   if (!id) return
@@ -369,7 +363,7 @@ adminCommunityRouter.post('/community/accounts', async (req, res) => {
 })
 
 adminCommunityRouter.patch('/community/accounts/:id', async (req, res) => {
-  const b = sent(parse(accountBody.partial(), req.body), req.body)
+  const b = parsePatch(accountBody.partial(), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_accounts WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A bill with this name already exists')
   await tx(async (db) => {
     const was = await one('SELECT is_active, off_from FROM cf_accounts WHERE id = $1 FOR UPDATE', [req.params.id], db)
@@ -522,7 +516,7 @@ adminCommunityRouter.post('/community/spots', async (req, res) => {
 })
 
 adminCommunityRouter.patch('/community/spots/:id', async (req, res) => {
-  const b = sent(parse(spotBody.omit({ schedule: true, newAccount: true }).partial(), req.body), req.body)
+  const b = parsePatch(spotBody.omit({ schedule: true, newAccount: true }).partial(), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_spots WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('A feeding spot with this name already exists')
   if (b.accountId && !(await one('SELECT 1 FROM cf_accounts WHERE id = $1', [b.accountId]))) throw badRequest('Pick the bill')
   if (b.routeId && !(await one('SELECT 1 FROM cf_routes WHERE id = $1', [b.routeId]))) throw badRequest('Pick a route')
@@ -749,7 +743,7 @@ adminCommunityRouter.post('/community/payments', async (req, res) => {
 })
 
 adminCommunityRouter.patch('/community/payments/:id', async (req, res) => {
-  const b = sent(parse(paymentBody.omit({ accountId: true }).partial(), req.body), req.body)
+  const b = parsePatch(paymentBody.omit({ accountId: true }).partial(), req.body)
   const p = await one(
     `UPDATE cf_payments SET month = COALESCE($2, month), paid_on = COALESCE($3, paid_on), amount_paise = COALESCE($4, amount_paise),
        method = COALESCE($5, method), reference = COALESCE($6, reference), notes = COALESCE($7, notes) WHERE id = $1 RETURNING *`,
@@ -868,7 +862,7 @@ adminCommunityRouter.post('/community/ingredients', async (req, res) => {
   ok(res, { id: g!.id }, 201)
 })
 adminCommunityRouter.patch('/community/ingredients/:id', async (req, res) => {
-  const b = sent(parse(ingredientBody.partial(), req.body), req.body)
+  const b = parsePatch(ingredientBody.partial(), req.body)
   if (b.name && (await one('SELECT 1 FROM cf_ingredients WHERE lower(name) = lower($1) AND id <> $2', [b.name, req.params.id]))) throw conflict('This ingredient already exists')
   const g = await one(
     `UPDATE cf_ingredients SET name = COALESCE($2, name), unit = COALESCE($3, unit), cost_paise = COALESCE($4, cost_paise), buy_days = COALESCE($5, buy_days),
@@ -944,7 +938,7 @@ adminCommunityRouter.post('/community/purchases', async (req, res) => {
   ok(res, { id: p!.id }, 201)
 })
 adminCommunityRouter.patch('/community/purchases/:id', async (req, res) => {
-  const b = sent(parse(purchaseBody.partial(), req.body), req.body)
+  const b = parsePatch(purchaseBody.partial(), req.body)
   const was = await one('SELECT qty, rate_paise FROM cf_purchases WHERE id = $1', [req.params.id])
   if (!was) throw notFound('Purchase not found')
   if (b.ingredientId && !(await one('SELECT 1 FROM cf_ingredients WHERE id = $1', [b.ingredientId]))) throw badRequest('Pick the ingredient')
@@ -1037,7 +1031,7 @@ adminCommunityRouter.get('/community/payroll/day', async (req, res) => {
   })
 })
 adminCommunityRouter.patch('/community/staff/:id', async (req, res) => {
-  const b = sent(parse(staffBody.partial(), req.body), req.body)
+  const b = parsePatch(staffBody.partial(), req.body)
   await checkStaffLogin(b.userId, req.params.id)
   const s = await one(
     `UPDATE cf_staff SET name = COALESCE($2, name), role = COALESCE($3, role), phone = COALESCE($4, phone), salary_paise = COALESCE($5, salary_paise),

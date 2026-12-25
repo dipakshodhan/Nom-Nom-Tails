@@ -255,7 +255,7 @@ export default function Premium() {
                       </span>
                     )}
                     <span className="text-[11px] text-gray-500 mt-0.5">
-                      {mealOptions(s).map((n) => String(n)).join(' or ')} {Math.max(...mealOptions(s)) === 1 ? 'meal' : 'meals'} a day · fresh every morning
+                      {mealOptions(s).map((n) => String(n)).join(' or ')} {Math.max(...mealOptions(s)) === 1 ? 'meal' : 'meals'} a day · {s.weeklyDelivery ? 'frozen, delivered weekly' : 'fresh every morning'}
                     </span>
                     <span className="mt-auto pt-2 flex flex-wrap gap-1">
                       {s.trial && <span className="text-[10px] font-semibold bg-orange-50 text-orange-700 rounded-full px-2 py-0.5">Try 1 day</span>}

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { one, query, tx } from '../db.js'
 import { addDays, isValidDate, todayIST } from '../dates.js'
-import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, noContent, notFound, ok, parse, parsePatch } from '../http.js'
 import { readSizing } from '../sizing.js'
 import { autoRecordUsage, planUsage, recordUsage, round3, STOCK_CATEGORIES, stockLevels, UNITS } from '../stock.js'
 
@@ -109,7 +109,7 @@ adminStockRouter.post('/stock/items', async (req, res) => {
 adminStockRouter.patch('/stock/items/:id', async (req, res) => {
   const current = await one('SELECT * FROM stock_items WHERE id = $1', [req.params.id])
   if (!current) throw notFound('Stock item not found')
-  const b = parse(itemBody.partial(), req.body)
+  const b = parsePatch(itemBody.partial(), req.body)
   if (b.name) await checkName(b.name, current.id)
   if (b.unit && b.unit !== current.unit) {
     const moved = await one('SELECT 1 FROM stock_moves WHERE stock_item_id = $1 LIMIT 1', [current.id])

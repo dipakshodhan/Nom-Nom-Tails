@@ -8,7 +8,7 @@ import PincodeChecker from '../components/PincodeChecker'
 import { FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { shownLinePrice, useCart } from '../context/CartContext'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import { addonsText, lineId } from '../lib/addons'
 import { showFallbackImage } from '../lib/fallbackImage'
 import EmptyArt from '../components/EmptyArt'
@@ -42,7 +42,7 @@ function PopularPicks() {
 export default function Cart() {
   const { items, updateQuantity, removeItem, totalItems, totalPrice, deliveryFee } = useCart()
   const payable = totalPrice + deliveryFee
-  const { user } = useAuth()
+  const { token } = useAuth()
   const navigate = useNavigate()
 
   if (items.length === 0) {
@@ -101,13 +101,14 @@ export default function Cart() {
                   </p>
                 )}
                 {item.addons?.length ? <p className="text-xs text-orange-700 font-medium leading-snug">+ {addonsText(item.addons)}</p> : null}
-                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{toRupees(shownLinePrice(item, items))}</p>
+                <p key={quantity} className="text-orange-700 font-bold text-sm mt-0.5 animate-fade-in">₹{rupees(shownLinePrice(item, items))}</p>
               </div>
               <div className="flex items-center gap-2">
                 {!item.portion && (
                 <div className="flex items-center gap-1.5 bg-gray-50 rounded-full px-2 py-1 border border-gray-100">
                   <button
                     onClick={() => updateQuantity(line, quantity - 1)}
+                    aria-label={`One less ${thing.name}`}
                     className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiMinus size={13} />
@@ -115,13 +116,14 @@ export default function Cart() {
                   <span key={quantity} className="text-sm font-semibold w-4 text-center animate-pop">{quantity}</span>
                   <button
                     onClick={() => updateQuantity(line, quantity + 1)}
+                    aria-label={`One more ${thing.name}`}
                     className="text-gray-500 hover:text-orange-700 transition-colors"
                   >
                     <FiPlus size={13} />
                   </button>
                 </div>
                 )}
-                <button onClick={() => removeItem(line)} className="text-red-400 hover:text-red-500 transition-colors p-1">
+                <button onClick={() => removeItem(line)} aria-label={`Remove ${thing.name}`} className="text-red-400 hover:text-red-500 transition-colors p-1">
                   <FiTrash2 size={15} />
                 </button>
               </div>
@@ -141,7 +143,7 @@ export default function Cart() {
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex justify-between text-gray-600">
             <span>Subtotal</span>
-            <span>₹{toRupees(payable)}</span>
+            <span>₹{rupees(payable)}</span>
           </div>
           <div className="flex justify-between text-gray-600">
             <span>Delivery</span>
@@ -149,7 +151,7 @@ export default function Cart() {
           </div>
           <div className="border-t border-gray-100 pt-2 mt-1 flex justify-between font-bold text-gray-900">
             <span>Total</span>
-            <span>₹{toRupees(payable)}</span>
+            <span>₹{rupees(payable)}</span>
           </div>
         </div>
       </div>
@@ -160,7 +162,7 @@ export default function Cart() {
       >
       <button
         onClick={() => {
-          if (!user) {
+          if (!token) {
             navigate('/login', { state: { from: '/checkout' } })
             return
           }
@@ -169,7 +171,7 @@ export default function Cart() {
         className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         <FiShoppingBag size={18} />
-        Proceed to checkout · ₹{toRupees(payable)}
+        Proceed to checkout · ₹{rupees(payable)}
       </button>
       </div>
       </div>

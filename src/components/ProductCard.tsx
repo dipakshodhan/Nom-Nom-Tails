@@ -1,11 +1,10 @@
-import { FiChevronRight, FiMinus, FiPlus } from 'react-icons/fi'
+import { FiMinus, FiPlus } from 'react-icons/fi'
 import { GiPawPrint } from 'react-icons/gi'
 import { Link, useViewTransitionState } from 'react-router-dom'
 import FadeImage from './FadeImage'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
-import { toRupees } from '../lib/money'
-import { deliveryPerDay } from '../lib/sizing'
+import { deliveryPerDay, rupees } from '../lib/sizing'
 import { tap } from '../lib/haptics'
 import { pawBurst } from '../lib/pawFx'
 import type React from 'react'
@@ -50,11 +49,11 @@ export default function ProductCard({ product, featured = false }: { product: Pr
   const priceBlock = product.sizing ? (
     <span className="leading-none">
       <span className="block text-[11px] font-semibold text-gray-400 mb-0.5">From</span>
-      <span className="font-display text-lg md:text-xl font-extrabold text-cocoa">₹{toRupees(product.price + deliveryPerDay(product.sizing))}</span>
+      <span className="font-display text-lg md:text-xl font-extrabold text-cocoa">₹{rupees(product.price + deliveryPerDay(product.sizing))}</span>
       <span className="text-[11px] text-gray-500">/day</span>
     </span>
   ) : (
-    <span className="font-display text-lg md:text-xl font-extrabold text-cocoa leading-none">₹{toRupees(product.price)}</span>
+    <span className="font-display text-lg md:text-xl font-extrabold text-cocoa leading-none">₹{rupees(product.price)}</span>
   )
 
   const action =
@@ -63,9 +62,9 @@ export default function ProductCard({ product, featured = false }: { product: Pr
       <Link
         to={href}
         state={{ product }}
-        className="shrink-0 inline-flex items-center gap-1 bg-orange-500 hover:bg-orange-400 text-cocoa text-xs md:text-sm font-bold pl-3.5 pr-2.5 py-2 rounded-full shadow-sm shadow-black/10 transition-[gap,background-color] hover:gap-1.5"
+        className="shrink-0 inline-flex items-center bg-orange-500 hover:bg-orange-400 text-cocoa text-xs font-bold px-3 py-2 rounded-full shadow-sm shadow-black/10 transition-colors"
       >
-        {product.sizing ? 'Pick size' : 'Customise'} <FiChevronRight size={15} />
+        {product.sizing ? 'Pick size' : 'Customise'}
       </Link>
     ) : qty === 0 ? (
       <button

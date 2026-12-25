@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { FiCopy, FiGift, FiShare2 } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { MeApi } from '../lib/api'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import type { Rewards } from '../types'
 
 const meApi = new MeApi()
@@ -22,7 +22,7 @@ export default function InviteFriendsCard() {
 
   const hash = import.meta.env.VITE_HASH_ROUTER === 'true' ? '/#' : ''
   const link = `${window.location.origin}${hash}/signup?ref=${rewards.referralCode}`
-  const message = `Try Nom Nom Tails, fresh home-cooked meals for furbabies 🐾 Sign up with my code ${rewards.referralCode} and get ₹${toRupees(rewards.friendDiscount)} off your first order: ${link}`
+  const message = `Try Nom Nom Tails, fresh home-cooked meals for furbabies 🐾 Sign up with my code ${rewards.referralCode} and get ₹${rupees(rewards.friendDiscount)} off your first order: ${link}`
 
   const share = async () => {
     if (navigator.share) {
@@ -49,14 +49,14 @@ export default function InviteFriendsCard() {
         <div className="flex-1">
           <h3 className="font-bold text-gray-800 text-sm">Invite friends, earn credit</h3>
           {rewards.creditBalance > 0 && (
-            <p className="text-xs text-green-700 font-semibold">₹{toRupees(rewards.creditBalance)} credit ready to use at checkout</p>
+            <p className="text-xs text-green-700 font-semibold">₹{rupees(rewards.creditBalance)} credit ready to use at checkout</p>
           )}
         </div>
       </div>
       {rewards.referralsEnabled && (
         <>
           <p className="text-xs text-gray-500 mb-3">
-            Friends get ₹{toRupees(rewards.friendDiscount)} off their first order. You get ₹{toRupees(rewards.rewardAmount)} credit once
+            Friends get ₹{rupees(rewards.friendDiscount)} off their first order. You get ₹{rupees(rewards.rewardAmount)} credit once
             they've had their first meal.
           </p>
           <div className="flex gap-2">

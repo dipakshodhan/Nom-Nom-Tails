@@ -18,14 +18,16 @@ export function lateStart(startDate: string, endDate: string) {
  * food order first becomes fully paid, and kindness contributions on it count once paid and fail if cancelled.
  */
 export async function afterOrderPayment(
-  o: { id: string; user_id: string; kind: string; payment_status: string },
+  o: { id: string; user_id: string; kind: string; status: string; payment_status: string; total_amount: number },
   paymentStatus: string,
   nextStatus: string,
   db: Queryable,
 ) {
   const cancelled = nextStatus === 'CANCELLED'
   // Referral rewards are for a friend's first food order, not a sponsorship.
-  if (o.kind !== 'SPONSORSHIP' && !cancelled && paymentStatus === 'SETTLED' && o.payment_status !== 'SETTLED') {
+  // An order fully covered by credit is settled from the start, so it counts once the owner confirms it.
+  const nowPaid = o.payment_status !== 'SETTLED' || (o.total_amount === 0 && nextStatus !== 'PENDING')
+  if (o.kind !== 'SPONSORSHIP' && !cancelled && paymentStatus === 'SETTLED' && nowPaid) {
     await rewardReferrer(o.user_id, o.id, db)
   }
   const contribution = cancelled ? 'FAILED' : paymentStatus === 'SETTLED' ? 'SUCCESS' : 'PENDING'

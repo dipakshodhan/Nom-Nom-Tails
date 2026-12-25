@@ -5,7 +5,7 @@ import { FiCalendar, FiCreditCard, FiRefreshCw, FiX } from 'react-icons/fi'
 import { buildWeeks, CalendarLegend, currentMonth, DAYS, MonthNav, toDateString } from '../components/CalendarParts'
 import { useAuth } from '../context/AuthContext'
 import { SubscriptionsApi } from '../lib/api'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import type { Day, MealPlan } from '../types'
 import { showFallbackImage, FALLBACK_IMG } from '../lib/fallbackImage'
 import PageHero from '../components/PageHero'
@@ -33,7 +33,7 @@ const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN',
 export default function SubscriptionCheckout() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, token } = useAuth()
+  const { token } = useAuth()
   const plan = (location.state as { plan?: MealPlan } | null)?.plan
 
   /** Weekdays to deliver on; each becomes its own subscription. */
@@ -50,11 +50,11 @@ export default function SubscriptionCheckout() {
       navigate('/premium')
       return
     }
-    if (!user) {
+    if (!token) {
       navigate('/login', { state: { from: '/premium' } })
       return
     }
-  }, [plan, user, navigate])
+  }, [plan, token, navigate])
 
   // Plans start tomorrow in India (cut-off 12 am IST), whatever the phone's time zone.
   const [y, m, d] = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10).split('-').map(Number)
@@ -152,7 +152,7 @@ export default function SubscriptionCheckout() {
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-gray-800 text-base">{plan.name}</h2>
             <span className="text-orange-700 font-bold">
-              ₹{toRupees(plan.price)}
+              ₹{rupees(plan.price)}
               <span className="text-xs text-gray-400 font-normal">/mo</span>
             </span>
           </div>
@@ -189,7 +189,7 @@ export default function SubscriptionCheckout() {
           <p className="text-xs text-gray-500">
             {fmt(startDate)} → {fmt(endDate)}
           </p>
-          <p className="font-bold text-orange-700">₹{toRupees(price)}</p>
+          <p className="font-bold text-orange-700">₹{rupees(price)}</p>
         </div>
       </div>
 
@@ -290,8 +290,8 @@ export default function SubscriptionCheckout() {
         {submitting
           ? 'Processing…'
           : daysPerWeek > 1
-            ? `Subscribe (${daysPerWeek} days/week) · ₹${toRupees(price * daysPerWeek)}`
-            : `Subscribe Now · ₹${toRupees(price)}`}
+            ? `Subscribe (${daysPerWeek} days/week) · ₹${rupees(price * daysPerWeek)}`
+            : `Subscribe Now · ₹${rupees(price)}`}
       </button>
       <p className="text-[11px] text-gray-400 text-center mt-2">
         By continuing you agree to our{' '}

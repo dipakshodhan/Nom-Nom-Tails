@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { FiCreditCard } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { gatewayConfig, payOnline, type GatewayConfig, type PayKind } from '../lib/payments'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 
 /**
  * "Pay ₹X online" for an unpaid order or meal plan. Shows nothing while online payments are switched
@@ -64,7 +64,7 @@ export default function PayOnlineButton({
         className="w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-3 rounded-xl text-sm transition-colors"
       >
         {busy ? <span className="loading loading-spinner loading-xs" /> : <FiCreditCard size={15} />}
-        Pay{amount ? ` ₹${toRupees(amount)}` : ''} online
+        Pay{amount ? ` ₹${rupees(amount)}` : ''} online
       </button>
       <p className="text-[11px] text-gray-500 mt-1 text-center">UPI, card or net banking{config.testMode ? ' · test mode, no real money' : ''}</p>
       {message && <p className="text-xs text-red-600 mt-1 text-center">{message}</p>}

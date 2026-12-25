@@ -102,10 +102,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [token])
 
   function fetchServerCart(t: string) {
-    cartApi.getCart(t).then((server) => {
-      setItems(CartApi.toCartItems(server))
-      clearLocalCart()
-    })
+    cartApi
+      .getCart(t)
+      .then((server) => {
+        setItems(CartApi.toCartItems(server))
+        clearLocalCart()
+      })
+      .catch(() => {})
   }
 
   const addLine = useCallback(
@@ -113,7 +116,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const id = itemId(line)
       setItems((prev) => {
         const existing = prev.find((i) => itemId(i) === id)
-        const qty = existing ? existing.quantity + 1 : 1
+        const qty = Math.min(99, (existing?.quantity ?? 0) + 1)
         const next: CartItem[] = existing ? prev.map((i) => (itemId(i) === id ? { ...i, quantity: qty } : i)) : [...prev, { ...line, quantity: 1 }]
         if (token) {
           const thing = line.dish ?? line.product!
@@ -165,6 +168,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         removeItem(id)
         return
       }
+      if (quantity > 99) return // the server's limit too
       setItems((prev) => {
         const existing = prev.find((i) => itemId(i) === id)
         if (existing?.portion) return prev // a trial day is always one

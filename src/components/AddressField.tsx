@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react'
+import { useId, type ChangeEvent } from 'react'
 
 interface Props {
   label: string
@@ -13,10 +13,12 @@ interface Props {
 }
 
 export default function AddressField({ label, value, onChange, placeholder, error, type = 'text', inputMode, maxLength, autoComplete }: Props) {
+  const id = useId()
   return (
     <div>
-      <label className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
       <input
+        id={id}
         type={type}
         value={value}
         onChange={onChange}

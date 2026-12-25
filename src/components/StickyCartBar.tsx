@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { FiChevronRight, FiShoppingBag } from 'react-icons/fi'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import Puppy from './Puppy'
 
 /** Phone-only bar above the tab bar with the cart's running total and a checkout button. */
@@ -10,10 +10,10 @@ export default function StickyCartBar() {
   const { totalItems, totalPrice, deliveryFee } = useCart()
   // Prices always include delivery, so the running total does too.
   const shown = totalPrice + deliveryFee
-  const { user } = useAuth()
+  const { token } = useAuth()
   const navigate = useNavigate()
   if (totalItems === 0) return null
-  const checkout = () => (user ? navigate('/checkout') : navigate('/login', { state: { from: '/checkout' } }))
+  const checkout = () => (token ? navigate('/checkout') : navigate('/login', { state: { from: '/checkout' } }))
   return (
     <div
       className="vt-cart-bar md:hidden fixed left-3 right-3 z-40 animate-fade-up"
@@ -33,7 +33,7 @@ export default function StickyCartBar() {
           </span>
           <span className="min-w-0">
             <span key={shown} className="block font-display text-lg leading-none animate-fade-in">
-              ₹{toRupees(shown)}
+              ₹{rupees(shown)}
             </span>
             <span className="block text-[11px] text-white/60">
               {totalItems} item{totalItems === 1 ? '' : 's'} · view cart

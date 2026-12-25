@@ -16,6 +16,7 @@ import { reverseGeocodeAddress } from '../lib/geocode'
 import { kindnessFromOrders } from '../lib/kindness'
 import { drawKindnessBadge } from '../lib/kindnessBadge'
 import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import { addonsText, lineId } from '../lib/addons'
 import { cleanPincode, usePincodeCheck } from '../lib/serviceability'
 import { STREETIE_MEAL_ALT, STREETIE_MEAL_PHOTO_TIGHT } from '../lib/streetieMeal'
@@ -140,7 +141,7 @@ export default function Checkout() {
     const code = couponInput.trim().toUpperCase()
     if (!code) return
     if (!token) {
-      navigate('/login')
+      navigate('/login', { state: { from: '/checkout' } })
       return
     }
     setCheckingCoupon(true)
@@ -242,7 +243,7 @@ export default function Checkout() {
       return
     }
     if (!token) {
-      navigate('/login')
+      navigate('/login', { state: { from: '/checkout' } })
       return
     }
     setError('')
@@ -418,13 +419,13 @@ export default function Checkout() {
           <div className="px-4 flex flex-col gap-3">
             <button
               onClick={shareBadge}
-              className="w-full border-2 border-orange-500 text-orange-700 font-bold py-4 rounded-2xl text-sm transition-colors hover:bg-orange-50"
+              className="w-full flex items-center justify-center gap-2 border-2 border-orange-500 text-orange-700 font-bold py-4 rounded-2xl text-sm transition-colors hover:bg-orange-50"
             >
               <FiAward aria-hidden /> Share my kindness badge
             </button>
             <button
               onClick={() => navigate('/orders')}
-              className="w-full bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl transition-colors text-sm"
+              className="w-full flex items-center justify-center gap-2 bg-cocoa hover:bg-cocoa-soft text-white font-bold py-4 rounded-2xl transition-colors text-sm"
             >
               <FiPackage aria-hidden /> Track my order
             </button>
@@ -687,32 +688,32 @@ export default function Checkout() {
                     </span>
                   )}
                 </span>
-                <span className="font-medium text-gray-800">₹{toRupees(shownLinePrice(item, items))}</span>
+                <span className="font-medium text-gray-800">₹{rupees(shownLinePrice(item, items))}</span>
               </div>
             )
           })}
           {deliveryCount > 1 && (
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">× {deliveryCount} deliveries</span>
-              <span className="font-medium text-gray-800">₹{toRupees(perDelivery) * deliveryCount}</span>
+              <span className="font-medium text-gray-800">₹{rupees(perDelivery * deliveryCount)}</span>
             </div>
           )}
           {discountPaise > 0 && (
             <div className="flex justify-between text-sm text-green-700">
               <span>{discountLabel}</span>
-              <span className="font-medium">−₹{toRupees(discountPaise)}</span>
+              <span className="font-medium">−₹{rupees(discountPaise)}</span>
             </div>
           )}
           {creditPaise > 0 && (
             <div className="flex justify-between text-sm text-green-700">
               <span>Referral credit</span>
-              <span className="font-medium">−₹{toRupees(creditPaise)}</span>
+              <span className="font-medium">−₹{rupees(creditPaise)}</span>
             </div>
           )}
           {mealCount > 0 && (
             <div className="flex justify-between text-sm">
               <span className="text-gray-600">Feed a community dog × {mealCount}</span>
-              <span className="font-medium text-gray-800">₹{toRupees(mealsPaise)}</span>
+              <span className="font-medium text-gray-800">₹{rupees(mealsPaise)}</span>
             </div>
           )}
           {campaign && (
@@ -723,7 +724,7 @@ export default function Checkout() {
           )}
           <div className="flex justify-between font-bold text-gray-900">
             <span>Total</span>
-            <span>₹{grandTotal}</span>
+            <span>₹{grandTotal.toLocaleString('en-IN')}</span>
           </div>
         </div>
       </div>
@@ -738,7 +739,7 @@ export default function Checkout() {
             <div>
               <p className="text-sm font-black tracking-wider text-green-800">{coupon.code}</p>
               <p className="text-xs text-green-700">
-                {coupon.label} · −₹{toRupees(coupon.discount)}
+                {coupon.label} · −₹{rupees(coupon.discount)}
                 {selections.length > 1 ? ' on your first delivery' : ''}
               </p>
             </div>
@@ -779,12 +780,12 @@ export default function Checkout() {
         )}
         {couponError && <p className="text-xs text-red-600 mt-2">{couponError}</p>}
         {!coupon && (rewards?.welcomeDiscount ?? 0) > 0 && placedDates.length === 0 && (
-          <p className="text-xs text-green-700 mt-2"><FiGift className="inline-block align-[-0.125em]" aria-hidden /> A friend invited you: ₹{toRupees(Math.min(rewards!.welcomeDiscount, totalPrice))} off this order.</p>
+          <p className="text-xs text-green-700 mt-2"><FiGift className="inline-block align-[-0.125em]" aria-hidden /> A friend invited you: ₹{rupees(Math.min(rewards!.welcomeDiscount, totalPrice))} off this order.</p>
         )}
         {creditBalance > 0 && (
           <label className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100 cursor-pointer">
             <span className="text-sm text-gray-700">
-              Use my referral credit <span className="text-xs text-gray-400">(₹{toRupees(creditBalance)} available)</span>
+              Use my referral credit <span className="text-xs text-gray-400">(₹{rupees(creditBalance)} available)</span>
             </span>
             <input
               type="checkbox"
@@ -858,7 +859,7 @@ export default function Checkout() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold text-gray-800 truncate">{c.name}</p>
-                      <span className="text-xs font-bold text-orange-700 flex-shrink-0">+₹{toRupees(c.costAmount)}</span>
+                      <span className="text-xs font-bold text-orange-700 flex-shrink-0">+₹{rupees(c.costAmount)}</span>
                     </div>
                     {c.description && <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{c.description}</p>}
                     <div className="mt-1.5 w-full h-1 bg-gray-100 rounded-full overflow-hidden">
@@ -880,7 +881,7 @@ export default function Checkout() {
         <FiCreditCard className="inline-block align-[-0.125em] mr-1" aria-hidden />After you place the order, we'll WhatsApp you an invoice with a UPI QR code. Your order is confirmed once it's paid.
         {campaign && (
           <p className="mt-1 text-xs text-orange-700">
-            <FiHeart className="inline-block align-[-0.125em] mr-1" aria-hidden />Includes ₹{toRupees(campaign.costAmount)} contribution to "{campaign.name}"
+            <FiHeart className="inline-block align-[-0.125em] mr-1" aria-hidden />Includes ₹{rupees(campaign.costAmount)} contribution to "{campaign.name}"
           </p>
         )}
       </div>
@@ -899,14 +900,14 @@ export default function Checkout() {
 
       <button
         onClick={placeOrder}
-        disabled={placing || outOfArea}
+        disabled={placing || outOfArea || items.length === 0}
         className="w-full bg-cocoa hover:bg-cocoa-soft disabled:opacity-60 text-white font-bold py-4 rounded-2xl transition-colors text-base shadow-lg shadow-cocoa/15"
       >
         {placing
           ? 'Placing order…'
           : selections.length > 1
-            ? `Place ${selections.length} Orders · ₹${grandTotal}`
-            : `Place Order · ₹${grandTotal}`}
+            ? `Place ${selections.length} Orders · ₹${grandTotal.toLocaleString('en-IN')}`
+            : `Place Order · ₹${grandTotal.toLocaleString('en-IN')}`}
       </button>
       <p className="text-[11px] text-gray-400 text-center mt-2">
         By continuing you agree to our{' '}

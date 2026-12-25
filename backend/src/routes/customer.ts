@@ -3,17 +3,17 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { requireUser } from '../auth.js'
 import { one, query, tx, type Queryable } from '../db.js'
-import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayDates, weekdayOf } from '../dates.js'
+import { addDays, deliversOn, deliveryStep, isValidDate, monthsBetween, nextDeliveryDayIST, todayIST, weekdayOf } from '../dates.js'
 import { badRequest, HttpError, notFound, ok, parse } from '../http.js'
 import { notify, notifyAdmins, rupeesText, shortDay } from '../notify.js'
 import { roundRupee } from '../money.js'
-import { addCredit, couponDiscount, rewardReferrer, welcomeDiscount, type Discount } from '../offers.js'
+import { addCredit, couponDiscount, welcomeDiscount, type Discount } from '../offers.js'
 import { assertDeliverable } from '../pincodes.js'
 import { communityMealSettings, MAX_COMMUNITY_MEALS } from '../community.js'
 import { campaigns, orders, subscription, timeSlot } from '../serializers.js'
 import { daysPerDelivery, offeredTerms, portionChoice, readSizing, resolvePortion, termPrice, TERMS, withAddons, type Portion, type Term } from '../sizing.js'
 import { addonChoice, addonsPrice, jsonList, readAddons, resolveAddons, withAddonsName } from '../addons.js'
-import { resumeDuePauses } from '../subscriptions.js'
+import { pausePlan, resumeDuePauses, resumePlan } from '../subscriptions.js'
 
 export const customerRouter = Router()
 customerRouter.use(requireUser)
@@ -254,8 +254,6 @@ customerRouter.post('/orders', async (req, res) => {
       db,
     )
     if (credit > 0) await addCredit(userId, -credit, 'Used at checkout', order!.id, db)
-    // Fully covered by discount and credit, so it's paid already: the friend who invited them earns their credit now.
-    if (total === 0) await rewardReferrer(userId, order!.id, db)
     for (const l of lines) {
       // A trial line is named with its size, so order history, packing and delivery lists show it.
       // Add-ons are named too ("Chicken Bowl · Extra chicken"), so invoices and the kitchen see them.
@@ -566,9 +564,6 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       throw badRequest('This subscription has ended, so it can no longer be changed.')
     }
     const skipped: string[] = s.skipped_dates ?? []
-    // Deliveries in [from, to) that a pause misses, not counting ones already skipped.
-    const missed = (from: string, to: string) =>
-      weekdayDates(s.delivery_day, from, to).filter((d) => !skipped.includes(d)).length
     // Each missed delivery adds one delivery at the end: a day for daily plans, a week for weekly ones.
     const step = deliveryStep(s.delivery_day)
     const daily = s.delivery_day === 'DAILY'
@@ -584,10 +579,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
             { path: 'resumeOn', message: 'Pick a later date' },
           ])
         }
-        set.status = 'PAUSED'
-        set.paused_from = tomorrow
-        set.paused_until = until
-        if (until) set.end_date = addDays(s.end_date, step * missed(tomorrow, until))
+        Object.assign(set, pausePlan(s as any, until))
         note = until
           ? `Paused until ${until}. Your end date moves later to make up for the missed deliveries.`
           : 'Paused until you resume it.'
@@ -595,13 +587,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
       }
       case 'resume': {
         if (s.status !== 'PAUSED') throw badRequest('This subscription is not paused.')
-        // A dated pause already extended the end date for the whole pause; correct it to the part used.
-        const planned = s.paused_until ? missed(s.paused_from, s.paused_until) : 0
-        const actual = tomorrow > s.paused_from ? missed(s.paused_from, tomorrow) : 0
-        set.status = 'ACTIVE'
-        set.paused_from = null
-        set.paused_until = null
-        set.end_date = addDays(s.end_date, step * (actual - planned))
+        Object.assign(set, resumePlan(s as any))
         note = 'Resumed. Deliveries restart from tomorrow.'
         break
       }
@@ -620,6 +606,7 @@ customerRouter.patch('/subscriptions/:id', async (req, res) => {
         break
       }
       case 'unskip': {
+        if (s.status !== 'ACTIVE') throw badRequest('Resume this subscription before bringing back a delivery.')
         if (!skipped.includes(body.date)) throw badRequest('That delivery is not skipped.')
         if (body.date < tomorrow) throw badRequest("It's too late to bring back that delivery. Changes for a day close at 12 am the night before.")
         set.skipped_dates = skipped.filter((d) => d !== body.date)

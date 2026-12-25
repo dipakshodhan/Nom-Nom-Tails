@@ -8,7 +8,7 @@ import { useReorder } from '../hooks/useReorder'
 import PayOnlineButton from '../components/PayOnlineButton'
 import { useAuth } from '../context/AuthContext'
 import { OrdersApi } from '../lib/api'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import { orderItemSubject, type Order } from '../types'
 
 const ordersApi = new OrdersApi()
@@ -72,13 +72,13 @@ function OrderCard({ order, onReorder, busy, onPaid, onCancel }: { order: Order;
         <div className="text-right">
           <span className="text-xs text-gray-400">Total: </span>
           <span className="font-bold text-gray-900">
-            {order.settlement?.totalAmount == null ? '—' : `₹${toRupees(order.settlement.totalAmount)}`}
+            {order.settlement?.totalAmount == null ? '—' : `₹${rupees(order.settlement.totalAmount)}`}
           </span>
         </div>
       </div>
       {order.communityMeals && (
         <p className="text-xs text-orange-700 font-semibold mb-2">
-          <GiPawPrint className="inline-block align-[-0.125em]" aria-hidden /> Feeding {order.communityMeals.count} community dog{order.communityMeals.count === 1 ? '' : 's'} (₹{toRupees(order.communityMeals.amount)})
+          <GiPawPrint className="inline-block align-[-0.125em]" aria-hidden /> Feeding {order.communityMeals.count} community dog{order.communityMeals.count === 1 ? '' : 's'} (₹{rupees(order.communityMeals.amount)})
         </p>
       )}
       {awaitingPayment && (

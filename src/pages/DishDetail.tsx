@@ -6,8 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useToast } from '../context/ToastContext'
 import { PetsApi, ProductsApi } from '../lib/api'
-import { toRupees } from '../lib/money'
-import { deliveryPerDay } from '../lib/sizing'
+import { deliveryPerDay, rupees } from '../lib/sizing'
 import { ALLERGEN_LABELS } from '../lib/petPlan'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
 import SizedDishPicker from '../components/SizedDishPicker'
@@ -150,11 +149,11 @@ export default function DishDetail() {
             {item.sizing ? (
               <span className="text-right flex-shrink-0 rounded-2xl bg-cocoa text-white px-3 py-1.5 shadow-md shadow-cocoa/20">
                 <span className="block text-[11px] font-extrabold text-orange-300">From</span>
-                <span className="text-xl font-black">₹{toRupees(item.price + deliveryPerDay(item.sizing))}</span>
+                <span className="text-xl font-black">₹{rupees(item.price + deliveryPerDay(item.sizing))}</span>
                 <span className="text-xs text-white/70">/day</span>
               </span>
             ) : (
-              <span className="flex-shrink-0 rounded-2xl bg-cocoa text-white text-xl font-black px-3 py-1.5 shadow-md shadow-cocoa/20">₹{toRupees(item.price)}</span>
+              <span className="flex-shrink-0 rounded-2xl bg-cocoa text-white text-xl font-black px-3 py-1.5 shadow-md shadow-cocoa/20">₹{rupees(item.price)}</span>
             )}
           </div>
           <p className="text-gray-500 text-sm leading-relaxed mb-4 whitespace-pre-line">{item.description}</p>
@@ -259,7 +258,7 @@ export default function DishDetail() {
             <div className="min-w-0">
               <p className="text-xs text-gray-400 truncate">{missing ? `Choose ${missing.name.toLowerCase()}` : chosen.length ? `With ${chosen.map((a) => a.name).join(', ')}` : 'Total'}</p>
               <p className="text-lg font-black text-gray-900">
-                ₹{toRupees(unitPrice * Math.max(qty, 1))}
+                ₹{rupees(unitPrice * Math.max(qty, 1))}
                 {qty > 1 && <span className="text-sm font-normal text-gray-400 ml-1">× {qty}</span>}
               </p>
             </div>

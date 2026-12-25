@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { gatewayConfig } from '../lib/payments'
-import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import type { Subscription } from '../types'
 import PayOnlineButton from './PayOnlineButton'
 
@@ -22,7 +22,7 @@ export default function UnpaidPlans({ subs, onPaid }: { subs: Subscription[]; on
         <div key={s.id} className="bg-white rounded-3xl shadow-sm p-4 border border-amber-100">
           <p className="text-xs font-bold text-amber-700 mb-0.5">Waiting for payment</p>
           <p className="font-semibold text-gray-900 text-sm mb-3">
-            {s.mealPlanName ?? 'Meal plan'} · ₹{toRupees(due(s))} due
+            {s.mealPlanName ?? 'Meal plan'} · ₹{rupees(due(s))} due
           </p>
           <PayOnlineButton kind="subscription" id={s.id} amount={due(s)} onPaid={onPaid} />
         </div>

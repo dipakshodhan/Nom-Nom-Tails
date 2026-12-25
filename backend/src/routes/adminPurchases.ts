@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { one, query, tx, type Queryable } from '../db.js'
 import { isValidDate, todayIST } from '../dates.js'
-import { badRequest, conflict, noContent, notFound, ok, parse } from '../http.js'
+import { badRequest, conflict, noContent, notFound, ok, parse, parsePatch } from '../http.js'
 import { round3 } from '../stock.js'
 
 /** Suppliers, purchase orders, supplier bills and what's owed to them (owner only). */
@@ -75,7 +75,7 @@ adminPurchasesRouter.post('/suppliers', async (req, res) => {
 adminPurchasesRouter.patch('/suppliers/:id', async (req, res) => {
   const cur = await one('SELECT * FROM suppliers WHERE id = $1', [req.params.id])
   if (!cur) throw notFound('Supplier not found')
-  const b = parse(supplierBody.partial(), req.body)
+  const b = parsePatch(supplierBody.partial(), req.body)
   if (b.name) await checkSupplierName(b.name, cur.id)
   await query(
     'UPDATE suppliers SET name = $2, phone = $3, gstin = $4, address = $5, notes = $6, is_active = $7, updated_at = now() WHERE id = $1',

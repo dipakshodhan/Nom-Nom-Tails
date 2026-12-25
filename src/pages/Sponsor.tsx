@@ -11,6 +11,7 @@ import { COMMUNITY_MEAL_RUPEES } from '../components/CommunityStory'
 import { useAuth } from '../context/AuthContext'
 import { OrdersApi, SponsorshipsApi } from '../lib/api'
 import { toRupees } from '../lib/money'
+import { rupees } from '../lib/sizing'
 import { pawBurst, pawConfetti } from '../lib/pawFx'
 import { pageUrl } from '../lib/share'
 import { WHATSAPP_NUMBER } from '../lib/serviceability'
@@ -209,7 +210,7 @@ export default function Sponsor() {
           <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
             <div className="min-w-0">
               <p className="font-display text-2xl font-extrabold text-cocoa leading-none" aria-live="polite">₹{inr(total)}</p>
-              <p className="text-[11px] text-cocoa/60 mt-0.5">{inr(meals)} × ₹{toRupees(price)} · GST incl.</p>
+              <p className="text-[11px] text-cocoa/60 mt-0.5">{inr(meals)} × ₹{rupees(price)} · GST incl.</p>
             </div>
             <button
               type="button"
