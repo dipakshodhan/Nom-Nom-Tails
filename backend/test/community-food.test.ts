@@ -145,7 +145,8 @@ describe('feeders, calendar and production', () => {
     const feet = p.items.find((x: any) => x.shortName === 'Classic').lines.find((l: any) => l.name === 'Chicken feet')
     assert.equal(feet.qty, cf.r3((5.6 * 24) / 42.2))
     assert.equal(p.vessels.count, 3)
-    assert.equal(p.vessels.kgEach, cf.r2(49 / 3))
+    assert.equal(p.vessels.kgEach, 8) // Classic only: Basic has a vessel of its own
+    assert.deepEqual(p.vessels.items, ['Classic'])
     assert.ok(p.locked)
     assert.equal(p.lateChanges.length, 1)
     // The same lasting change is not late on later days (Dipak: it showed every day).
@@ -159,6 +160,49 @@ describe('feeders, calendar and production', () => {
     const pdf = await request(app).get(`/api/admin/community/production.pdf?date=${today}`).set(auth(t.cook))
     assert.equal(pdf.status, 200)
     assert.equal(pdf.headers['content-type'], 'application/pdf')
+  })
+})
+
+describe('Basic cooks in its own vessel, never mixed with the others', () => {
+  const day = addDays(today, 40) // nothing else happens that day
+  const production = async () => (await request(app).get(`/api/admin/community/production?date=${day}`).set(auth(t.cook))).body.data
+  const feet = (lines: any[]) => lines.find((l) => l.name === 'Chicken feet').qty
+  const patchBasic = (body: any) => request(app).patch(`/api/admin/community/items/${id.basic}`).set(owner()).send(body)
+  const basicKg = (kg: number) => request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [id.sahil], from: day, to: day, kg })
+
+  test('its own recipe and kg; both sides add up to the day', async () => {
+    assert.equal((await basicKg(25)).status, 204)
+    const p = await production()
+    assert.deepEqual(p.separate.map((x: any) => [x.shortName, x.vessel, x.count, x.kgEach]), [['Basic', true, 1, 25]])
+    assert.equal(feet(p.separate[0].lines), cf.r3((5.064 * 25) / 42.2))
+    assert.ok(p.separate[0].lines.every((l: any) => l.qty > 0)) // Basic has no Pet Fiest: no 0 kg row
+    assert.equal(feet(p.vessels.lines), cf.r3((5.6 * 24) / 42.2 / 3))
+    assert.ok(Math.abs(feet(p.vessels.lines) * 3 + feet(p.separate[0].lines) - feet(p.dayTotal)) < 0.003)
+  })
+
+  test('a second Basic vessel only when one is full; a day with only Basic has no shared vessels', async () => {
+    const cap = (await production()).vessels.capacityKg
+    assert.equal((await basicKg(cap)).status, 204)
+    assert.equal((await production()).separate[0].count, 1)
+    assert.equal((await basicKg(cap + 10)).status, 204)
+    const over = (await production()).separate[0]
+    assert.deepEqual([over.count, over.kgEach], [2, (cap + 10) / 2])
+    assert.equal((await basicKg(25)).status, 204)
+    assert.equal((await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [id.avipsa1, id.avipsa2], from: day, to: day, kg: 0 })).status, 204)
+    const only = await production()
+    assert.deepEqual([only.vessels.count, only.vessels.items, only.separate.length], [0, [], 1])
+    assert.equal((await request(app).get(`/api/admin/community/production.pdf?date=${day}`).set(auth(t.cook))).status, 200)
+    assert.equal((await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [id.avipsa1], from: day, to: day, kg: 14 })).status, 204)
+    assert.equal((await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [id.avipsa2], from: day, to: day, kg: 10 })).status, 204)
+  })
+
+  test('the owner can put it back in the shared vessels; other edits leave it alone', async () => {
+    assert.equal((await patchBasic({ ownVessel: false })).status, 204)
+    const p = await production()
+    assert.deepEqual([p.separate.length, p.vessels.kgEach], [0, cf.r2(49 / 3)])
+    assert.equal((await patchBasic({ ownVessel: true })).status, 204)
+    assert.equal((await patchBasic({ shortName: 'Basic' })).status, 204)
+    assert.equal((await production()).separate.length, 1)
   })
 })
 
@@ -698,7 +742,7 @@ describe('Veg Bowl: cooked on its own, never in the chicken vessels', () => {
   const production = async (d: string) => (await request(app).get(`/api/admin/community/production?date=${d}`).set(auth(t.cook))).body.data
   test('own batches, chicken vessels unchanged, both count in the day total and the bill price', async () => {
     const before = await production(day)
-    assert.deepEqual(before.separate, [])
+    assert.deepEqual(before.separate.map((x: any) => x.shortName), ['Basic'])
     const veg = (await items()).find((i) => i.shortName === 'Veg')
     assert.equal(veg.pricePaise, 4600)
     const s = await request(app).post('/api/admin/community/spots').set(owner()).send({
@@ -708,6 +752,7 @@ describe('Veg Bowl: cooked on its own, never in the chicken vessels', () => {
     const p = await production(day)
     assert.equal(p.total, cf.r2(before.total + 3))
     assert.deepEqual(p.vessels, before.vessels)
+    p.separate = p.separate.filter((x: any) => !x.vessel)
     assert.equal(p.separate.length, 1)
     assert.deepEqual([p.separate[0].count, p.separate[0].kgEach], [1, 3])
     const of = (lines: any[], n: string) => lines.find((l) => l.name === n)?.qty
@@ -719,7 +764,7 @@ describe('Veg Bowl: cooked on its own, never in the chicken vessels', () => {
     assert.ok(Math.abs(of(p.dayTotal, 'Broken rice') - (of(before.dayTotal, 'Broken rice') ?? 0) - 0.18) < 0.0021)
     // More than one cooker load: equal batches.
     await request(app).put('/api/admin/community/calendar').set(owner()).send({ spotIds: [s.body.data.id], from: day, kg: 5 })
-    const big = (await production(day)).separate[0]
+    const big = (await production(day)).separate.find((x: any) => !x.vessel)
     assert.deepEqual([big.count, big.kgEach], [2, 2.5])
     assert.equal(of(big.lines, 'Ghee'), cf.r3((0.009 * 2.5) / 3))
     assert.equal((await request(app).get(`/api/admin/community/production.pdf?date=${day}`).set(auth(t.cook))).status, 200)
@@ -733,7 +778,7 @@ describe('Veg Bowl: cooked on its own, never in the chicken vessels', () => {
     assert.equal((await patch({ pricePaise: 6300 })).status, 204)
     assert.equal((await recipes()).batchKg, 3) // left alone when not sent
     assert.equal((await patch({ batchKg: null })).status, 204)
-    assert.equal((await production(day)).separate.length, 0)
+    assert.equal((await production(day)).separate.filter((x: any) => !x.vessel).length, 0)
     assert.equal((await patch({ batchKg: 3, pricePaise: 4600 })).status, 204)
   })
 })

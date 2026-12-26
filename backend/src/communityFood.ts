@@ -244,7 +244,7 @@ export function fitRules(dates: string[], values: number[], start: string): { ru
 
 // ---------------------------------------------------------------- reference data
 
-export interface Item { id: string; code: string; name: string; short_name: string; chicken_note: string; base_kg: number; price_paise: number; pieces_per_kg: number; sort: number; is_active: boolean; batch_kg: number | null; cook_note: string; recipe: { ingredient_id: string; qty: number }[] }
+export interface Item { id: string; code: string; name: string; short_name: string; chicken_note: string; base_kg: number; price_paise: number; pieces_per_kg: number; sort: number; is_active: boolean; batch_kg: number | null; own_vessel: boolean; cook_note: string; recipe: { ingredient_id: string; qty: number }[] }
 export interface Ingredient { id: string; name: string; unit: string; cost_paise: number; buy_days: number; track_stock: boolean; sort: number; is_active: boolean }
 
 export async function loadItems(db: Queryable = pool) {
@@ -312,28 +312,32 @@ export async function production(date: string) {
   const total = r2([...byItem.values()].reduce((n, v) => n + v, 0))
   const combined = new Map<string, number>() // the whole day, for weighing out and buying
   const shared = new Map<string, number>() // only what goes in the shared vessels
+  const alone = (i: Item) => !!i.batch_kg || i.own_vessel
+  const capacityKg = Number(vessels.capacityKg) || 160
   const itemRows = items
     .filter((i) => byItem.get(i.id))
     .map((i) => {
       const kg = r2(byItem.get(i.id)!)
       const lines = ingredientsFor(i, kg).map((l) => {
         combined.set(l.ingredient_id, (combined.get(l.ingredient_id) ?? 0) + l.qty)
-        if (!i.batch_kg) shared.set(l.ingredient_id, (shared.get(l.ingredient_id) ?? 0) + l.qty)
+        if (!alone(i)) shared.set(l.ingredient_id, (shared.get(l.ingredient_id) ?? 0) + l.qty)
         return { name: ingName.get(l.ingredient_id)?.name ?? '?', unit: ingName.get(l.ingredient_id)?.unit ?? 'kg', qty: r3(l.qty) }
       })
       return { id: i.id, name: i.name, shortName: i.short_name, chickenNote: i.chicken_note, kg, pieces: i.pieces_per_kg ? Math.round(kg * i.pieces_per_kg) : null, separate: !!i.batch_kg, lines }
     })
-  // Items with a batch size (Veg Bowl) are cooked on their own, never in the shared vessels.
+  // Never in the shared vessels: items with a batch size (Veg Bowl), and items with a vessel of their own (Basic).
   const separate = items
-    .filter((i) => i.batch_kg && byItem.get(i.id))
+    .filter((i) => alone(i) && byItem.get(i.id))
+    .sort((a, b) => Number(!!a.batch_kg) - Number(!!b.batch_kg)) // vessels first, then the small batches
     .map((i) => {
       const kg = r2(byItem.get(i.id)!)
-      const count = Math.ceil(kg / i.batch_kg!)
-      const lines = ingredientsFor(i, kg / count).map((l) => ({ name: ingName.get(l.ingredient_id)?.name ?? '?', unit: ingName.get(l.ingredient_id)?.unit ?? 'kg', qty: r3(l.qty) }))
-      return { id: i.id, name: i.name, kg, count, kgEach: r2(kg / count), note: i.cook_note, lines }
+      const count = Math.ceil(kg / (i.batch_kg || capacityKg))
+      const lines = ingredientsFor(i, kg / count).filter((l) => l.qty > 0).map((l) => ({ name: ingName.get(l.ingredient_id)?.name ?? '?', unit: ingName.get(l.ingredient_id)?.unit ?? 'kg', qty: r3(l.qty) }))
+      return { id: i.id, name: i.name, shortName: i.short_name, vessel: !i.batch_kg, kg, count, kgEach: r2(kg / count), note: i.cook_note, lines }
     })
-  const sharedKg = r2(itemRows.filter((i) => !i.separate).reduce((n, i) => n + i.kg, 0))
-  const vesselCount = sharedKg ? Math.max(Number(vessels.count) || 1, Math.ceil(sharedKg / (Number(vessels.capacityKg) || 160))) : 0
+  const sharedItems = items.filter((i) => !alone(i) && byItem.get(i.id))
+  const sharedKg = r2(sharedItems.reduce((n, i) => n + byItem.get(i.id)!, 0))
+  const vesselCount = sharedKg ? Math.max(Number(vessels.count) || 1, Math.ceil(sharedKg / capacityKg)) : 0
   const ordered = ingredients.filter((g) => combined.has(g.id))
   return {
     date,
@@ -343,7 +347,8 @@ export async function production(date: string) {
     dayTotal: ordered.map((g) => ({ name: g.name, unit: g.unit, qty: r3(combined.get(g.id)!) })),
     vessels: {
       count: vesselCount,
-      capacityKg: Number(vessels.capacityKg) || 160,
+      capacityKg,
+      items: sharedItems.map((i) => i.short_name),
       kgEach: vesselCount ? r2(sharedKg / vesselCount) : 0,
       lines: ordered.filter((g) => shared.has(g.id)).map((g) => ({ name: g.name, unit: g.unit, qty: r3(shared.get(g.id)! / vesselCount) })),
     },

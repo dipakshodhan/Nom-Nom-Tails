@@ -26,11 +26,13 @@ export async function cfProduction() {
   const lockBtn = p.locked
     ? isOwner() ? `<button class="ghost" id="unlock">Unlock production</button>` : ''
     : `<button class="primary" id="lock" style="width:100%">Lock ${esc(fmtDay(p.date))} production</button>`
-  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks today. Chicken items cook together, split into the vessels. Veg Bowl is cooked on its own.', viewSwitch() + sharePdfButton('share-pdf'))}
+  const vessels = [{ ...p.vessels, label: p.vessels.items.join(' + ') }, ...p.separate.filter((x) => x.vessel).map((x) => ({ ...x, label: `${x.shortName} only` }))]
+    .flatMap((v) => Array(v.count).fill(v))
+  view().innerHTML = `${pageHead('Production', 'Everything the kitchen cooks today. Each vessel below shows what goes in it. Items with their own vessel are never mixed with the others.', viewSwitch() + sharePdfButton('share-pdf'))}
     ${p.total ? `<div class="stats">
       ${stat('Total to cook', kg(p.total), plural(p.drops, 'drop'), 'hot')}
-      ${p.vessels.count ? stat('Vessels', `${p.vessels.count} × ${num1(p.vessels.kgEach)} kg`, `of ${p.vessels.capacityKg} kg each`) : ''}
-      ${p.separate.map((x) => stat(x.name, kg(x.kg), 'cooked separately')).join('')}
+      ${p.vessels.count ? stat(p.vessels.items.join(' + '), `${p.vessels.count} × ${num1(p.vessels.kgEach)} kg`, plural(p.vessels.count, 'vessel')) : ''}
+      ${p.separate.map((x) => stat(x.name, x.vessel && x.count > 1 ? `${x.count} × ${num1(x.kgEach)} kg` : kg(x.kg), x.vessel ? `own ${x.count > 1 ? 'vessels' : 'vessel'}` : 'cooked separately')).join('')}
     </div>
     ${p.lateChanges.length ? `<div class="callout warn">${icon('alert')}<div><b>${plural(p.lateChanges.length, 'change')} after production was locked:</b> ${p.lateChanges.map((c) => `${esc(c.spot)} ${esc(c.summary)}`).join('; ')}. Totals below include ${p.lateChanges.length === 1 ? 'it' : 'them'}.</div></div>` : ''}
     <div class="card"><h2>By item</h2><div class="table-wrap"><table class="rows"><thead><tr><th>Item</th><th class="num">Kg</th><th class="num">Chicken pieces</th></tr></thead><tbody>
@@ -38,11 +40,11 @@ export async function cfProduction() {
       <tr><td><b>Total</b></td><td class="num"><b>${num1(p.total)}</b></td><td class="num"><b>${p.items.some((i) => i.pieces != null) ? num1(p.items.reduce((n, i) => n + (i.pieces || 0), 0)) : ''}</b></td></tr>
     </tbody></table></div>
     ${p.items.some((i) => i.pieces == null && !i.separate) && isOwner() ? '<p class="muted" style="margin:8px 0 0">Set chicken pieces per kg for each item under Recipes &amp; costs to see piece counts.</p>' : ''}</div>
-    ${p.vessels.count ? `<div class="section-title"><h2>Recipe per vessel</h2><span class="muted">Whole day ÷ ${p.vessels.count}</span></div>
-    <div class="vessels">${Array.from({ length: p.vessels.count }, (_, n) => `<div class="vessel"><h3><span>Vessel ${n + 1}</span><span>${num1(p.vessels.kgEach)} kg</span></h3>
-      <span class="muted">of ${p.vessels.capacityKg} kg</span><div class="cap"><div style="width:${Math.min(100, Math.round((p.vessels.kgEach / p.vessels.capacityKg) * 100))}%"></div></div>
-      <table class="rows">${p.vessels.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num"><b>${qty(l.qty, l.unit)}</b></td></tr>`).join('')}</table></div>`).join('')}</div>` : ''}
-    ${p.separate.map((x) => `<div class="section-title"><h2>${esc(x.name)}: cook separately</h2><span class="muted">${plural(x.count, 'batch', 'batches')} × ${num1(x.kgEach)} kg</span></div>
+    ${vessels.length ? `<div class="section-title"><h2>Recipe per vessel</h2><span class="muted">Up to ${p.vessels.capacityKg} kg each</span></div>
+    <div class="vessels">${vessels.map((v, n) => `<div class="vessel"><h3><span>Vessel ${n + 1}</span><span>${num1(v.kgEach)} kg</span></h3>
+      <b>${esc(v.label)}</b><div class="cap"><div style="width:${Math.min(100, Math.round((v.kgEach / p.vessels.capacityKg) * 100))}%"></div></div>
+      <table class="rows">${v.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num"><b>${qty(l.qty, l.unit)}</b></td></tr>`).join('')}</table></div>`).join('')}</div>` : ''}
+    ${p.separate.filter((x) => !x.vessel).map((x) => `<div class="section-title"><h2>${esc(x.name)}: cook separately</h2><span class="muted">${plural(x.count, 'batch', 'batches')} × ${num1(x.kgEach)} kg</span></div>
       <div class="card"><table class="rows"><thead><tr><th>For each batch</th><th class="num">Qty</th></tr></thead><tbody>${x.lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num"><b>${qty(l.qty, l.unit)}</b></td></tr>`).join('')}</tbody></table>${x.note ? `<p style="margin:10px 0 0;white-space:pre-line">${esc(x.note)}</p>` : ''}</div>`).join('')}
     <div class="grid-2" style="margin-top:14px">
       <div class="card"><h2>Whole day total</h2><table class="rows">${p.dayTotal.map((l) => `<tr><td>${esc(l.name)}</td><td class="num"><b>${qty(l.qty, l.unit)}</b></td></tr>`).join('')}</table></div>
