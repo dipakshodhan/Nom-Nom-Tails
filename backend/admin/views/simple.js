@@ -522,8 +522,12 @@ export function deliveriesSimple(d, setDate, pdf) {
 export function productionSimple(p, setDate, pdf) {
   const tk = ticks('cfpots', p.date)
   const shared = Array.from({ length: p.vessels.count }, (_, i) => ({ id: String(i), no: i + 1, title: t('pot', { x: i + 1 }), kg: p.vessels.kgEach, lines: p.vessels.lines }))
+  // Basic: a pot of its own, numbered after the shared ones.
+  let potNo = shared.length
+  const own = p.separate.filter((x) => x.vessel).map((x) => ({ ...x, batches: Array.from({ length: x.count }, (_, i) => ({ id: `${x.id}-${i}`, no: ++potNo, title: `${t('pot', { x: potNo })} · ${x.shortName}`, kg: x.kgEach, lines: x.lines, note: x.note })) }))
   // Veg Bowl: its own small batches, never in the chicken pots.
-  const alone = p.separate.map((x) => ({ ...x, batches: Array.from({ length: x.count }, (_, i) => ({ id: `${x.id}-${i}`, no: i + 1, title: x.count > 1 ? `${x.name} ${i + 1}` : x.name, kg: x.kgEach, lines: x.lines, note: x.note })) }))
+  const veg = p.separate.filter((x) => !x.vessel).map((x) => ({ ...x, batches: Array.from({ length: x.count }, (_, i) => ({ id: `${x.id}-${i}`, no: i + 1, title: x.count > 1 ? `${x.name} ${i + 1}` : x.name, kg: x.kgEach, lines: x.lines, note: x.note })) }))
+  const alone = [...own, ...veg]
   const pots = [...shared, ...alone.flatMap((x) => x.batches)]
   const potCard = (b) => {
     const done = tk.has(b.id)
@@ -535,7 +539,7 @@ export function productionSimple(p, setDate, pdf) {
   const pieces = p.items?.reduce((n, i) => n + (i.pieces || 0), 0)
   view().innerHTML = `${head('🔥', t('cooking'), t('community'), 'cf', { guide: 'cook' })}
     ${p.total ? `
-      <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b>${p.vessels.count ? `<span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg</span>` : ''}</div>
+      <div class="s-hero"><small>${esc(t('toCook'))}</small><b>${kgText(p.total)} <span>kg</span></b>${p.vessels.count ? `<span>${esc(t('potsTimes', { x: p.vessels.count }))} × ${kgText(p.vessels.kgEach)} kg · ${esc(p.vessels.items.join(' + '))}</span>` : ''}${own.map((x) => `<span>${esc(t(x.count > 1 ? 'potsTimes' : 'onePot', { x: x.count }))} × ${kgText(x.kgEach)} kg · ${esc(x.shortName)}</span>`).join('')}</div>
       ${p.lateChanges.length ? `<div class="s-alert"><span aria-hidden="true">⚠️</span><div><b>${esc(t('changedAfterStart'))}</b><span>${p.lateChanges.map((c) => `${esc(c.spot)} ${esc(c.summary)}`).join(' · ')}</span></div></div>` : ''}
       <div class="s-items-big">${p.items.map((i) => `<div><span>${foodEmoji(i.name)}</span><h3>${foodName(i.name)}</h3><b>${kgText(i.kg)} kg</b></div>`).join('')}
         ${pieces ? `<div><span>🍗</span><h3>${esc(t('chickenPieces'))}</h3><b>${kgText(pieces)}</b></div>` : ''}</div>
@@ -543,8 +547,8 @@ export function productionSimple(p, setDate, pdf) {
         ? `<div class="s-paid">🔥 ${esc(t('cookingStarted', { x: timeLabel(p.locked.at) }))}${p.locked.by ? ` · ${esc(p.locked.by)}` : ''}</div>`
         : `<button type="button" class="s-main go" id="lock">🔥 ${esc(t('startCooking'))}</button><p class="s-note">${esc(t('startCookingNote'))}</p>`}
       ${progress(potsDone, pots.length, t('potsDone'))}
-      ${shared.length ? `${step(1, '🍲', t('eachPot'), t('samePot'))}<div class="s-cards">${shared.map(potCard).join('')}</div>` : ''}
-      ${alone.map((x, i) => `${step((shared.length ? 2 : 1) + i, foodEmoji(x.name), x.name, `${t('cookAlone')}. ${t('notWithChicken')}`)}<div class="s-cards">${x.batches.map(potCard).join('')}</div>`).join('')}
+      ${shared.length ? `${step(1, '🍲', p.vessels.items.join(' + '), t('samePot'))}<div class="s-cards">${shared.map(potCard).join('')}</div>` : ''}
+      ${alone.map((x, i) => `${step((shared.length ? 2 : 1) + i, foodEmoji(x.name), x.name, x.vessel ? `${t('ownPot')}. ${t('notMixed')}` : `${t('cookAlone')}. ${t('notWithChicken')}`)}<div class="s-cards">${x.batches.map(potCard).join('')}</div>`).join('')}
       <details class="s-recipe"><summary>${esc(t('wholeDay'))}</summary>${p.dayTotal.map((l) => `<div class="s-recipe-row"><span>${foodEmoji(l.name)} ${foodName(l.name)}</span><b>${esc(qty(l.qty, l.unit))}</b></div>`).join('')}</details>`
       : emptyBig('😴', t('nothingCook'))}
     ${foot()}`

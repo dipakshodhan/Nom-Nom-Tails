@@ -11,14 +11,15 @@ export async function cfRecipes() {
       <button class="small ghost" data-item="${esc(i.id)}">Edit</button></div>
       <table class="rows"><thead><tr><th>Base recipe for ${num(i.baseKg)} kg</th><th class="num">Qty</th></tr></thead><tbody>
       ${i.recipe.map((l) => `<tr><td>${esc(ing.get(l.ingredientId)?.name ?? '?')}</td><td class="num">${qty(l.qty, ing.get(l.ingredientId)?.unit ?? '')}</td></tr>`).join('')}</tbody></table>
-      <p class="muted" style="margin:6px 0 0">${i.batchKg ? `Cooked separately, up to ${num(i.batchKg)} kg a batch` : `Chicken pieces per kg: ${i.piecesPerKg ? num(i.piecesPerKg) : '<b>not set</b> (packing sheets hide piece counts)'}`}</p></div>`).join('')}</div>
+      <p class="muted" style="margin:6px 0 0">${i.batchKg ? `Cooked separately, up to ${num(i.batchKg)} kg a batch` : `${i.ownVessel ? 'Cooks in its own vessel. ' : ''}Chicken pieces per kg: ${i.piecesPerKg ? num(i.piecesPerKg) : '<b>not set</b> (packing sheets hide piece counts)'}`}</p></div>`).join('')}</div>
     <div class="grid-2" style="margin-top:14px">
       <div class="card"><div class="spot-head"><h2>Ingredients</h2><button class="small ghost" id="adding">${icon('plus')} Add</button></div>
         <table class="rows"><thead><tr><th>Ingredient</th><th class="num">Cost</th><th class="num">Buy ahead</th><th></th></tr></thead><tbody>
         ${r.ingredients.map((g) => `<tr><td><b>${esc(g.name)}</b>${g.trackStock ? '' : ' <span class="muted">(no stock)</span>'}${g.isActive ? '' : ' <span class="pill off">Off</span>'}</td><td class="num">${money(g.costPaise)}/${esc(g.unit)}</td>
           <td class="num">${g.buyDays ? `${g.buyDays} day${g.buyDays === 1 ? '' : 's'}` : '—'}</td><td class="num"><button class="small ghost" data-ing="${esc(g.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>
       <div class="card" style="display:grid;gap:12px"><h2>Kitchen settings</h2>
-        <table class="rows"><tr><td>Vessels</td><td class="num">${r.settings.vessels.count} × up to ${num(r.settings.vessels.capacityKg)} kg</td></tr>
+        <table class="rows"><tr><td>Shared vessels (${esc(r.items.filter((i) => i.isActive && !i.batchKg && !i.ownVessel).map((i) => i.shortName).join(', '))})</td><td class="num">${r.settings.vessels.count} × up to ${num(r.settings.vessels.capacityKg)} kg</td></tr>
+          ${r.items.filter((i) => i.isActive && !i.batchKg && i.ownVessel).map((i) => `<tr><td>${esc(i.shortName)} vessel</td><td class="num">1 × up to ${num(r.settings.vessels.capacityKg)} kg</td></tr>`).join('')}
           <tr><td>Packaging per kg</td><td class="num">${money(oc.packagingPaise)}</td></tr><tr><td>Firewood per kg</td><td class="num">${money(oc.fuelPaise)}</td></tr>
           <tr><td>Other costs per kg</td><td class="num">${money(oc.miscPaise)}</td></tr></table>
         ${isOwner() ? `<div class="item-actions"><button class="small ghost" id="kset">Edit kitchen settings</button><button class="small ghost" id="rem">${icon('message')} Edit reminder message</button></div>` : ''}
@@ -40,7 +41,7 @@ export async function cfRecipes() {
   if (!isOwner()) return
   document.getElementById('kset').onclick = async () => {
     const v = await openForm('Kitchen settings', [
-      { name: 'count', label: 'Vessels used each day', type: 'number', value: r.settings.vessels.count },
+      { name: 'count', label: 'Shared vessels used each day', type: 'number', value: r.settings.vessels.count, help: 'Items with their own vessel (like Basic) are extra to this.' },
       { name: 'cap', label: 'Most kg one vessel takes', type: 'number', step: '1', value: r.settings.vessels.capacityKg, help: 'If a day needs more, an extra vessel is added.' },
       { name: 'pack', label: 'Packaging cost per kg (₹)', type: 'number', step: '0.01', value: oc.packagingPaise / 100 },
       { name: 'fuel', label: 'Firewood cost per kg (₹)', type: 'number', step: '0.01', value: oc.fuelPaise / 100 },
@@ -63,7 +64,8 @@ async function itemForm(r, i) {
     <div class="row-3"><label>Chicken share<input name="note" value="${esc(i.chickenNote)}"></label><label>Usual price / kg (₹)<input name="price" type="number" step="0.01" value="${i.pricePaise / 100}"></label>
       <label>Chicken pieces per kg<input name="pieces" type="number" step="0.1" min="0" value="${i.piecesPerKg || ''}" placeholder="not set"></label></div>
     <label>Recipe makes (kg of food)<input name="base" type="number" step="0.001" value="${i.baseKg}"></label>
-    <label>Cooked separately: most kg in one batch<input name="batch" type="number" step="0.1" min="0" inputmode="decimal" value="${i.batchKg ?? ''}" placeholder="empty = cooked in the shared vessels"></label>
+    <label>Cooked separately: most kg in one batch<input name="batch" type="number" step="0.1" min="0" inputmode="decimal" value="${i.batchKg ?? ''}" placeholder="empty = cooked in the big vessels"></label>
+    <label class="check"><input name="own" type="checkbox" ${i.ownVessel ? 'checked' : ''}> Cooks in its own vessel, not mixed with the others</label>
     <label>Cooking steps for the kitchen<textarea name="cook" rows="4" maxlength="1000">${esc(i.cookNote)}</textarea></label>
     <h4 class="form-section">Base recipe</h4>
     ${r.ingredients.filter((g) => g.isActive || i.recipe.some((l) => l.ingredientId === g.id)).map((g) => `<label>${esc(g.name)} (${esc(g.unit)})<input type="number" step="0.0001" min="0" inputmode="decimal" name="q_${esc(g.id)}" value="${i.recipe.find((l) => l.ingredientId === g.id)?.qty ?? ''}"></label>`).join('')}
@@ -73,7 +75,7 @@ async function itemForm(r, i) {
   save(() => api(`/admin/community/items/${i.id}`, { method: 'PATCH', body: {
     name: val(form, 'name'), shortName: val(form, 'short'), chickenNote: val(form, 'note'), pricePaise: toPaise(val(form, 'price')),
     piecesPerKg: Number(val(form, 'pieces') || 0), baseKg: Number(val(form, 'base')), recipe,
-    batchKg: Number(val(form, 'batch')) || null, cookNote: val(form, 'cook'),
+    batchKg: Number(val(form, 'batch')) || null, ownVessel: form.elements.own.checked, cookNote: val(form, 'cook'),
   } }))
 }
 
